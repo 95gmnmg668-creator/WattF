@@ -7,3 +7,9 @@
 - v0.5 Optimization: recommendations first, then opt-in bounded automation after hardware validation.
 
 Release numbers and ordering are provisional; no dates or hardware compatibility promises.
+
+## Optional future household features (unscheduled)
+- Minimal configurable kiosk/display mode, separate from management UI; account for this boundary in foundation design without requiring a complete kiosk implementation in v0.1.
+- Shared calendar widget and optional calendar adapters.
+- Local household noticeboard with authorized posting, pinning and expiry.
+These are not release gates for v0.1; prioritize after the foundation is validated.

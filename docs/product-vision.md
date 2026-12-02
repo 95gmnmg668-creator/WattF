@@ -16,3 +16,6 @@ Show freshness, connectivity, units, actual versus requested state and estimated
 
 ## Non-goals for v0.1
 Replacing Home Assistant, universal device support, remote internet access, autonomous physical control or production-ready optimization.
+
+## Shared household display
+A calm, glanceable, configurable household screen, distinct from detailed device control and technical administration. Optional agenda and noticeboard widgets make the display useful to the whole household. Members can post short messages from a phone or browser; selected shared appointments can be displayed without exposing private calendars. These are future capabilities, not v0.1 requirements.

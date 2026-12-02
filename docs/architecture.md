@@ -5,7 +5,11 @@ Status: initial proposal; technology choices require validation.
 ## Logical architecture
 ```mermaid
 flowchart TD
-  UI[Web UI] --> API[Local application API]
+  DISPLAY[Minimal display / kiosk] --> API[Local application API]
+  UI[Management and control UI] --> API
+  API --> HOUSE[Optional household module]
+  HOUSE --> STORE
+  HOUSE --> CAL[Optional calendar adapters]
   API --> CORE[Application core]
   CORE --> STORE[Local storage]
   CORE --> PORT[Integration contracts]
@@ -32,3 +36,8 @@ Adapter contract tests with simulated devices, timeout/reconnect tests, unit con
 
 ## Open decisions
 Deployment target, authentication model, storage/retention, framework selection, integration availability and safe device-specific command semantics. Validate with a small read-only vertical slice before committing to a stack.
+
+## Display and household modules
+Separate glanceable display/kiosk mode from interactive control and administration. Both consume the same authorized application API. Display layouts use configurable widgets with stable IDs, configuration schemas and explicit data/capability dependencies; unavailable or disabled modules must not break layouts. Prioritize readable typography, low information density and no persistent technical navigation. Support different screen sizes and per-display layouts; kiosk access is read-only by default and cannot inherit administrative privileges.
+
+Optional household module: shared agenda and local noticeboard. Calendar providers (e.g. CalDAV, Apple or Google) are candidates, not verified integrations. Calendar adapters are independent of device adapters. Normalize event IDs, time zones, all-day events, recurrence and freshness. Allow explicit selection of calendars and visible fields; private events are hidden or redacted by default. Start with read-only calendar access when implemented. Noticeboard supports authorized posting from a phone/browser, editing/removal, optional pinning and expiry, with local storage and safe plain-text rendering. No external messaging service required. Household data must not be sent to device integrations or energy optimization. No mandatory household module, provider account or calendar integration for v0.1. Test permissions, expiry, privacy and graceful degradation before release.
