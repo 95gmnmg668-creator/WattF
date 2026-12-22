@@ -9,13 +9,13 @@ button { border: 0; background: none; cursor: pointer; touch-action: manipulatio
 h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inter Variable', sans-serif; font-weight: 700; }
 
 .tablet { position: relative; isolation: isolate; width: 100vw; height: 100dvh; display: flex; overflow: hidden; background: #fff; }
-.tablet.dark { --sky: #1b202c; --house: #0e1016; background: var(--house); color: #fff; }
-.dark[data-sky='clear'] { --sky: #1a4a70; --house: #0e2c45; }
-.dark[data-sky='partly'] { --sky: #23455f; --house: #132b3f; }
-.dark[data-sky='cloudy'] { --sky: #303b47; --house: #1a2129; }
-.dark[data-sky='fog'] { --sky: #3a4147; --house: #202428; }
-.dark[data-sky='rain'] { --sky: #22303e; --house: #121b24; }
-.dark[data-sky='snow'] { --sky: #33424f; --house: #1b2530; }
+.tablet.dark { --sky: #161a26; --ground: #0e1118; --hill: #1b2132; --front: #46526a; --side: #353f54; --roof: #262c3e; --panel: #10131d; --tree: #1a2530; --glass: #1b2130; background: var(--ground); color: #fff; }
+.dark[data-sky='clear'] { --sky: #1a4a70; --ground: #12324a; --hill: #1f5a78; --front: #dfe6e6; --side: #b9c8cd; --roof: #8a4b3c; --panel: #16324f; --tree: #27695f; --glass: #3b6a8a; }
+.dark[data-sky='partly'] { --sky: #23455f; --ground: #142f41; --hill: #2b566c; --front: #cbd5d8; --side: #a7b6bd; --roof: #7c483c; --panel: #172f45; --tree: #2a5f58; --glass: #3f6079; }
+.dark[data-sky='cloudy'] { --sky: #303b47; --ground: #1b232b; --hill: #3a4855; --front: #a8b2b9; --side: #89949d; --roof: #644640; --panel: #1c2732; --tree: #35504c; --glass: #46545f; }
+.dark[data-sky='fog'] { --sky: #3a4147; --ground: #23282c; --hill: #474f55; --front: #8f979c; --side: #7b8388; --roof: #5e504d; --panel: #2b3236; --tree: #4a5653; --glass: #505a60; }
+.dark[data-sky='rain'] { --sky: #22303e; --ground: #131d27; --hill: #2a3a49; --front: #8795a1; --side: #6c7a87; --roof: #523c3a; --panel: #14202b; --tree: #2a423f; --glass: #34444f; }
+.dark[data-sky='snow'] { --sky: #33424f; --ground: #1b2631; --hill: #566775; --front: #a9b4bd; --side: #8c99a4; --roof: #e2e9ee; --panel: #2a3947; --tree: #4d6467; --glass: #46555f; }
 .sky { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: var(--sky); }
 .layer, .sun { position: absolute; inset: 0; width: 100%; height: 100%; }
 .layer { fill: #fff; will-change: opacity; }
@@ -23,19 +23,27 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .rain path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .sun { will-change: transform; }
 .sun i { position: absolute; width: 30rem; height: 30rem; margin: -15rem; border-radius: 50%; background: radial-gradient(circle, rgb(74 160 220 / 0.26) 9rem, rgb(40 130 200 / 0.17) 9.05rem); }
-/* the house and the ground it stands on are one shape */
-.dial .house { position: absolute; inset: 0; overflow: visible; fill: var(--house); }
-.ground { position: absolute; inset: auto 0 0; height: 2.25rem; background: var(--house); }
-.window { fill: rgb(255 255 255 / 0.07); }
+/* behind everything on the screen, in front of the sky */
+.dial .scene { position: absolute; z-index: -1; inset: 0; overflow: visible; pointer-events: none; }
+.hill { fill: var(--hill); }
+.tree { fill: var(--tree); }
+.front { fill: var(--front); }
+.side { fill: var(--side); }
+.roof { fill: var(--roof); }
+.roof.edge { fill: none; stroke: var(--roof); stroke-width: 9; }
+.panel, .door { fill: var(--panel); }
+.window { fill: var(--glass); }
 .window.lit { fill: #f6cf8f; }
-/* no stars, rain or snow behind words, once the background has its new colour */
+.ground { fill: var(--ground); }
+.dial .clear { fill: transparent; }
+/* no stars, rain or snow in the clock and behind words, once the background has its new colour */
+.dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) .dial .clear { fill: var(--sky); transition: fill 0.4s; }
 @media not all and (max-aspect-ratio: 1/1) {
   .dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) :is(.advice > :not(.note), nav button:not([aria-current])) { background-color: var(--sky); transition: background-color 0.4s; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sky, .ground { transition: background-color 0.9s ease; }
-  .house path { transition: fill 0.9s ease; }
-  .window { transition: fill 0.4s; }
+  .sky { transition: background-color 0.9s ease; }
+  .scene * { transition: fill 0.9s ease, stroke 0.9s ease; }
   .layer { transition: opacity 0.9s ease; }
   .sun { transition: transform 0.9s ease-out; }
   .dial path[data-band] { transition: opacity 0.25s; }
@@ -51,7 +59,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dark nav [aria-current] { background: #fff; color: #16181d; }
 
 .now { position: relative; flex: 1; min-width: 0; padding: 1.5rem 1.75rem 1.5rem 0; display: flex; align-items: center; justify-content: center; gap: 1.625rem; }
-.dial { position: relative; flex: none; width: 31.5rem; aspect-ratio: 1; margin: 1.25rem 1rem 0; font-size: 18px; }
+.dial { position: relative; flex: none; width: 27.5rem; aspect-ratio: 1; align-self: flex-start; margin: -0.5rem 0.5rem 0 2.75rem; font-size: 20px; }
 .dial svg { position: relative; display: block; width: 100%; height: 100%; }
 /* sweeping along the ring must not scroll the page */
 .turn { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -60,7 +68,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dial .hours { fill: rgb(255 255 255 / 0.55); }
 .dial .hours text { fill: inherit; font-size: 18px; font-weight: 400; }
 .dial .hand text { fill: #14161b; font-size: 21px; font-weight: 700; }
-.dial .time { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial .time { font-size: 23px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
 .dial .unknown { font-size: 44px; }
 .advice { flex: 1; min-width: 0; max-width: 24rem; display: flex; flex-direction: column; gap: 1.25rem; }
@@ -139,13 +147,13 @@ select { min-width: 13rem; }
   .tablet { flex-direction: column-reverse; justify-content: flex-end; }
   nav { flex: 0 0 auto; flex-direction: row; padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom)); margin-top: auto; }
   nav button { flex: 1; height: 3.75rem; }
-  .now { flex-direction: column; padding: 2.5rem 1.25rem 0; gap: 0; overflow-y: auto; justify-content: flex-start; }
-  .dial { width: min(94%, 31.5rem, 46dvh); margin: 0; }
+  .now { flex-direction: column; padding: 1rem 1.25rem 0; gap: 0; overflow-x: hidden; overflow-y: auto; justify-content: flex-start; }
+  .dial { --size: min(86%, 31.5rem, 40dvh); width: var(--size); align-self: center; margin: 0 0 calc(var(--size) * 0.213); }
   /* here the ground takes up the rest of the screen */
-  .advice, .source { position: relative; align-self: stretch; max-width: none; margin: 0 -1.25rem; padding: 1.25rem; background: var(--house); }
+  .advice, .source { position: relative; align-self: stretch; max-width: none; margin: 0 -1.25rem; padding: 1.25rem; background: var(--ground); }
   .advice { flex: 1 0 auto; }
   .source { inset: auto; padding-top: 0; }
-  .dark nav { position: relative; background: var(--house); }
+  .dark nav { position: relative; background: var(--ground); }
   .advice, .source, .dark nav { transition: background-color 0.9s ease; }
   .devices { display: flex; flex-direction: column; min-height: 0; }
   .list { flex: 1; min-height: 0; padding-left: 1.25rem; }

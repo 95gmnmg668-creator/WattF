@@ -3,6 +3,7 @@ import { bandOf, colorOf, sizeOf } from '../../shared/bands.ts';
 import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
 import { clock, euro } from '../../shared/format.ts';
+import { House } from './House.tsx';
 
 const INNER = 172, C = 270, HOURS = 12;
 
@@ -90,18 +91,6 @@ function useTurn(slices: State['plan']['ring'], { seen, see }: Seen) {
   };
 }
 
-const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
-
-/** The clock hangs in a house, with the weather outside. A window is lit for each room with the light on, at most two. */
-function House({ lit }: { lit: number }) {
-  return (
-    <svg className="house" aria-hidden="true" viewBox="0 0 540 540">
-      <path d="M270 -56L400 25V-22H446V54L555 122V760H-15V122Z" />
-      {[14, 478].map((x, i) => <g key={x} className={lit > i ? 'window lit' : 'window'}><rect x={x} y="478" width="22" height="52" /><rect x={x + 26} y="478" width="22" height="52" /></g>)}
-    </svg>
-  );
-}
-
 export function Dial({ state, seen, see }: { state: State } & Seen) {
   const { money, plan, now } = state, hour = localHour(now), current = plan.ring[0];
   // one turn of the clock; more would put two moments in the same place
@@ -113,7 +102,8 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   return (
     <div className="dial">
-      <House lit={later ? 0 : roomsLit(state)} />
+      {/* which lamps are on later is not known */}
+      <House state={state} dark={!!later} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
         {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} /></g>}
         <text x={!weather ? 270 : later ? 294 : 306} y="191" className="time">{time}</text>
@@ -124,7 +114,8 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         })}
         <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
           const mark = i + 1, [x, y] = point(mark, 246).split(' '), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
-          if (away < 0.8) return null;
+          // no mark under "nu", nor at 7, where the house stands in front of it
+          if (away < 0.8 || mark === 7) return null;
           return mark % 3 ? <circle key={mark} cx={x} cy={y} r="2" /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
         })}</g>
         <g className="hand">
@@ -133,7 +124,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         </g>
         <text x="270" y="232">{label}</text>
         <text x="270" y={cost == null ? 282 : 294} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
-        {cost != null && <text x="270" y="320">{later ? 'per uur, geschat' : 'per uur'}</text>}
+        {cost != null && <text x="270" y="323">{later ? 'per uur, geschat' : 'per uur'}</text>}
       </svg>
       {turn.length > 1 && (
         <>

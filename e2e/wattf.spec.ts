@@ -65,12 +65,15 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
   await to(7.5);
   await expect(time).toHaveText('19:00 tot 20:00');
   await expect(page.locator('.dial')).toContainText('Je stroom kost dan');
+  await expect(page.locator('.window.lit')).toHaveCount(0);
   // past the last hour it stays there, instead of starting again at now
   for (const hour of [9, 11, 12.5, 14, 15]) await to(hour);
   await expect(time).toHaveText('00:00 tot 01:00');
   await page.mouse.up();
   await expect(time).toHaveText('13:00', { timeout: 8000 });
   await expect(page.locator('.sky')).toHaveAttribute('data-look', 'clear');
+  // back at now: lamps are on in two rooms
+  await expect(page.locator('.window.lit')).toHaveCount(2);
 });
 
 test('follows the weather outside', async ({ page }) => {
@@ -125,9 +128,9 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
       await go(page, screen);
       const outside = await page.evaluate(() => {
         const box = document.querySelector('.tablet')!.getBoundingClientRect();
-        // the sky is decoration that runs off the edge on purpose
+        // the sky and the landscape are decoration that runs off the edge on purpose
         const wide = [...document.querySelectorAll('.row')].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
-        return wide + [...document.querySelectorAll('.tablet *')].filter((e) => !e.closest('.sky')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
+        return wide + [...document.querySelectorAll('.tablet *')].filter((e) => !e.closest('.sky, .scene')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
       });
       expect(outside).toBe(0);
     }
