@@ -224,6 +224,20 @@ test('keeps the choice of an example day readable on a phone', async ({ page }) 
   }
 });
 
+test('shows what following a tip saved, once the dishwasher starts at the advised hour', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await request.put('/api/demo', { data: { day: 'mist', hour: 17.5 } });
+  await page.goto('/');
+  await go(page, 'Prijzen');
+  const saved = page.getByRole('region', { name: 'Bespaard' });
+  await expect(saved).toContainText('Vandaag bespaardNog niets');
+  const { plan } = await (await request.get('/api/state')).json() as { plan: { tips: { id: string; at: number }[] } };
+  const hour = Number(new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: 'numeric' }).format(plan.tips.find((t) => t.id === 'dishwasher')!.at));
+  await request.put('/api/demo', { data: { day: 'mist', hour: hour + 0.25 } });
+  await request.post('/api/ask', { data: { text: 'zet de vaatwasser aan' } });
+  await expect(saved).toContainText(/Vandaag bespaard€/, { timeout: 8000 });
+});
+
 test('can stand on the home screen of a phone', async ({ page, request }) => {
   await page.goto('/');
   const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'), manifest = await (await request.get('/wattf.webmanifest')).json() as { icons: { src: string }[] };

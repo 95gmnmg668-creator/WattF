@@ -4,11 +4,12 @@ import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Device, HeatingTip, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Hub } from './hub.ts';
+import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
 import type { PriceResult } from './sources/prices.ts';
@@ -20,6 +21,8 @@ const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
 const LIGHTS_TOO_LONG = 6;
 /** Assumed for a room that is switched on in the imagined household. */
 const LAMP_WATTS = 36;
+/** The imagined household loads its dishwasher after dinner and waits for the tip on two days out of three. */
+const AFTER_DINNER = 18, EARLIER_DAYS = ['gewoon', 'zon', 'regen', 'gewoon', 'mist', 'gewoon', 'zon'];
 /** Hours that stay visible after they have passed. */
 const LOOK_BACK = 3;
 
@@ -46,12 +49,17 @@ export class Engine {
   private answer: { tip: HeatingTip; yes: boolean; from: number; until: number } | null = null;
   /** What someone switched in the imagined household, until the next morning. */
   private orders: (Order & { from: number; until: number })[] = [];
+  private savings: Savings;
+  /** The dishwasher tip that is on the screen: what starting would have cost when it first appeared, and what it costs now. */
+  private waiting: { from: number; first: number; at: number; last: number; seen: number } | null = null;
+  private imagined: { key: string; month: number; since: number } | null = null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
-  constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; sources: Sources; clock?: () => number }) {
+  constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; savings: Savings; sources: Sources; clock?: () => number }) {
     this.demo = options.demo ? { day: null, hour: null } : null;
     this.settings = options.settings;
     this.history = options.history;
+    this.savings = options.savings;
     this.sources = options.sources;
     this.clock = options.clock ?? Date.now;
   }
@@ -63,11 +71,16 @@ export class Engine {
   }
 
   start() {
-    this.timer = setInterval(() => { void this.refresh(); this.saveHistory(); }, 60_000);
+    this.timer = setInterval(() => { void this.refresh(); this.saveHistory(); this.watch(); }, 60_000);
     return this.refresh();
   }
 
   stop() { clearInterval(this.timer); this.saveHistory(); }
+
+  /** Follows the dishwasher, also when no screen is open. */
+  private watch() {
+    try { this.state(); } catch (e) { console.warn(e); }
+  }
 
   private saveHistory() {
     // a full disk must not stop the screen
@@ -116,10 +129,15 @@ export class Engine {
   /** Picks an example day and hour. From there the time runs on as usual. */
   show(day: string | null, hour: number | null) {
     if (!this.demo) return;
+    const before = this.now(), same = day === this.demo.day;
     Object.assign(this.demo, { day, hour });
     this.shownAt = this.clock();
+    // later on the same day everything someone did still stands
+    if (same && hour != null && this.now() > before) return;
     this.answer = null;
     this.orders = [];
+    this.waiting = null;
+    this.savings.clear();
   }
 
   /**
@@ -161,7 +179,11 @@ export class Engine {
 
   private answered(now: number) {
     // an example day starts over at midnight
-    if (this.answer && (now >= this.answer.until || now < this.answer.from)) this.answer = null;
+    const said = this.answer;
+    if (said && (now >= said.until || now < said.from)) {
+      this.answer = null;
+      if (said.yes && now >= said.until) this.savings.add({ at: said.until, id: 'heating', amount: said.tip.gain });
+    }
     return this.answer;
   }
 
@@ -264,11 +286,13 @@ export class Engine {
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
     const contract = findContract(settings.contract), year = yearOf(now), plan = makePlan(now, prices, forecast, loads, settings);
     const heat = this.heating(now, prices, forecast, sky);
+    this.follow(now, devices, plan);
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
       prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
+      saved: this.saved(now, devices),
       // with sun to spare there is something better to say
       plan, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,
       net: net == null ? null : net * 1000,
@@ -305,6 +329,50 @@ export class Engine {
       rest += expected * (1 - past);
     }
     return { perHour, exporting, soFar, today: soFar + rest, measured: complete && !!this.history };
+  }
+
+  /**
+   * A tip for the dishwasher counts when the machine starts around the advised moment. The saving is what starting would have
+   * cost when the tip appeared, minus what it cost when it really started. The boiler and the washer also start for other
+   * reasons, so nobody can tell whether a tip was followed there.
+   */
+  private follow(now: number, devices: Device[], plan: Plan) {
+    const machine = devices.find((d) => d.kind === 'dishwasher'), tip = plan.tips.find((t) => t.id === 'dishwasher'), advice = plan.advice.find((a) => a.id === 'dishwasher');
+    if (machine?.availability !== 'live') return;
+    let w = this.waiting;
+    if (w && (now > w.at + HOUR || now < w.from)) w = null;
+    if (machine.report.activity === 'running') {
+      if (w && now >= w.at - QUARTER && now - w.seen <= QUARTER && w.first - w.last >= 0.01) this.savings.add({ at: now, id: 'dishwasher', amount: w.first - w.last });
+      w = null;
+    } else {
+      if (tip) w = { from: now, first: tip.now, ...w, at: tip.at, last: tip.now, seen: now };
+      if (w && advice) w = { ...w, last: advice.costNow, seen: now };
+    }
+    this.waiting = w;
+  }
+
+  private saved(now: number, devices: Device[]): Saved | null {
+    if (!devices.some((d) => d.kind === 'dishwasher')) return null;
+    const first = startOfDay(now, 1 - Number(localDate(now).slice(8))), today = this.savings.between(startOfDay(now), now), earlier = this.demo && this.imagine(now, first);
+    return { today, month: this.savings.between(first, now) + (earlier?.month ?? 0), since: earlier?.since ?? Math.max(first, startOfDay(this.savings.since)) };
+  }
+
+  /** The days of this month before today in the imagined household, with the same advice at the prices of those days. */
+  private imagine(now: number, first: number) {
+    const settings = this.settings.current, key = JSON.stringify([startOfDay(now), this.demo!.day, this.market.length, settings]);
+    if (this.imagined?.key === key) return this.imagined;
+    const contract = findContract(settings.contract), load: Load = { id: 'dishwasher', name: 'vaatwasser', ...RUNS.dishwasher!, ready: true };
+    let month = 0, since = startOfDay(now);
+    for (let d = 1; startOfDay(now, -d) >= first; d++) {
+      const midnight = startOfDay(now, -d), at = midnight + AFTER_DINNER * HOUR, date = Number(localDate(midnight).slice(8));
+      const market = this.demo!.day ? exampleMarket(EXAMPLES[EARLIER_DAYS[date % EARLIER_DAYS.length]!]!, midnight, at, contract?.markup(yearOf(at)) ?? 0) : this.market.filter((s) => s.known && s.end > at && s.start < startOfDay(midnight + 12 * HOUR, 2));
+      if (!market.some((s) => at >= s.start && at < s.end)) break;
+      since = midnight;
+      if (date % 3 === 0) continue;
+      const tip = makePlan(at, market.map((s) => applyContract(s, settings)), (ms) => ({ use: typicalUse(localHour(ms), 7), sun: 0 }), [load], settings).tips[0];
+      month += tip?.gain ?? 0;
+    }
+    return (this.imagined = { key, month, since });
   }
 
   private lights(now: number, devices: Device[], prices: PriceSlot[]): LightNote | null {

@@ -1,6 +1,7 @@
 import { Engine } from '../server/engine.ts';
 import type { Hub } from '../server/hub.ts';
 import type { Config } from '../server/config.ts';
+import { Savings } from '../server/savings.ts';
 import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
@@ -31,7 +32,7 @@ let place = saved && names.includes(saved) ? saved : 'Utrecht';
 async function start(day: string | null, hour: number | null): Promise<Engine> {
   const now = live?.places[place];
   const engine = new Engine({
-    demo: true, settings, history: null,
+    demo: true, settings, history: null, savings: new Savings(null, 0),
     sources: { market: async () => { if (!live) throw new Error('geen server'); return live.market; }, weather: async () => now?.weather ?? [] }
   });
   const answers = () => {

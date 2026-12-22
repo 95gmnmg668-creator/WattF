@@ -180,10 +180,15 @@ function timing(kinds: Kind[], now: boolean, state: State, intent: Reply['intent
   return reply(intent, `${lead} ${what} kost nu ${sayEuro(a.costNow)}, en dan ${a.costBest < 0.01 ? 'niets' : sayEuro(a.costBest)}.`, { why });
 }
 
-function costing(span: 'now' | 'day' | 'rate' | 'use', { money, plan, now, use }: State): Reply {
+function costing(span: 'now' | 'day' | 'rate' | 'use' | 'saved', { money, plan, now, use, saved }: State): Reply {
   if (span === 'rate') {
     const price = plan.ring[0]?.price;
     return reply('cost', price == null ? 'Ik heb nu geen prijs.' : `Stroom kost nu ${price < -0.004 ? 'min ' : ''}${sayEuro(price)} per kilowattuur.`, { why: 'Prijzen komen van de stroombeurs. Belasting en opslag zitten erin.' });
+  }
+  if (span === 'saved') {
+    if (!saved) return reply('cost', 'Dat kan ik nog niet zien.');
+    const say = (n: number) => (n < 0.005 ? 'nog niets' : `ongeveer ${sayEuro(n)}`);
+    return reply('cost', `Vandaag heb je ${say(saved.today)} bespaard. Deze maand is het ${say(saved.month)}.`, { why: 'Ik tel alleen tips die je hebt gevolgd, en vergelijk met meteen starten.' });
   }
   if (span === 'use') return reply('cost', use == null ? 'Dat weet ik nu niet.' : `Je gebruikt nu ongeveer ${Math.round(use / 50) * 50} watt.`, { why: use == null ? null : 'Dat komt van de meter en de zonnepanelen samen.' });
   if (span === 'day') {

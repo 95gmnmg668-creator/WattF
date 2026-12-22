@@ -177,6 +177,9 @@ export interface Money {
   measured: boolean;
 }
 
+/** Euros saved by following tips, always an estimate. `since` is where counting starts: the first of the month, or later. */
+export interface Saved { today: number; month: number; since: number }
+
 export interface LightNote { roomIds: string[]; names: string[]; hours: number; cost: number }
 
 export interface SourceStatus { id: string; name: string; ok: boolean; at: number | null; detail: string }
@@ -193,6 +196,8 @@ export interface State {
   /** The weather for the next 24 hours. */
   outlook: WeatherHour[];
   money: Money;
+  /** null when no device can show whether a tip was followed. */
+  saved: Saved | null;
   plan: Plan;
   heating: HeatingTip | null;
   devices: Device[];

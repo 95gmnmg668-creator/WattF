@@ -11,7 +11,7 @@ export type Meaning =
   | { intent: 'level'; level: Level }
   | { intent: 'prefer'; days: DayKind[]; level: Level }
   | { intent: 'when'; kinds: Kind[]; now: boolean }
-  | { intent: 'cost'; span: 'now' | 'day' | 'rate' | 'use' }
+  | { intent: 'cost'; span: 'now' | 'day' | 'rate' | 'use' | 'saved' }
   | { intent: 'forecast'; day: Day | null; about: 'all' | 'price' | 'weather' }
   | { intent: 'today' | 'setup' | 'status' | 'why' | 'yes' | 'no' | 'help' }
   | { intent: 'unsure'; reason: 'negation' | 'unknown' | 'other' | 'unfamiliar' | 'dimming' | 'far' | 'elsewhere' | 'later' };
@@ -139,6 +139,7 @@ export function understand(text: string, rooms: string[] = []): Meaning {
     if (off !== on) return { intent: 'switch', on, kinds, ...where };
   }
   if (has(/^(wat is|hoe hoog is|wat kost)\b.*\b(tarief|stroomprijs|prijs|kilowattuur|kwh)\b/) && !has(/\b(morgen|vanavond|vannacht|straks|vanmiddag)\b/)) return { intent: 'cost', span: 'rate' };
+  if (asks && has(/\bbespaard\b/)) return { intent: 'cost', span: 'saved' };
   if (asks && has(/^hoeveel (stroom |energie )?(verbruik|verbruiken|gebruik|gebruiken) (we|wij|ik)( er)?( nu| op dit moment)*$/)) return { intent: 'cost', span: 'use' };
   if (/^(is (het|stroom|de stroom) nu (duur|goedkoop)|hoe duur is (het|stroom|de stroom)( nu)?)$/.test(s) || (asks && has(/\bverdien(en)?\b/)) || has(/\bteller\b/)) return { intent: 'cost', span: 'now' };
   if (asks && !has(/\bmorgen\b/) && has(/\b(kost|kosten|betaal|betalen|betaalt|kwijt|verbruik|verbruiken|verbruikt|gebruik|gebruiken)\b/)) return { intent: 'cost', span: has(/\b(vandaag|dag|totaal|vanavond)\b/) ? 'day' : 'now' };

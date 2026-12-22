@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from 'react';
 import { colorOf } from '../../shared/bands.ts';
 import { clock, euro } from '../../shared/format.ts';
-import { localHour, startOfDay } from '../../shared/time.ts';
+import { localDate, localHour, startOfDay } from '../../shared/time.ts';
 import type { PriceSlot, State } from '../../shared/types.ts';
 
 export function Prices({ state }: { state: State }) {
@@ -16,9 +16,23 @@ export function Prices({ state }: { state: State }) {
         <p>Als je zo doorgaat<strong>{amount(money.today)}</strong></p>
         <p>Nu per kWh<strong>{amount(current?.buy ?? null)}</strong></p>
       </div>
+      {state.saved && <Saved saved={state.saved} now={now} demo={!!state.demo} />}
       <Chart name="Vandaag" slots={prices.filter((p) => p.start < tomorrow)} now={now} origin={origin} tall />
       <Chart name="Morgen" slots={prices.filter((p) => p.start >= tomorrow)} now={now} origin={origin} />
     </div>
+  );
+}
+
+const since = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', day: 'numeric', month: 'long' });
+
+function Saved({ saved, now, demo }: { saved: NonNullable<State['saved']>; now: number; demo: boolean }) {
+  const whole = localDate(saved.since).endsWith('-01'), amount = (n: number) => (n < 0.005 ? 'Nog niets' : euro(n));
+  return (
+    <section className="money saved" aria-label="Bespaard">
+      <p>Vandaag bespaard<strong>{amount(saved.today)}</strong></p>
+      <p>{whole || saved.since >= startOfDay(now) ? 'Deze maand' : `Sinds ${since.format(saved.since)}`}<strong>{amount(saved.month)}</strong></p>
+      <p className="how">Schatting: wat je minder betaalt door een tip te volgen dan door meteen te starten.{demo && ' Dit huishouden is verzonnen.'}</p>
+    </section>
   );
 }
 
