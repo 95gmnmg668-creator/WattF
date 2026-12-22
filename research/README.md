@@ -68,7 +68,7 @@ Elke regel komt bij de vorige. De rechterkolom telt een iets kouder huis mee als
 | Vaatwasser tot 17:00, was op eigen timer | 275 | 291 |
 | Omvormer begrenzen | 295 | 312 |
 
-Bedragen van voor commit c349f98 liggen € 13 of meer hoger, omdat warm water en verwarming de warmtepomp toen nog niet goed deelden.
+Bedragen uit de eerste versie van de simulator liggen € 13 of meer hoger, omdat warm water en verwarming de warmtepomp toen nog niet goed deelden.
 
 ## Grenzen van echte apparaten
 
