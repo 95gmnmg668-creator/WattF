@@ -1,4 +1,5 @@
 import { heatPumpCop, houseStore, steadyPower, type House } from './heat.ts';
+import { WORTH_A_TIP } from './plan.ts';
 import { extraCost, runStore, type Hour } from './store.ts';
 import { HOUR } from './time.ts';
 import type { HeatingTip } from './types.ts';
@@ -9,8 +10,6 @@ export const TYPICAL_HOUSE: House = { loss: 0.16, mass: 10, gains: 0.35, windows
 export const BAND = 0.5;
 /** Whatever is set, never propose a temperature below this. */
 const COLDEST = 15;
-/** Below this many euros it is not worth a question. */
-const LEAST = 0.1;
 const LONGEST = { warm: 6, rest: 10 };
 
 interface Block { from: number; to: number }
@@ -57,7 +56,7 @@ export function planHeating({ hours, outside, radiation, inside, target, house =
   // choosing one after the other, from both sides, comes close to trying every pair and is much quicker
   const first = restFor(null), a = { warm: warmFor(first), rest: first }, second = warmFor(null), b = { warm: second, rest: restFor(second) };
   const found = run(a.warm, a.rest).total <= run(b.warm, b.rest).total ? a : b, gain = plain.total - run(found.warm, found.rest).total;
-  if (gain < LEAST || !plain.power) return null;
+  if (gain < WORTH_A_TIP || !plain.power) return null;
   const block = (w: Window) => w && { start: hours[w.from]!.start, end: hours[w.to - 1]!.start + HOUR };
   const warm = block(found.warm), rest = block(found.rest);
   return { id: [warm?.start, warm?.end, rest?.start, rest?.end, target].join('-'), target, warm, rest, usual: plain.paid, cost: plain.paid - gain, gain, price: plain.paid / plain.power };

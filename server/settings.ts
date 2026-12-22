@@ -13,7 +13,7 @@ const schema = z.object({
 }).strict();
 export const settingsPatch = schema.partial();
 
-export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.05, dishwasherReady: 7, dishwasherNight: false, roomNames: {} };
+export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, roomNames: {} };
 
 export class SettingsStore {
   current: Settings;

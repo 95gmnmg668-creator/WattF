@@ -83,6 +83,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .turn { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .middle { position: absolute; inset: 23%; border-radius: 50%; }
 .dial text { fill: #fff; text-anchor: middle; font-weight: 500; }
+.dial .passed { opacity: 0.25; }
 .dial .hours { fill: rgb(255 255 255 / 0.55); }
 .dial .hours path { stroke: rgb(255 255 255 / 0.3); stroke-width: 2; }
 .dial .hours text { fill: inherit; font-size: 18px; font-weight: 400; }

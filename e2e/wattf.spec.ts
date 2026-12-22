@@ -53,6 +53,8 @@ test('reads like an ordinary clock', async ({ page }) => {
 test('shows what an hour costs under a finger that follows the ring', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByText('Geen piek, duurst om 19:00')).toBeVisible();
+  // the last three hours stay, with less emphasis
+  await expect(page.locator('.dial .passed')).toHaveCount(3);
   // also without a peak the dearest hour is clearly thicker than the cheapest
   const thickness = await page.locator('.dial [data-size]').evaluateAll((all) => all.map((e) => Number(e.getAttribute('data-size'))));
   expect(Math.max(...thickness)).toBeGreaterThan(3 * Math.min(...thickness));
@@ -72,7 +74,7 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
   await expect(page.locator('.window.lit')).toHaveCount(2);
   // past the last hour it stays there, instead of starting again at now
   for (const hour of [9, 11, 12.5, 14, 15]) await to(hour);
-  await expect(time).toHaveText('00:00 tot 01:00');
+  await expect(time).toHaveText('21:00 tot 22:00');
   await page.mouse.up();
   await expect(time).toHaveText('13:00', { timeout: 8000 });
   await expect(page.locator('.sky')).toHaveAttribute('data-look', 'clear');
@@ -158,7 +160,9 @@ test('gives one tip at a time, with the best moment for the dishwasher', async (
   await expect(heading).toHaveText(/^Zet je vaatwasser (morgen )?om \d\d:00 aan\.$/);
   await expect(page.getByText(/^Dat scheelt €0,\d\d\. Nu mag ook\.$/)).toBeVisible();
   await expect(page.locator('.versus')).toHaveCount(2);
-  await next.click();
+  // a few cents on hot water are not worth a tip, a dear evening is
+  await day(page, 'Koud en mistig');
+  for (let i = 0; i < 4 && !(await heading.innerText()).includes('boiler'); i++) await next.click();
   await expect(heading).toHaveText(/^Laat je boiler (morgen )?om \d\d:00 opwarmen\.$/);
   await expect(page.getByText(/^Dat scheelt €0,\d\d\. Tot dan heb je naar schatting genoeg warm water\.$/)).toBeVisible();
 });

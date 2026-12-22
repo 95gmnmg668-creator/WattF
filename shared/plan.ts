@@ -9,8 +9,8 @@ export type Forecast = (ms: number) => Flow;
 const STEP = HOUR / 4;
 /** Devices with a tip of their own, in the order in which they are shown. */
 const TIPS = ['dishwasher', 'boiler'];
-/** Below this many euros another moment is not worth mentioning. */
-const WORTH_A_TIP = 0.02;
+/** Below this many euros another moment is not worth mentioning, whatever the tip is about. */
+export const WORTH_A_TIP = 0.1;
 /** Only when every kWh before the dishwasher has to be done costs at least this much, it may be done later. */
 export const EXTREME = BANDS[2].to;
 
@@ -54,7 +54,7 @@ function adviseLoad(load: Load, now: number, known: PriceSlot[], forecast: Forec
   const hour = localHour(now), relaxed = !settings.home || hour < 7 || hour >= 22;
   return {
     id: load.id, name: load.name, costNow, bestAt: best?.at ?? null, costBest: best?.cost ?? costNow,
-    gain: best ? costNow - best.cost : 0, wait: !!best && most >= (relaxed ? settings.worthNight : settings.worthDay)
+    gain: best ? costNow - best.cost : 0, wait: !!best && most >= Math.max(WORTH_A_TIP, relaxed ? settings.worthNight : settings.worthDay)
   };
 }
 
@@ -72,7 +72,7 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
   const surplus = flow.sun - flow.use > 0.8 && !!current && current.sell < 0.15;
 
   const tips: Tip[] = surplus ? [] : TIPS.flatMap((id) => {
-    const a = advice.find((x) => x.id === id && x.bestAt != null && x.gain >= WORTH_A_TIP && loads.some((l) => l.id === id && l.ready));
+    const a = advice.find((x) => x.id === id && x.bestAt != null && x.gain >= WORTH_A_TIP - 1e-9 && loads.some((l) => l.id === id && l.ready));
     return a ? [{ id, name: a.name, now: a.costNow, later: a.costBest, at: a.bestAt!, price: extra(slotAt(known, a.bestAt!)!), gain: a.gain }] : [];
   });
 

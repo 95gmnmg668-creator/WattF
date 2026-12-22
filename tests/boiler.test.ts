@@ -38,8 +38,8 @@ describe('hot water', () => {
   });
   it('counts that warm air makes heating cheaper', () => {
     const l = load(42, 9, (ms) => (ms >= at(13) ? 15 : 0));
-    expect(tips(l, 9, () => 0.4)[0]!.at).toBe(at(13));
-    expect(tips(load(42, 9), 9, () => 0.4)).toEqual([]);
+    expect(tips(l, 9, () => 0.9)[0]!.at).toBe(at(13));
+    expect(tips(load(42, 9), 9, () => 0.9)).toEqual([]);
   });
   it('is silent when own sun is left over now', () => {
     expect(tips(load(42, 12), 12, (h) => (h > 13 ? 0.01 : 0.2), () => ({ use: 0.4, sun: 4 }))).toEqual([]);

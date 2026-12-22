@@ -17,8 +17,11 @@ const point = (hour: number, radius: number) => {
   return `${(C + radius * Math.sin(a)).toFixed(2)} ${(C - radius * Math.cos(a)).toFixed(2)}`;
 };
 
-function ring(from: number, to: number, size: number): string {
-  const a = from + 0.02, z = to - 0.02, outer = INNER + size, pieces = Math.ceil((to - from) / 3);
+/** Space on both sides of an hour. */
+const GAP = 0.02;
+
+function ring(a: number, z: number, size: number): string {
+  const outer = INNER + size, pieces = Math.ceil((z - a) / 3);
   // short pieces: a nearly complete circle drawn in one arc shifts through rounding
   const arc = (r: number, way: 0 | 1, x: number, y: number) => Array.from({ length: pieces }, (_, k) => `A${r} ${r} 0 0 ${way} ${point(x + ((y - x) * (k + 1)) / pieces, r)}`).join('');
   return `M${point(a, INNER)}L${point(a, outer)}${arc(outer, 1, a, z)}L${point(z, INNER)}${arc(INNER, 0, z, a)}Z`;
@@ -87,6 +90,8 @@ function useTurn(slices: State['plan']['ring'], { seen, see }: Seen) {
         e.currentTarget.setPointerCapture(e.pointerId);
         hold();
         at.current = hoursAt(e);
+        // on an hour that has passed: stay at now
+        if (at.current >= slices.length) at.current -= HOURS;
         show(at.current);
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
@@ -109,8 +114,9 @@ function useTurn(slices: State['plan']['ring'], { seen, see }: Seen) {
 
 export function Dial({ state, seen, see }: { state: State } & Seen) {
   const { money, plan, now } = state, hour = localHour(now), current = plan.ring[0];
-  // one turn of the clock; more would put two moments in the same place
-  const turn = plan.ring.filter((s) => s.start < current!.start + HOURS * HOUR);
+  // one turn of the clock; more would put two moments in the same place. The last hours keep theirs, so the ring runs on past now
+  const turn = plan.ring.filter((s) => s.start < current!.start + (HOURS - state.past.length) * HOUR);
+  const passed = [...state.past, ...(current ? [{ start: current.start, end: now, price: current.price }] : [])];
   const { index, handlers } = useTurn(turn, { seen, see }), later = index > 0 ? turn[index]! : null;
   const weather = later ? state.outlook.find((w) => w.start === later.start) : state.weather;
   const cost = later ? later.cost : money.perHour, label = later ? caption(later.cost, later.exporting, 'dan') : cost == null ? 'Kosten nu' : caption(cost, money.exporting, 'nu');
@@ -125,13 +131,17 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} />
-      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende 12 uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
+      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
         {weather && <g transform={`translate(${later ? 186 : 222} 186)`} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
         <text x={!weather ? 270 : later ? 297 : 306} y="195" className={later ? 'time span' : 'time'}>{time}</text>
+        {passed.map((s) => {
+          // the passed part of this hour touches the rest of it
+          const start = localHour(s.start), to = start + (s.end - s.start) / HOUR - (s.start === current?.start ? 0 : GAP);
+          return to > start + GAP && <path key={s.start} className="passed" d={ring(start + GAP, to, sizeOf(s.price))} fill={colorOf(s.price)} />;
+        })}
         {turn.map((s) => {
-          // what has passed is left out, so the ring starts at now
-          const begin = Math.max(now, s.start), from = localHour(begin), length = (s.end - begin) / HOUR;
-          return length > 0.1 && <path key={s.start} d={ring(from, from + length, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} data-size={sizeOf(s.price).toFixed(1)} />;
+          const start = localHour(s.start), from = start + Math.max(GAP, (now - s.start) / HOUR), to = start + (s.end - s.start) / HOUR - GAP;
+          return to > from && <path key={s.start} d={ring(from, to, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} data-size={sizeOf(s.price).toFixed(1)} />;
         })}
         <circle className="track" cx={C} cy={C} r="154" />
         {use != null && <circle className="use" cx={C} cy={C} r="154" transform={`rotate(-90 ${C} ${C})`} pathLength={100} strokeDasharray={`${filled.toFixed(1)} 200`} />}

@@ -17,6 +17,8 @@ const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
   washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }
 };
 const LIGHTS_TOO_LONG = 6;
+/** Hours that stay visible after they have passed. */
+const LOOK_BACK = 3;
 
 export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: { lat: number; lon: number }): Promise<WeatherHour[]> }
 
@@ -182,6 +184,19 @@ export class Engine {
     return [...known, ...estimatePrices(last, end, this.market, this.weather)].map((s) => applyContract(s, settings));
   }
 
+  private past(now: number, prices: PriceSlot[], forecast: Forecast): State['past'] {
+    const hour = Math.floor(now / HOUR) * HOUR, settings = this.settings.current, day = this.example();
+    return Array.from({ length: LOOK_BACK }, (_, i) => hour - (LOOK_BACK - i) * HOUR).flatMap((start) => {
+      // before midnight: an example day follows a day just like it, and a fixed tariff has no market price
+      const slot = slotAt(prices, start) ?? (day ? slotAt(prices, start + 24 * HOUR) : undefined);
+      const market = findContract(settings.contract) ? this.market.find((s) => start >= s.start && start < s.end) : { start, end: start + HOUR, market: 0, known: true };
+      const price = slot ?? (market && applyContract(market, settings));
+      if (!price) return [];
+      const { use, sun } = forecast(start);
+      return [{ start, end: start + HOUR, price: use < sun ? price.sell : price.buy }];
+    });
+  }
+
   state(): State {
     const now = this.now(), settings = this.settings.current, prices = this.prices(now), devices = this.devices(now);
     const grid = devices.find((d) => d.kind === 'grid'), solar = devices.find((d) => d.kind === 'solar');
@@ -220,7 +235,7 @@ export class Engine {
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
-      prices, weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
+      prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       // with sun to spare there is something better to say
       plan, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,

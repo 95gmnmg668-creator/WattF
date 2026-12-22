@@ -185,6 +185,8 @@ export interface State {
   settings: Settings;
   contract: { id: string; name: string; dynamic: boolean; markup: number; tax: number; netting: boolean };
   prices: PriceSlot[];
+  /** What one more kWh cost in the last hours, oldest first. */
+  past: Pick<Slice, 'start' | 'end' | 'price'>[];
   weather: WeatherHour | null;
   /** The weather for the next 24 hours. */
   outlook: WeatherHour[];

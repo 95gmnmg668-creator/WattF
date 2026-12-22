@@ -78,6 +78,18 @@ describe('demo', () => {
     engine.show('zon', 18);
     expect(engine.now()).toBe(start);
   });
+  it('keeps the last three hours, also just after midnight', async () => {
+    for (const day of ['gewoon', null]) for (const hour of [0, 1.5, 13]) {
+      const { now, past, plan } = await example(day, hour), start = Math.floor(now / HOUR) * HOUR;
+      expect(past.map((p) => p.start)).toEqual([start - 3 * HOUR, start - 2 * HOUR, start - HOUR]);
+      expect(past.at(-1)!.end).toBe(plan.ring[0]!.start);
+    }
+    // yesterday's hours of a fixed contract cost the same
+    await app.put('/api/settings', { contract: 'fixed', fixedBuy: 0.31 });
+    const real = Date.now, midnight = startOfDay(Date.now());
+    Date.now = () => midnight + HOUR / 2;
+    try { expect((await example(null)).past.map((p) => p.price)).toEqual([0.31, 0.31, 0.31]); } finally { Date.now = real; }
+  });
   it('shows unknown instead of zero when the meter fails', async () => {
     running!.fake!.broken.add('p1');
     const far = Date.now() + HOUR;

@@ -49,6 +49,10 @@ describe('advice', () => {
     expect(washer!.bestAt).toBe(at(32));
     expect(dishwasher!.bestAt).toBe(at(24));
   });
+  it('never makes you wait for less than ten cents, whatever the settings say', () => {
+    const nine = day((h) => (h % 24 < 12 ? 0.3 : 0.21));
+    expect(makePlan(at(5), nine, flat, loads, settings({ worthNight: 0.05 }))).toMatchObject({ mood: 'fine', tips: [] });
+  });
   describe('tip for a dishwasher that stands ready', () => {
     const loaded = loads.map((l) => ({ ...l, ready: l.id === 'dishwasher' })), night = day((h) => (h >= 25 && h < 28 ? 0.1 : h >= 21 ? 0.2 : 0.4));
     const tip = (list: Load[], prices = night, patch = {}, hour = 18) => makePlan(at(hour), prices, flat, list, settings(patch));
@@ -81,7 +85,7 @@ describe('advice', () => {
     });
     it('is silent when it is not ready, hardly saves or the sun is shining now', () => {
       expect(tip(loads).tips).toEqual([]);
-      expect(tip(loaded, day((h) => (h >= 21 ? 0.39 : 0.4))).tips).toEqual([]);
+      expect(tip(loaded, day((h) => (h >= 21 ? 0.31 : 0.4))).tips).toEqual([]);
       expect(makePlan(at(12), slots(Array.from({ length: 48 }, (_, h) => (h > 14 ? 0.05 : 0.2))), () => ({ use: 0.4, sun: 4 }), loaded, settings()).tips).toEqual([]);
     });
   });

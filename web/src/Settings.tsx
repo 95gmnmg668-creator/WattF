@@ -39,7 +39,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
         <Choice name="Overdag wachten vanaf" value={s.worthDay} pick={(worthDay) => change({ worthDay })} options={amounts([0.1, 0.2, 0.5, 1])} />
       </Row>
       <Row name="’s Nachts wachten vanaf" note="Tussen 22:00 en 07:00.">
-        <Choice name="’s Nachts wachten vanaf" value={s.worthNight} pick={(worthNight) => change({ worthNight })} options={amounts([0.05, 0.1, 0.2])} />
+        <Choice name="’s Nachts wachten vanaf" value={s.worthNight} pick={(worthNight) => change({ worthNight })} options={amounts([0.1, 0.2, 0.5])} />
       </Row>
       <Row name="Vaatwasser klaar voor" note={`Later alleen als stroom tot dan minstens ${euro(EXTREME)} per kWh kost.`}>
         <Choice name="Vaatwasser klaar voor" value={s.dishwasherReady} pick={(dishwasherReady) => change({ dishwasherReady })} options={[{ value: 7, label: '07:00' }, { value: 17, label: '17:00' }, { value: null, label: 'Maakt niet uit' }]} />
