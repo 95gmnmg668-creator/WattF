@@ -9,7 +9,7 @@ const program = z.object({ data: z.object({ key: z.string(), options: z.array(z.
 export const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
 
 const ACTIVITY: Record<string, Activity> = {
-  Inactive: 'off', Ready: 'on', DelayedStart: 'ready', Run: 'running', Pause: 'running', ActionRequired: 'on', Finished: 'finished', Error: 'unknown', Aborting: 'on'
+  Inactive: 'off', Ready: 'on', DelayedStart: 'ready', Run: 'running', Pause: 'running', ActionRequired: 'unknown', Finished: 'finished', Error: 'unknown', Aborting: 'unknown'
 };
 const PROGRAMS: Record<string, string> = { Eco50: 'Eco', Auto2: 'Auto', Quick45: 'Kort', Quick65: 'Kort', Intensiv70: 'Intensief', NightWash: 'Stil', Glas40: 'Glas', PreRinse: 'Voorspoelen' };
 const last = (key: string) => key.split('.').at(-1) ?? key;
@@ -17,14 +17,18 @@ const last = (key: string) => key.split('.').at(-1) ?? key;
 /** Bosch dishwasher through Home Connect. This is a cloud service: Bosch offers no local connection. */
 export function homeconnect(options: { clientId: string; clientSecret?: string; appliance: string; base: string }, tokens: TokenStore): Adapter {
   let haId: string | null = null;
+  let refused: { refresh: string; at: number } | null = null;
 
   async function accessToken(): Promise<string> {
     const saved = tokens.get('homeconnect');
     if (!saved) throw new Error('nog niet gekoppeld');
     if (saved.expires > Date.now() + 60_000) return saved.access;
+    // Bosch allows 100 refreshes a day, so do not keep asking with a login that was refused
+    if (refused?.refresh === saved.refresh && Date.now() - refused.at < 3_600_000) throw new Error('koppel de vaatwasser opnieuw');
     const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: saved.refresh, client_id: options.clientId });
     if (options.clientSecret) body.set('client_secret', options.clientSecret);
     const res = await fetch(`${options.base}/security/oauth/token`, { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
+    if (res.status === 400 || res.status === 401) { refused = { refresh: saved.refresh, at: Date.now() }; throw new Error('koppel de vaatwasser opnieuw'); }
     if (!res.ok) throw new Error(`vernieuwen van de koppeling mislukt, status ${res.status}`);
     const fresh = tokenSchema.parse(await res.json());
     tokens.set('homeconnect', { access: fresh.access_token, refresh: fresh.refresh_token, expires: Date.now() + fresh.expires_in * 1000 });

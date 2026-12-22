@@ -14,8 +14,11 @@ export function readRegisters(target: { host: string; port: number; unit: number
     let got = Buffer.alloc(0);
     const socket = connect({ host: target.host, port: target.port });
     const fail = (message: string) => { socket.destroy(); reject(new Error(message)); };
-    socket.setTimeout(5000, () => fail('geen antwoord'));
-    socket.on('error', reject).on('connect', () => socket.write(request)).on('close', () => reject(new Error('verbinding verbroken')));
+    const timer = setTimeout(() => fail('geen antwoord'), 5000);
+    let open = false;
+    // accepted, but hung up before answering: often because the inverter already has its one connection
+    const hungUp = () => new Error(open && !got.length ? 'omvormer hangt op' : 'verbinding verbroken');
+    socket.on('error', (e: NodeJS.ErrnoException) => reject(open && (e.code === 'ECONNRESET' || e.code === 'EPIPE') ? hungUp() : e)).on('connect', () => { open = true; socket.write(request); }).on('close', () => { clearTimeout(timer); reject(hungUp()); });
     socket.on('data', (chunk) => {
       got = Buffer.concat([got, chunk]);
       if (got.length < 9) return;

@@ -4,10 +4,10 @@ Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant e
 
 | Apparaat | Uitlezen | Weg | Later bedienen |
 |---|---|---|---|
-| HomeWizard P1 | Vermogen en meterstanden, gemeten | Lokaal, API v1 of v2 | Niet van toepassing |
-| SolarEdge-omvormer | Productie en totaal, gemeten | Lokaal, Modbus TCP | Vermogen begrenzen bestaat. Instellingen staan in flashgeheugen dat slijt bij vaak schrijven, en begrenzen kan raken aan afspraken met de netbeheerder. Eerst uitzoeken |
+| HomeWizard P1 | Vermogen en meterstanden, gemeten. Het totale verbruik in huis is alleen bekend als ook de zonneproductie bekend is | Lokaal, API v1 of v2 | Niet van toepassing |
+| SolarEdge-omvormer | Productie en totaal, gemeten | Lokaal, Modbus TCP. De omvormer accepteert één verbinding en kan een tweede meteen verbreken | Vermogen begrenzen bestaat. Instellingen staan in flashgeheugen dat slijt bij vaak schrijven, en begrenzen kan raken aan afspraken met de netbeheerder. Eerst uitzoeken |
 | Daikin-warmtepomp en boiler | Temperatuur, stand | Home Assistant, dat de Daikin-cloud (Onecta) gebruikt | Temperatuur instellen via Home Assistant. Legionellacyclus en minimumtemperatuur blijven altijd bij de warmtepomp |
-| Daikin-airco | Aan of uit, temperaturen, bij nieuwere firmware ook vermogen | Lokaal, twee varianten | Aan, uit en temperatuur over dezelfde verbinding |
+| Daikin-airco | Aan of uit, temperaturen, bij nieuwere firmware ook vermogen | Lokaal, twee varianten. Sommige modellen bieden geen van beide, dan via Home Assistant | Aan, uit en temperatuur over dezelfde verbinding |
 | Bosch-vaatwasser | Stand, programma, resterende tijd, deur | Cloud, Home Connect. Bosch biedt geen lokale weg | Starten en uitgesteld starten. Vraagt een extra recht, en starten op afstand moet op de machine aanstaan |
 | Miele-wasmachine en -droger, niet slim | Alleen vermogen | Meetstekker | Niet mogelijk. WattF adviseert een moment |
 | Philips Hue | Lampen en helderheid per kamer. Verbruik is een schatting | Lokaal, API v2 | Aan, uit en dimmen met dezelfde sleutel |

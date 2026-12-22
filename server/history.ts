@@ -68,14 +68,17 @@ export class History {
 
   quarters(date: string): Quarter[] { return [...this.day(date).values()].sort((a, b) => a.start - b.start); }
 
-  /** Average use in kW per hour of the day over the past days; null for hours without enough measurements. */
-  pattern(now: number, days = 14): (number | null)[] {
+  /**
+   * Average kW per hour of the day over the past days; null for hours without enough measurements.
+   * With `gross` it is the use inside the house, which needs the solar reading. Otherwise it is what passes the meter.
+   */
+  pattern(now: number, gross = false, days = 14): (number | null)[] {
     const sum = Array<number>(24).fill(0), count = Array<number>(24).fill(0);
     for (let d = 1; d <= days; d++) {
       for (const q of this.quarters(localDate(startOfDay(now, -d) + 12 * HOUR))) {
-        if (q.gap) continue;
+        if (q.gap || (gross && q.sun == null)) continue;
         const hour = Math.floor(localHour(q.start));
-        sum[hour]! += (q.imported - q.exported + (q.sun ?? 0)) * 4;
+        sum[hour]! += (q.imported - q.exported + (gross ? q.sun! : 0)) * 4;
         count[hour]!++;
       }
     }

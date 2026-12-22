@@ -1,7 +1,9 @@
 import http from 'node:http';
 import https from 'node:https';
 
-export interface LocalRequest { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown }
+const LARGEST = 5_000_000;
+
+export interface LocalRequest { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown; /** Milliseconds for the whole answer. */ timeout?: number }
 
 /** Builds a base URL from "192.168.x.y" or a complete URL. */
 export const baseUrl = (host: string, scheme: 'http' | 'https') => (/^https?:\/\//.test(host) ? host.replace(/\/$/, '') : `${scheme}://${host}`);
@@ -10,17 +12,18 @@ export const baseUrl = (host: string, scheme: 'http' | 'https') => (/^https?:\/\
  * JSON or text from a device on the home network. These devices use their own certificates, which no
  * public authority signs, so the certificate is not checked. Never use this for hosts on the internet.
  */
-export function localRequest(url: string, { method = 'GET', headers = {}, body }: LocalRequest = {}): Promise<{ status: number; text: string }> {
+export function localRequest(url: string, { method = 'GET', headers = {}, body, timeout = 8000 }: LocalRequest = {}): Promise<{ status: number; text: string }> {
   const payload = body === undefined ? undefined : JSON.stringify(body);
   const secure = url.startsWith('https:');
   return new Promise((resolve, reject) => {
-    const options = { method, timeout: 5000, headers: { ...headers, ...(payload ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } : {}) } };
+    const fail = (e: Error) => reject(e.name === 'AbortError' || e.name === 'TimeoutError' ? new Error('geen antwoord') : e);
+    const options = { method, signal: AbortSignal.timeout(timeout), headers: { ...headers, ...(payload ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } : {}) } };
     const done = (res: http.IncomingMessage) => {
       let text = '';
-      res.setEncoding('utf8').on('data', (c: string) => { text += c; }).on('end', () => resolve({ status: res.statusCode ?? 0, text })).on('error', reject);
+      res.setEncoding('utf8').on('data', (c: string) => { text += c; if (text.length > LARGEST) res.destroy(new Error('onverwacht antwoord')); }).on('end', () => resolve({ status: res.statusCode ?? 0, text })).on('error', fail);
     };
     const req = secure ? https.request(url, { ...options, rejectUnauthorized: false }, done) : http.request(url, options, done);
-    req.on('timeout', () => req.destroy(new Error('geen antwoord'))).on('error', reject).end(payload);
+    req.on('error', fail).end(payload);
   });
 }
 

@@ -39,6 +39,8 @@ export interface Device {
   simulated: boolean;
   /** Time of the last successful read. */
   seen: number | null;
+  /** What someone can fix, such as a key that is no longer valid. null when the device simply does not answer. */
+  problem: string | null;
   report: Report;
 }
 
@@ -134,6 +136,8 @@ export interface State {
   money: Money;
   plan: Plan;
   devices: Device[];
+  /** Watts used inside the house. null when the solar production is unknown. */
+  use: number | null;
   /** Watts that no device accounts for. */
   rest: number | null;
   lights: LightNote | null;

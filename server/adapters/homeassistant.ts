@@ -3,7 +3,7 @@ import type { Activity, Report } from '../../shared/types.ts';
 import { localJson } from './http.ts';
 import type { Adapter } from './types.ts';
 
-const entity = z.object({ state: z.string(), attributes: z.object({ unit_of_measurement: z.string().optional() }) });
+const entity = z.object({ state: z.string(), attributes: z.object({ unit_of_measurement: z.string().optional(), current_temperature: z.number().nullish(), temperature: z.number().nullish() }) });
 type Entities = Partial<Record<'state' | 'power' | 'temperature' | 'target' | 'importKwh' | 'exportKwh', string>>;
 
 const ACTIVITY: Record<string, Activity> = {
@@ -37,8 +37,9 @@ export function parseEntities(found: Partial<Record<keyof Entities, z.infer<type
   }
   const power = value('power', { kW: 1000 });
   if (power !== undefined) report.power = { value: power, quality: 'reported' };
-  report.temperature = value('temperature');
-  report.target = value('target');
+  // climate and water heater entities carry both temperatures themselves
+  report.temperature = value('temperature') ?? found.state?.attributes.current_temperature ?? undefined;
+  report.target = value('target') ?? found.state?.attributes.temperature ?? undefined;
   report.importKwh = value('importKwh', { Wh: 0.001, MWh: 1000 });
   report.exportKwh = value('exportKwh', { Wh: 0.001, MWh: 1000 });
   return report;

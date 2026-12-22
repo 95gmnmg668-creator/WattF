@@ -22,13 +22,14 @@ const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', '
 
 export function status(d: Device): string {
   if (d.availability === 'unlinked') return 'Niet gekoppeld';
-  if (d.availability === 'offline') return OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
+  if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
   const { report } = d;
   if (d.kind === 'solar' && report.power) return report.power.value > 0 ? 'Leveren' : 'Geen zon';
   if (d.kind === 'grid' && report.power) return report.power.value < 0 ? 'Teruglevering' : 'Afname';
   if (d.kind === 'boiler' && report.temperature != null) return degrees(report.temperature);
   if (d.kind === 'lights' && report.rooms) { const lit = report.rooms.filter((r) => r.on).length; return lit ? `${lit} ${lit === 1 ? 'kamer' : 'kamers'} aan` : 'Uit'; }
   if (report.program) return `Bezig met ${report.program}`;
+  if (d.kind === 'dishwasher' && report.activity === 'on') return 'Staat klaar';
   if (report.activity) return ACTIVITY[report.activity];
   // a metering plug only knows the power, so conclude no more than that
   return report.power ? (report.power.value > 5 ? 'Verbruikt stroom' : 'Verbruikt niets') : 'Onbekend';
@@ -43,8 +44,10 @@ export function details(d: Device, state: State): [string, string][] {
   const { report } = d, out: [string, string][] = [], add = (label: string, value: string | null | undefined | false) => { if (value) out.push([label, value]); };
   const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' ? 'dishwasher' : d.id));
   add('Nu', status(d));
+  add('Let op', d.problem);
   add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
+  add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
   add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
   add('Ingesteld', report.target != null && degrees(report.target));
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);

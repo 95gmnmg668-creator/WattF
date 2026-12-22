@@ -18,6 +18,7 @@ export function daikin({ host }: { host: string }): Adapter {
   async function readModern(): Promise<Report> {
     // "op: 2" is a read in Daikin's protocol
     const { status, text } = await localRequest(`${base}/dsiot/multireq`, { method: 'POST', body: { requests: [{ op: 2, to: INDOOR }, { op: 2, to: OUTDOOR }] } });
+    if (status === 404) throw new Error('geen lokale verbinding');
     if (status !== 200) throw new Error(`status ${status}`);
     return parseModern(JSON.parse(text));
   }
@@ -26,7 +27,8 @@ export function daikin({ host }: { host: string }): Adapter {
     via: 'Daikin', everyMs: 30_000,
     async read() {
       if (modern !== true) {
-        const report = await readClassic();
+        // newer models may hang up on the older address, so always try both
+        const report = await readClassic().catch((e: unknown) => { if (modern === false) throw e; return null; });
         if (report) { modern = false; return report; }
       }
       const report = await readModern();

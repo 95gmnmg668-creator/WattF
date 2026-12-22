@@ -110,19 +110,16 @@ export async function startFakeHome(house: () => HouseState): Promise<FakeHome> 
 
   const ha = await web('homeassistant', (path, req) => {
     if (req.headers.authorization !== 'Bearer voorbeeld') return { status: 401, body: {} };
-    const h = house(), entity = (state: string | number, unit?: string) => ({ body: { state: String(state), attributes: { unit_of_measurement: unit } } });
-    switch (path.replace('/api/states/', '')) {
-      case 'climate.warmtepomp': return entity('heat');
-      case 'sensor.warmtepomp_vermogen': return entity(h.heat.toFixed(2), 'kW');
-      case 'sensor.binnen': return entity(h.inside, '°C');
-      case 'sensor.warmtepomp_ingesteld': return entity(19.5, '°C');
-      case 'water_heater.boiler': return entity('off');
-      case 'sensor.boiler': return entity(h.water, '°C');
-      case 'sensor.boiler_ingesteld': return entity(50, '°C');
-      case 'media_player.apple_tv_1': return entity(h.tv ? 'playing' : 'standby');
-      case 'media_player.apple_tv_2': return entity('unavailable');
-      default: return null;
-    }
+    const h = house();
+    const states: Record<string, { state: string; attributes: object }> = {}, add = (id: string, state: string | number, attributes: object = {}) => { states[id] = { state: String(state), attributes }; };
+    add('climate.warmtepomp', 'heat', { friendly_name: 'Warmtepomp', current_temperature: h.inside, temperature: 19.5 });
+    add('sensor.warmtepomp_vermogen', h.heat.toFixed(2), { friendly_name: 'Warmtepomp vermogen', unit_of_measurement: 'kW', device_class: 'power' });
+    add('water_heater.boiler', 'off', { friendly_name: 'Boiler', current_temperature: h.water, temperature: 50 });
+    add('media_player.apple_tv_1', h.tv ? 'playing' : 'standby', { friendly_name: 'Apple TV 1' });
+    add('media_player.apple_tv_2', 'unavailable', { friendly_name: 'Apple TV 2' });
+    if (path === '/api/states') return { body: Object.entries(states).map(([entity_id, s]) => ({ entity_id, ...s })) };
+    const found = states[path.replace('/api/states/', '')];
+    return found ? { body: found } : null;
   });
 
   // SolarEdge inverter: Modbus TCP, function 3 only
@@ -176,8 +173,8 @@ export async function startFakeHome(house: () => HouseState): Promise<FakeHome> 
     devices: [
       { id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host: p1 } },
       { id: 'solar', kind: 'solar', name: 'Zonnepanelen', link: { type: 'solaredge', host: '127.0.0.1', port: port(modbus) } },
-      { id: 'heatpump', kind: 'heatpump', name: 'Warmtepomp', link: fromHa({ state: 'climate.warmtepomp', power: 'sensor.warmtepomp_vermogen', temperature: 'sensor.binnen', target: 'sensor.warmtepomp_ingesteld' }) },
-      { id: 'boiler', kind: 'boiler', name: 'Boiler', link: fromHa({ state: 'water_heater.boiler', temperature: 'sensor.boiler', target: 'sensor.boiler_ingesteld' }) },
+      { id: 'heatpump', kind: 'heatpump', name: 'Warmtepomp', link: fromHa({ state: 'climate.warmtepomp', power: 'sensor.warmtepomp_vermogen' }) },
+      { id: 'boiler', kind: 'boiler', name: 'Boiler', link: fromHa({ state: 'water_heater.boiler' }) },
       { id: 'airco-1', kind: 'airco', name: 'Airco 1', link: { type: 'daikin', host: airco1 } },
       { id: 'airco-2', kind: 'airco', name: 'Airco 2', link: { type: 'daikin', host: airco2 } },
       { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser', link: { type: 'homeconnect', clientId: 'voorbeeld', base: bosch } },

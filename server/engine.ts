@@ -50,11 +50,16 @@ export class Engine {
   }
 
   start() {
-    this.timer = setInterval(() => { void this.refresh(); this.history?.save(); }, 60_000);
+    this.timer = setInterval(() => { void this.refresh(); this.saveHistory(); }, 60_000);
     return this.refresh();
   }
 
-  stop() { clearInterval(this.timer); this.history?.save(); }
+  stop() { clearInterval(this.timer); this.saveHistory(); }
+
+  private saveHistory() {
+    // a full disk must not stop the screen
+    try { this.history?.save(); } catch (e) { console.warn(`Metingen bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+  }
 
   /** Fetches prices and weather when they are due. Tomorrow's prices appear from about 13:00. */
   async refresh() {
@@ -130,17 +135,21 @@ export class Engine {
     const now = this.now(), settings = this.settings.current, prices = this.prices(now), devices = this.devices(now);
     const grid = devices.find((d) => d.kind === 'grid'), solar = devices.find((d) => d.kind === 'solar');
     const net = grid?.availability === 'live' && grid.report.power ? grid.report.power.value / 1000 : null;
-    const sunNow = !solar ? 0 : solar.availability === 'live' && solar.report.power ? solar.report.power.value / 1000 : null;
+    // power that goes back to the grid comes from panels, also when WattF cannot read them
+    const panels = !!solar || this.config.solarKwp > 0 || (net ?? 0) < 0 || (grid?.report.exportKwh ?? 0) > 1;
+    const sunNow = !panels ? 0 : !solar ? null : solar.availability === 'live' && solar.report.power ? solar.report.power.value / 1000 : null;
 
-    const pattern = this.history?.pattern(now), sky = new Map(this.weatherNow().map((w) => [w.start, w])), hourEnd = Math.floor(now / HOUR) * HOUR + HOUR;
+    const pattern = this.history?.pattern(now, this.config.solarKwp > 0), sky = new Map(this.weatherNow().map((w) => [w.start, w])), hourEnd = Math.floor(now / HOUR) * HOUR + HOUR;
     const forecast: Forecast = (ms) => {
-      if (net != null && sunNow != null && ms >= now && ms < hourEnd) return { use: net + sunNow, sun: sunNow };
+      // costs depend on what passes the meter, so an unknown production does not matter here
+      if (net != null && ms >= now && ms < hourEnd) return { use: net + (sunNow ?? 0), sun: sunNow ?? 0 };
       const hour = localHour(ms), w = sky.get(Math.floor(ms / HOUR) * HOUR);
       return { use: pattern?.[Math.floor(hour)] ?? typicalUse(hour, w?.temperature ?? 7), sun: ((w?.radiation ?? 0) / 1000) * this.config.solarKwp * PERFORMANCE };
     };
 
     const runs = new Map(this.config.devices.map((d) => [d.id, d.run]));
-    const loads: Load[] = devices.flatMap((d) => {
+    const order = Object.keys(RUNS), rank = (d: Device) => (order.indexOf(d.kind) + 1 || 99);
+    const loads: Load[] = [...devices].sort((a, b) => rank(a) - rank(b)).flatMap((d) => {
       const run = runs.get(d.id) ?? RUNS[d.kind];
       return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run }] : [];
     });
@@ -153,6 +162,7 @@ export class Engine {
       prices, weather: this.skyAt(now) ?? null,
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       plan: makePlan(now, prices, forecast, loads, settings), devices,
+      use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       sources: Object.values(this.status)

@@ -104,6 +104,14 @@ describe('own home', () => {
     expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).contract).toBe('zonneplan');
     await fake.close();
   });
+  it('is honest about the use inside the house when the panels cannot be read', async () => {
+    const fake = await startFakeHome(() => houseAt(13, { temperature: 17, sun: 4 })), dir = folder();
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ devices: fake.config.devices.filter((d) => d.id === 'p1') }));
+    const s = await (await open({ dir, sources })).get();
+    expect(s).toMatchObject({ use: null, rest: null, money: { exporting: true } });
+    expect(s.money.perHour).not.toBeNull();
+    await fake.close();
+  });
   it('explains what is wrong with the configuration', () => {
     const dir = folder();
     writeFileSync(join(dir, 'config.json'), JSON.stringify({ devices: [{ id: 'x', kind: 'raket', name: 'X' }] }));
