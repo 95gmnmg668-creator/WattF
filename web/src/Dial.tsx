@@ -117,7 +117,6 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
           return mark % 3 ? <circle key={mark} cx={x} cy={y} r="2" /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
         })}</g>
         <g className="hand">
-          <path d={`M${point(hour, INNER - 10)}L${point(hour, 246)}`} className="gap" strokeWidth="15" />
           <path d={`M${point(hour, INNER - 10)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
           <circle cx={nowX} cy={nowY} r="23" fill="#fff" /><text x={nowX} y={Number(nowY) + 7}>nu</text>
         </g>

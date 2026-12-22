@@ -9,30 +9,31 @@ button { border: 0; background: none; cursor: pointer; touch-action: manipulatio
 h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inter Variable', sans-serif; font-weight: 700; }
 
 .tablet { position: relative; isolation: isolate; width: 100vw; height: 100dvh; display: flex; overflow: hidden; background: #fff; }
-.tablet.dark { --sky: #14161b; --shape: #fff; background: var(--sky); color: #fff; }
-@media (prefers-reduced-motion: no-preference) {
-  .backdrop { transition: background-color 0.4s; }
-  .sky { animation: appear 0.4s; }
-  .sky circle { transition: cx 0.4s, cy 0.4s; }
-}
-@keyframes appear { from { opacity: 0; } }
-.below { display: none; }
-.dark[data-sky='clear'] { --sky: #153d5e; --shape: #1a4a70; }
-.dark[data-sky='partly'] { --sky: #1c3c56; --shape: #254a67; }
-.dark[data-sky='cloudy'] { --sky: #27313c; --shape: #2e3945; }
-.dark[data-sky='fog'] { --sky: #2d3338; --shape: #353c42; }
+.tablet.dark { --sky: #14161b; background: #14161b; color: #fff; }
+.dark[data-sky='clear'] { --sky: #153d5e; }
+.dark[data-sky='partly'] { --sky: #1c3c56; }
+.dark[data-sky='cloudy'] { --sky: #27313c; }
+.dark[data-sky='fog'] { --sky: #2d3338; }
 .dark[data-sky='rain'] { --sky: #1a2734; }
 .dark[data-sky='snow'] { --sky: #283644; }
-/* apart from .tablet, so that only the weather fades and not the change of screen */
-.backdrop { position: absolute; z-index: -2; inset: 0; background: var(--sky); }
-.sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; fill: var(--shape); }
-.sky path[opacity] { fill: none; stroke: var(--shape); stroke-width: 2; stroke-linecap: round; }
-[data-look='clear'] circle + circle, [data-look='partly'] circle + circle { fill: #fff; opacity: 0.06; }
-.dial .clear { fill: none; }
-.dial .gap { stroke: var(--sky); }
-/* no stars, rain or snow in the clock and behind words */
-:is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) .dial .clear { fill: var(--sky); }
-:is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) :is(.advice > :not(.note), .source, nav button:not([aria-current])) { background: var(--sky); }
+.sky { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: var(--sky); }
+.layer, .sun { position: absolute; inset: 0; width: 100%; height: 100%; }
+.layer { fill: #fff; will-change: opacity; }
+.clouds, .fog { fill: rgb(255 255 255 / 0.045); }
+.rain path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.sun { will-change: transform; }
+.sun i { position: absolute; width: 30rem; height: 30rem; margin: -15rem; border-radius: 50%; background: radial-gradient(circle, rgb(74 160 220 / 0.26) 9rem, rgb(40 130 200 / 0.17) 9.05rem); }
+.dial .clear { fill: transparent; }
+/* no stars, rain or snow in the clock and behind words, once the background has its new colour */
+.dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) .dial .clear { fill: var(--sky); transition: fill 0.4s; }
+.dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) :is(.advice > :not(.note), .source, nav button:not([aria-current])) { background-color: var(--sky); transition: background-color 0.4s; }
+@media (prefers-reduced-motion: no-preference) {
+  .sky { transition: background-color 0.9s ease; }
+  .layer { transition: opacity 0.9s ease; }
+  .sun { transition: transform 0.9s ease-out; }
+  .dial path { transition: opacity 0.25s; }
+}
+.below { display: none; }
 .loading { margin: auto; }
 .lost { position: absolute; z-index: 1; inset: 0 0 auto; padding: 0.5rem; background: #ff3b30; color: #14161b; font-weight: 600; text-align: center; }
 

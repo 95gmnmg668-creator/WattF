@@ -1,3 +1,4 @@
+import { memo, useEffect, useState } from 'react';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 
@@ -25,29 +26,48 @@ const SPECKS = Array.from({ length: 80 }, (_, i) => {
 
 const CLOUDS = [{ x: 3, y: 4, w: 17 }, { x: 60, y: -5, w: 24 }, { x: 72, y: 74, w: 20 }, { x: 18, y: 80, w: 13 }];
 
-function Clouds() {
-  return CLOUDS.map((c) => (
+const star = (s: (typeof SPECKS)[number]) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.05 + s.size ** 4 * 0.08}rem`} opacity={0.35 + s.size * 0.5} />;
+
+/** Drawn once and always present. Only their opacity changes, which a phone can do without drawing again. */
+const LAYERS = {
+  stars: SPECKS.slice(0, 45).map(star),
+  // only with a clear sky
+  moreStars: SPECKS.slice(45).map(star),
+  clouds: CLOUDS.map((c) => (
     <svg key={c.x} x={`${c.x}%`} y={`${c.y}%`} width={`${c.w}rem`} height={`${c.w * 0.68}rem`} viewBox="-25 -20 50 34"><path d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" /></svg>
-  ));
-}
+  )),
+  fog: [6, 27, 48, 69, 90].map((y, i) => <rect key={y} x={i % 2 ? '-10%' : '22%'} y={`${y}%`} width="88%" height="2.75rem" rx="1.375rem" />),
+  rain: SPECKS.slice(0, 60).map((s) => <svg key={s.x} x={`${s.x}%`} y={`${s.y}%`} width="1rem" height="2rem" viewBox="0 0 16 32"><path d="M9 2L3 24" opacity={0.2 + s.size * 0.25} /></svg>),
+  snow: SPECKS.slice(0, 60).map((s) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.1 + s.size * 0.14}rem`} opacity={0.3 + s.size * 0.3} />)
+};
+type Name = keyof typeof LAYERS;
+
+const Layer = memo(({ name, on }: { name: Name; on: boolean }) => <svg className={`layer ${name}`} style={{ opacity: on ? 1 : 0 }}>{LAYERS[name]}</svg>);
 
 /** Moves from left to right during the day, highest in the middle. */
-function Sun({ hour }: { hour: number }) {
-  const t = Math.min(1, Math.max(0, (hour - 6) / 15)), x = `${5 + 90 * t}%`, y = `${85 - 75 * Math.sin(Math.PI * t)}%`;
-  return <><circle cx={x} cy={y} r="15rem" /><circle cx={x} cy={y} r="9rem" /></>;
+function sunAt(hour: number): string {
+  const t = Math.min(1, Math.max(0, (hour - 6) / 15));
+  return `translate(${5 + 90 * t}%, ${85 - 75 * Math.sin(Math.PI * t)}%)`;
 }
+
+/** How long one kind of weather takes to become another; the same as in style.css. */
+const FADE = 900;
 
 /** A quiet, flat background that follows the weather. */
 export function Sky({ moment }: { moment: Moment }) {
   const look = lookOutside(moment), clear = (moment.weather?.code ?? 0) <= 2;
+  const [settled, setSettled] = useState(look);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(look), FADE);
+    return () => clearTimeout(timer);
+  }, [look]);
+  const shown: Record<Name, boolean> = {
+    stars: look === 'night', moreStars: look === 'night' && clear, clouds: look === 'partly' || look === 'cloudy', fog: look === 'fog', rain: look === 'rain', snow: look === 'snow'
+  };
   return (
-    <svg key={look} className="sky" aria-hidden="true" data-look={look}>
-      {look === 'night' && SPECKS.slice(0, clear ? 80 : 45).map((s) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.05 + s.size ** 4 * 0.08}rem`} opacity={0.35 + s.size * 0.5} />)}
-      {look === 'snow' && SPECKS.slice(0, 60).map((s) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.1 + s.size * 0.14}rem`} opacity={0.3 + s.size * 0.3} />)}
-      {look === 'rain' && SPECKS.slice(0, 60).map((s) => <svg key={s.x} x={`${s.x}%`} y={`${s.y}%`} width="1rem" height="2rem" viewBox="0 0 16 32"><path d="M9 2L3 24" opacity={0.2 + s.size * 0.25} /></svg>)}
-      {(look === 'clear' || look === 'partly') && <Sun hour={localHour(moment.now)} />}
-      {(look === 'partly' || look === 'cloudy') && <Clouds />}
-      {look === 'fog' && [6, 27, 48, 69, 90].map((y, i) => <rect key={y} x={i % 2 ? '-10%' : '22%'} y={`${y}%`} width="88%" height="2.75rem" rx="1.375rem" />)}
-    </svg>
+    <div className="sky" aria-hidden="true" data-look={look} data-settled={settled === look || undefined}>
+      <div className="layer" style={{ opacity: look === 'clear' || look === 'partly' ? 1 : 0 }}><div className="sun" style={{ transform: sunAt(localHour(moment.now)) }}><i /></div></div>
+      {(Object.keys(LAYERS) as Name[]).map((name) => <Layer key={name} name={name} on={shown[name]} />)}
+    </div>
   );
 }

@@ -26,7 +26,7 @@ export function App() {
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
       <main className={screen === 'nu' ? 'tablet dark' : 'tablet'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
-        {moment && screen === 'nu' && <><div className="backdrop" /><Sky moment={moment} /></>}
+        {moment && screen === 'nu' && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
             <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => setScreen(s.id)}>
