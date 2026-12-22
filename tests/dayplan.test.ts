@@ -63,6 +63,14 @@ describe('appliances together', () => {
     const placed = schedule([job('a', { notWith: ['b'] }), job('b')], make((h) => (h === 5 || h === 6 ? 0.05 : 0.4)));
     expect(Math.abs(placed[0]!.start - placed[1]!.start)).toBeGreaterThanOrEqual(2);
   });
+  it('never hold back what may always run, the others make room', () => {
+    const hours = make(() => 0.3, { n: 4 }), never = () => false;
+    const dishwasher = job('dishwasher', { always: true, allowed: never, notWith: ['washer'], to: 4 });
+    expect(schedule([job('washer', { to: 2 }), dishwasher], hours, 0.1)).toEqual([expect.objectContaining({ id: 'dishwasher', start: 0 })]);
+    expect(schedule([job('washer', { to: 4 }), dishwasher], hours).map((p) => [p.id, p.start])).toEqual([['dishwasher', 0], ['washer', 2]]);
+    // the known prices end before the run does
+    expect(schedule([job('dishwasher', { always: true, hours: 5 })], hours)).toHaveLength(1);
+  });
   it('leaves out what does not fit', () => {
     expect(schedule([job('a', { from: 23 })], make(() => 0.3))).toEqual([]);
   });
@@ -95,6 +103,11 @@ describe('a day', () => {
     const hours = make((h) => (h < 5 ? 0.3 : 0.28)), input = { hours, outside: cold, radiation: dark, jobs: [job('dishwasher')] };
     expect(planDay({ ...input, worth: 0.05 }).steps[0]).toMatchObject({ start: at(0), saving: 0 });
     expect(planDay(input).steps[0]!.start).toBeGreaterThan(at(0));
+  });
+  it('only proposes a later moment for the dishwasher', () => {
+    const plan = planDay({ hours: make((h) => (h === 13 || h === 14 ? 0.1 : 0.4)), outside: cold, radiation: dark, operable: ['dishwasher'], jobs: [job('dishwasher', { always: true })] });
+    expect(plan.steps).toEqual([expect.objectContaining({ start: at(13), by: 'person', optional: true })]);
+    expect(plan.steps[0]!.saving).toBeCloseTo(0.3);
   });
   it('limits the panels only when feeding back costs money and there is something left', () => {
     const hours = make((h) => (h >= 12 && h < 15 ? 0.05 : 0.3), { sun: (h) => (h >= 10 && h < 16 ? 3 : 0), sell: (h) => (h >= 12 && h < 15 ? -0.08 : 0.17) });

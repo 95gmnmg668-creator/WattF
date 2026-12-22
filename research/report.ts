@@ -85,7 +85,7 @@ const parts: Record<string, () => Out> = {
   },
   voorzichtig: () => ({ voorzichtig: Object.fromEntries(YEARS.map(([name, y]) => {
     const rows = y ? period(y) : year, key = y ? String(y) : '', of = (change: Change, base: Change) => saving(change, base, rows, key);
-    return [name, measured({ kosten: run(CAREFUL, rows, key).cost, samen: of(STEERED, CAREFUL), 'boiler niet verstelbaar': of({ ...STEERED, boiler: 'thermostat' }, CAREFUL), 'boiler op vaste tijd 13:00': of({ ...STEERED, boiler: 'noon' }, CAREFUL), 'alleen boiler en vaatwasser': of({ boiler: 'plan', dishwasher: 'evening' }, CAREFUL), salderen: of(STEERED, { ...CAREFUL, rules: RULES_2026 }), 'zonder panelen': of(STEERED, { ...CAREFUL, kwp: 0 }) })];
+    return [name, measured({ kosten: run(CAREFUL, rows, key).cost, samen: of(STEERED, CAREFUL), 'vaatwasser meteen aan': of({ ...STEERED, dishwasher: 'now' }, CAREFUL), 'boiler niet verstelbaar': of({ ...STEERED, boiler: 'thermostat' }, CAREFUL), 'boiler op vaste tijd 13:00': of({ ...STEERED, boiler: 'noon' }, CAREFUL), 'alleen boiler en vaatwasser': of({ boiler: 'plan', dishwasher: 'evening' }, CAREFUL), salderen: of(STEERED, { ...CAREFUL, rules: RULES_2026 }), 'zonder panelen': of(STEERED, { ...CAREFUL, kwp: 0 }) })];
   })) }),
   legionella: () => ({ legionella: { warmtepomp: measured(hotCycle(year, false)), 'met elektrisch element': measured(hotCycle(year, true)) } }),
   'een kWh': () => ({ 'een kWh': Object.fromEntries(Object.entries(priceOfOne(year)).map(([k, v]) => [k, Math.round(v * 100) / 100])) }),

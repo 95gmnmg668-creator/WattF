@@ -12,6 +12,8 @@ export interface Step {
   /** Euros saved compared with doing it the usual way. The whole saving of a device is on its first step, and that of a run that follows another one is on the one before it. */
   saving: number;
   by: 'wattf' | 'person';
+  /** Only a proposal: the person may start it right now, whatever the plan says. `saving` is what that costs extra. */
+  optional?: true;
 }
 
 export interface DayInput {
@@ -103,7 +105,7 @@ export function planDay(input: DayInput): DayPlan {
   }
   for (const p of placed) {
     const job = jobs.find((j) => j.id === p.id)!;
-    steps.push({ device: job.id, action: 'start', start: hours[p.start]!.start, end: hours[p.start]!.start + job.hours * HOUR, saving: job.after && placed.some((q) => q.id === job.after) ? 0 : Math.max(0, gain(placed, job.id)), by: by(job.id) });
+    steps.push({ device: job.id, action: 'start', start: hours[p.start]!.start, end: hours[p.start]!.start + job.hours * HOUR, saving: job.after && placed.some((q) => q.id === job.after) ? 0 : Math.max(0, gain(placed, job.id)), by: job.always ? 'person' : by(job.id), ...(job.always && { optional: true as const }) });
     load[job.id] = hours.map((_, i) => (i >= p.start && i < p.start + job.hours ? job.kwh / job.hours : 0));
   }
   for (const job of jobs) load[job.id]?.forEach((p, i) => { hours[i]!.use += p; });

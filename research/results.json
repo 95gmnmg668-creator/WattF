@@ -158,6 +158,7 @@
   "2024": {
    "kosten": 1012.3,
    "samen": 166.2,
+   "vaatwasser meteen aan": 147,
    "boiler niet verstelbaar": 94.5,
    "boiler op vaste tijd 13:00": 152.4,
    "alleen boiler en vaatwasser": 96.2,
@@ -167,6 +168,7 @@
   "2025": {
    "kosten": 1102.7,
    "samen": 177.5,
+   "vaatwasser meteen aan": 156.8,
    "boiler niet verstelbaar": 98.1,
    "boiler op vaste tijd 13:00": 162.4,
    "alleen boiler en vaatwasser": 106.1,
@@ -176,6 +178,7 @@
   "laatste jaar": {
    "kosten": 1305.3,
    "samen": 206.7,
+   "vaatwasser meteen aan": 180.7,
    "boiler niet verstelbaar": 113.8,
    "boiler op vaste tijd 13:00": 192.9,
    "alleen boiler en vaatwasser": 123.2,

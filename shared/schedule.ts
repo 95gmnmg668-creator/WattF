@@ -15,6 +15,8 @@ export interface Job {
   notWith?: string[];
   /** Hours in which it may run, for example only while someone is awake. */
   allowed?: (index: number) => boolean;
+  /** A person may start it at any time. The rules only choose which moment is proposed, they never leave it out, and other jobs make room. */
+  always?: boolean;
 }
 
 export interface Placed { id: string; start: number; cost: number }
@@ -22,15 +24,17 @@ export interface Placed { id: string; start: number; cost: number }
 /**
  * Gives every job the start that costs least, while the jobs see each other: they share the same sun and the same
  * main fuse. Goes round a few times, because the best hour for one job depends on where the others ended up.
- * A job without any possible start is left out.
+ * A job without any possible start is left out, unless it may always run: then it starts right away.
  */
 export function schedule(jobs: Job[], hours: Hour[], maxPower = Infinity): Placed[] {
   const load = hours.map(() => 0), starts = new Map<string, number>(), byId = new Map(jobs.map((j) => [j.id, j]));
-  const order = [...jobs].sort((a, b) => Number(!!a.after) - Number(!!b.after) || b.kwh - a.kwh);
-  const put = (job: Job, start: number, sign: number) => { for (let i = start; i < start + job.hours; i++) load[i]! += (sign * job.kwh) / job.hours; };
+  const order = [...jobs].sort((a, b) => Number(!!b.always) - Number(!!a.always) || Number(!!a.after) - Number(!!b.after) || b.kwh - a.kwh);
+  // a run that has to start right away may end after the last known price
+  const last = (job: Job, start: number) => Math.min(start + job.hours, hours.length);
+  const put = (job: Job, start: number, sign: number) => { for (let i = start; i < last(job, start); i++) load[i]! += (sign * job.kwh) / job.hours; };
   const cost = (job: Job, start: number) => {
     let sum = 0;
-    for (let i = start; i < start + job.hours; i++) sum += extraCost({ ...hours[i]!, use: hours[i]!.use + load[i]! }, job.kwh / job.hours);
+    for (let i = start; i < last(job, start); i++) sum += extraCost({ ...hours[i]!, use: hours[i]!.use + load[i]! }, job.kwh / job.hours);
     return sum;
   };
   const overlaps = (job: Job, start: number, other: Job) => {
@@ -65,6 +69,7 @@ export function schedule(jobs: Job[], hours: Hour[], maxPower = Infinity): Place
         const c = cost(job, s);
         if (c < least - 1e-9) { least = c; pick = s; }
       }
+      if (pick == null && job.always && job.from < hours.length) pick = Math.max(0, job.from);
       if (pick == null) continue;
       put(job, pick, 1); starts.set(job.id, pick);
       if (pick !== old) moved = true;

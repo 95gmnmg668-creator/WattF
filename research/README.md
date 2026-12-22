@@ -49,8 +49,9 @@ Vaatwasser op eco (0,54 kWh), altijd 60% warm water over, een slechte zonvoorspe
 | | Laatste jaar | 2025 | 2024 |
 |---|---:|---:|---:|
 | Boiler, verwarming, vaatwasser en was | 207 | 178 | 166 |
-| Zelfde, boiler op een vaste tijd van 13:00 | 193 | 162 | 152 |
-| Zelfde, boiler niet gestuurd | 114 | 98 | 95 |
+| Zelfde, vaatwasser altijd meteen aan | 181 | 157 | 147 |
+| Zelfde als de eerste regel, boiler op een vaste tijd van 13:00 | 193 | 162 | 152 |
+| Zelfde als de eerste regel, boiler niet gestuurd | 114 | 98 | 95 |
 | Alleen boiler en vaatwasser | 123 | 106 | 96 |
 | Alles, met salderen zoals in 2026 | 161 | 132 | 120 |
 | Alles, zonder zonnepanelen | 154 | 125 | 113 |
@@ -73,7 +74,8 @@ Bedragen van voor commit c349f98 liggen € 13 of meer hoger, omdat warm water e
 
 Uit het onderzoek naar bediening (`docs/bedienen.md`, pull request #8):
 
-- **Vaatwasser.** Start op afstand vervalt meestal na 24 uur en als de deur opengaat. Van 20:00 tot 17:00 de volgende dag past daarin, een dag langer wachten niet.
+- **Vaatwasser moet altijd aankunnen.** Dat is een wens van de bewoner. Geef de vaatwasser daarom `always: true` mee: geen regel houdt hem tegen, andere apparaten maken ruimte, en een later moment is alleen een voorstel (`optional`). De bedragen hierboven gaan ervan uit dat het voorstel elke keer wordt gevolgd. Wie direct start, bespaart met de vaatwasser niets.
+- **Vaatwasser, start op afstand.** Start op afstand vervalt meestal na 24 uur en als de deur opengaat. Van 20:00 tot 17:00 de volgende dag past daarin, een dag langer wachten niet.
 - **Boiler op een schema.** Dan is de temperatuur via Onecta waarschijnlijk niet te wijzigen. Geef `planDay` dan geen boiler mee, en zet het schema van de warmtepomp zelf op ongeveer 13:00.
 - **Daikin.** Elk kwartier lezen kost 96 van de 200 verzoeken per dag, het plan ongeveer 12. Opwarmen gaat via de gewenste temperatuur, niet via versneld opwarmen, want dat gebruikt het element.
 
