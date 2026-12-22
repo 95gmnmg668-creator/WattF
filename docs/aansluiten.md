@@ -25,7 +25,7 @@ Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen
 | LG-tv | Zet de tv aan en accepteer het verzoek op het scherm |
 | PlayStation 5 | Alleen het adres |
 | Warmtepomp, boiler, Apple TV en al het andere | Via Home Assistant. Maak in je profiel een toegangstoken. Warmtepomp, boiler en Apple TV kies je daarna uit een lijst, andere apparaten zet je zelf in `data/config.json` |
-| Wasmachine, droger, computer, airfryer, oude tv (`oldtv`) | Met een meetstekker. Controleer eerst of de stekker het vermogen aankan |
+| Wasmachine, droger, computer, airfryer, oude tv (`oldtv`) | Met een meetstekker. Controleer eerst of de stekker het vermogen aankan. Kijk bij een droger ook in de handleiding: Miele verbiedt daar een schakelbaar stopcontact |
 
 Sleutels komen in `data/`. Deel die map met niemand.
 
