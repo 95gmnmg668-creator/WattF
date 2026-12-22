@@ -6,7 +6,7 @@ import { Choice } from './Choice.tsx';
 
 // without a server there are no real prices, so no "today"
 const TODAY = import.meta.env.MODE === 'preview' ? [] : [{ value: null, label: 'Vandaag' }];
-const DAYS: { value: string | null; label: string }[] = [...TODAY, { value: 'gewoon', label: 'Gewone dag' }, { value: 'mist', label: 'Koud en mistig' }, { value: 'zon', label: 'Veel zon' }, { value: 'nacht', label: 'Nacht' }];
+const DAYS: { value: string | null; label: string }[] = [...TODAY, { value: 'gewoon', label: 'Gewone dag' }, { value: 'mist', label: 'Koud en mistig' }, { value: 'regen', label: 'Regen' }, { value: 'zon', label: 'Veel zon' }, { value: 'nacht', label: 'Nacht' }];
 
 /** Only for the imitated home: look at another kind of day. */
 export function DemoBar({ state, example }: { state: State; example: (day: string | null, hour: number | null) => void }) {

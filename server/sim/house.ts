@@ -58,6 +58,7 @@ const SUNNY_DAY: ExampleDay = { label: 'Veel zon', hour: 13, temperature: 17, co
 export const EXAMPLES: Record<string, ExampleDay> = {
   gewoon: { label: 'Gewone dag', hour: 8.5, temperature: 8, code: 3, sun: 0.25, wind: 18, prices: NORMAL, next: { sun: 0.9, temperature: 13, prices: SUNPRICE } },
   mist: { label: 'Koud en mistig', hour: 17.5, temperature: 1, code: 45, sun: 0.04, wind: 3, prices: DEAR, next: { sun: 0.3, temperature: 6, prices: NORMAL } },
+  regen: { label: 'Regen', hour: 15, temperature: 9, code: 61, sun: 0.1, wind: 30, prices: NORMAL, next: { sun: 0.4, temperature: 9, prices: NORMAL } },
   zon: SUNNY_DAY,
   nacht: { ...SUNNY_DAY, label: 'Nacht', hour: 23 }
 };

@@ -46,11 +46,14 @@ test('reads like an ordinary clock', async ({ page }) => {
   await expect(page.locator('.dial .hand')).toHaveAttribute('transform', /^rotate\(525 /);
 });
 
-test('shows stars only while it is dark', async ({ page }) => {
+test('follows the weather outside', async ({ page }) => {
   await day(page, 'Nacht');
-  await expect(page.locator('.stars')).toBeVisible();
-  await page.getByRole('slider').fill('12');
-  await expect(page.locator('.stars')).toHaveCount(0);
+  const sky = page.locator('.sky');
+  await expect(sky).toHaveAttribute('data-look', 'night');
+  for (const [name, look] of [['Veel zon', 'clear'], ['Gewone dag', 'cloudy'], ['Koud en mistig', 'fog'], ['Regen', 'rain']] as const) {
+    await day(page, name);
+    await expect(sky).toHaveAttribute('data-look', look);
+  }
 });
 
 test('names a room after a person', async ({ page }) => {
@@ -95,8 +98,9 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
       await go(page, screen);
       const outside = await page.evaluate(() => {
         const box = document.querySelector('.tablet')!.getBoundingClientRect();
+        // the sky is decoration that runs off the edge on purpose
         const wide = [...document.querySelectorAll('.row')].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
-        return wide + [...document.querySelectorAll('.tablet *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
+        return wide + [...document.querySelectorAll('.tablet *')].filter((e) => !e.closest('.sky')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
       });
       expect(outside).toBe(0);
     }

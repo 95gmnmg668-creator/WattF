@@ -50,13 +50,13 @@ export function Dial({ state }: { state: State }) {
   const label = money.perHour == null ? 'Kosten nu' : money.exporting ? (money.perHour < -0.004 ? 'Je verdient nu' : money.perHour > 0.004 ? 'Je verliest nu' : 'Je stroom kost nu') : money.perHour < -0.004 ? 'Je verdient nu' : 'Je stroom kost nu';
   return (
     <svg className="dial" role="img" aria-label={`${label} ${money.perHour == null ? 'onbekend' : `${euro(Math.abs(money.perHour))} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
-      {/* keeps stars out of the clock, where they would look like hour marks */}
-      <circle className="sky" cx={C} cy={C} r="262" />
+      {/* keeps stars, rain and snow out of the clock, where they would look like hour marks */}
+      <circle className="clear" cx={C} cy={C} r="262" />
       {weather && <g transform="translate(222 182)" fill="none"><Weather weather={weather} /></g>}
       <text x={weather ? 306 : 270} y="191" className="time">{clock(now)}</text>
-      {blocks(turn).map((b) => <path key={b.from} d={ring(b.from, b.to, b.band.size)} fill={b.known ? b.band.color : b.band.soft} data-band={b.band.name} />)}
+      {blocks(turn).map((b) => <path key={b.from} d={ring(b.from, b.to, b.band.size)} fill={b.band.color} fillOpacity={b.known ? 1 : 0.4} data-band={b.band.name} />)}
       <g className="hand" transform={`rotate(${hour * 30} ${C} ${C})`}>
-        <path d={`M270 98V${C - reach}`} stroke="#14161b" strokeWidth="11" /><path d={`M270 98V${C - reach}`} stroke="#fff" strokeWidth="3" />
+        <path d={`M270 98V${C - reach}`} className="gap" strokeWidth="11" /><path d={`M270 98V${C - reach}`} stroke="#fff" strokeWidth="3" />
       </g>
       <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
         const hour = i + 1, [x, y] = point(hour, 246).split(' ');
