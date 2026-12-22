@@ -44,7 +44,8 @@ Berekend met `node research/levels.ts` (een minuut): echte uurprijzen en echt we
 | Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 347 | € 295 | € 267 | € 264 |
 
 - De boiler levert zonder dat iemand het merkt al veel op. Hij schuift daarom in elke stand, en wordt nooit minder heet.
-- Wachten met apparaten voegt € 22 tot € 30 per jaar toe. Warmte weegt zwaarder: "zuinig" is gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Een deel van die besparing is dus gewoon minder stoken. In research/README.md telt kouder wonen niet mee, daarom zijn de bedragen daar lager.
+- Wachten met apparaten voegt € 22 tot € 30 per jaar toe. Warmte weegt zwaarder: "zuinig" is gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Een deel van die besparing is dus gewoon minder stoken: bij gelijke gemiddelde temperatuur is "zuinig" € 220 in plaats van € 236. In research/README.md telt kouder wonen niet mee, daarom zijn de bedragen daar lager.
+- Een echt huis valt waarschijnlijk lager uit. Alle automatismes samen, ook die buiten deze standen, leveren met voorzichtige aannames € 166 tot € 207 op in plaats van € 295. Dat is berekend in het onderzoek naar automatismes.
 - In het laatste jaar waren er 107 dagen met een piek vanaf € 0,40, in 2025 waren het er 33 en in 2024 19. Een voorkeur voor dure dagen wordt dus het ene jaar veel vaker gebruikt dan het andere.
 - In de voorbeeldwoning rekent WattF boiler en verwarming nu door met `shared/dayplan.ts`. Die weet hoeveel warm water er nog is. Op de koude dag om 17:30 scheelt de boiler daardoor 56 cent, waar de proef eerst € 3 noemde. Voor een echt huis moet eerst gemeten worden hoe goed huis en boiler warmte vasthouden. Tot dan geeft WattF daar de eenvoudige schatting.
 
