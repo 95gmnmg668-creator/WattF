@@ -33,6 +33,7 @@ function adviseLoad(load: Load, now: number, known: PriceSlot[], forecast: Forec
   if (load.id === 'dishwasher' && settings.dishwasherReady != null) deadline = Math.min(deadline, nextLocalHour(now, settings.dishwasherReady));
   const options: { at: number; cost: number }[] = [];
   for (let at = Math.ceil(now / HOUR) * HOUR; at + load.hours * HOUR <= deadline; at += HOUR) {
+    if (load.awake && !(localHour(at) >= 7 && localHour(at) + load.hours <= 23)) continue;
     const cost = runCost(load, at, known, forecast);
     if (cost != null) options.push({ at, cost });
   }

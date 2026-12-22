@@ -1,0 +1,273 @@
+{
+  "learned": {
+    "switch": [
+      "licht uit",
+      "doe alles uit qua lampen",
+      "mag het licht uit in de woonkamer",
+      "kun je de lampen even uitdoen",
+      "zou je het licht in kamer a aan willen doen",
+      "lampen aan graag",
+      "tv uit",
+      "doe de televisie maar uit",
+      "alle lichten uit en de tv ook",
+      "ik ga slapen, doe alles uit",
+      "we gaan weg, alles uit",
+      "maak het donker",
+      "doe overal het licht uit",
+      "schakel de verlichting uit",
+      "zet de playstation uit",
+      "knip het licht uit in de keuken",
+      "de lampen mogen uit",
+      "doe jij de verlichting boven uit",
+      "alle lampen op zwart",
+      "zet de tv maar af",
+      "ik ga naar bed",
+      "doe in de woonkamer het licht aan",
+      "airco aan",
+      "zet de verwarming uit",
+      "licht in kamer b uit alsjeblieft"
+    ],
+    "zuinig": [
+      "doe eens een beetje zuiniger",
+      "zet het huis op zuinig",
+      "ik wil besparen",
+      "kan het wat zuiniger",
+      "spaarstand aan",
+      "let een beetje op de kosten",
+      "hou het goedkoop vandaag",
+      "zet de zuinige stand aan",
+      "we moeten wat minder uitgeven aan stroom",
+      "doe zuinig aan",
+      "energie besparen graag",
+      "wees zuinig vandaag",
+      "verbruik wat minder"
+    ],
+    "streng": [
+      "zo goedkoop mogelijk graag",
+      "bespaar zoveel mogelijk",
+      "ga voor maximaal besparen",
+      "ik wil echt zo min mogelijk betalen",
+      "super zuinig graag"
+    ],
+    "balans": [
+      "breng het huis in balans",
+      "doe maar weer normaal",
+      "zet alles op balans",
+      "niet te zuinig maar ook niet te duur",
+      "hou het een beetje in evenwicht",
+      "gewoon normaal",
+      "zorg dat alles in balans blijft"
+    ],
+    "comfort": [
+      "het mag wel wat comfortabeler",
+      "ik heb het koud",
+      "vandaag geen gedoe, gewoon lekker warm",
+      "maak het behaaglijk",
+      "ik wil het lekker warm hebben",
+      "doe maar comfort vandaag"
+    ],
+    "today": [
+      "wat kan ik vandaag doen om te besparen",
+      "heb je nog tips",
+      "waar moet ik vandaag op letten",
+      "wat raad je me aan",
+      "hoe bespaar ik vandaag geld",
+      "wat is slim om nu te doen",
+      "moet ik vandaag nog ergens rekening mee houden",
+      "wat moet ik doen vandaag",
+      "geef me een tip",
+      "hoe kan ik vandaag geld besparen",
+      "wat is verstandig vandaag",
+      "waar kan ik op besparen",
+      "kan ik nog iets slims doen"
+    ],
+    "setup": [
+      "wat moet ik instellen",
+      "welk programma past bij vandaag",
+      "welke instellingen zijn slim",
+      "wat zou jij instellen voor vannacht",
+      "maak een programma voor morgen",
+      "zet iets handigs klaar voor vannacht",
+      "wat stel ik het beste in",
+      "welke stand is handig vandaag",
+      "kun je iets klaarzetten voor morgen",
+      "stel het huis in op de voorspelling",
+      "welke voorkeursprogramma's heb je"
+    ],
+    "forecast": [
+      "wat zijn de vooruitzichten",
+      "wordt het morgen zonnig",
+      "hoe duur is stroom vanavond",
+      "wat doet de stroomprijs morgen",
+      "komt er nog een piek vandaag",
+      "is het morgen goedkoper",
+      "gaat het vriezen vannacht",
+      "wanneer is stroom het goedkoopst",
+      "krijgen we zon vandaag",
+      "wat zijn de tarieven voor morgen",
+      "hoe laat is de piek",
+      "wordt het een dure dag",
+      "wat voor dag wordt het",
+      "hoe ziet morgen eruit",
+      "wat kost stroom morgen",
+      "wordt stroom straks duurder",
+      "is er morgen veel wind",
+      "hoeveel zon krijgen we morgen",
+      "wanneer is het goedkoop",
+      "blijft het koud",
+      "hoe lang duurt de piek nog",
+      "wat doet het weer"
+    ],
+    "when": [
+      "is dit een goed moment voor de was",
+      "kan ik nu wassen",
+      "wanneer moet de vaatwasser aan",
+      "kan de droger zo aan",
+      "moet ik wachten met de afwas",
+      "hoe laat kan ik het beste de vaatwasser starten",
+      "wil je me vertellen wanneer ik de was kan doen",
+      "wat kost een was nu",
+      "is het slim om nu te drogen",
+      "zal ik de vaatwasser nu aanzetten of straks",
+      "kan de was erin",
+      "mag de vaatwasser aan",
+      "heeft het zin om te wachten met de droger",
+      "is het een goed idee om nu te wassen",
+      "wanneer wassen",
+      "kan ik de droger vanavond gebruiken",
+      "moet de was nu of vannacht",
+      "wat is het goedkoopste moment voor de vaatwasser"
+    ],
+    "cost": [
+      "wat kost het huis nu",
+      "hoeveel betaal ik op dit moment",
+      "wat ben ik vandaag kwijt aan stroom",
+      "hoeveel stroom gebruiken we nu",
+      "is het nu duur",
+      "wat verbruiken we",
+      "hoe duur is het nu",
+      "wat zijn de kosten vandaag",
+      "hoeveel verdienen we nu met de zon",
+      "wat hebben we vandaag verbruikt",
+      "loopt de teller hard"
+    ],
+    "status": [
+      "welke lampen branden er nog",
+      "is de vaatwasser klaar",
+      "staat de tv nog aan",
+      "wat staat er allemaal aan",
+      "heb ik het licht aan laten staan",
+      "is alles uit",
+      "staan er nog lampen aan",
+      "wat is er aan",
+      "draait de vaatwasser nog"
+    ],
+    "no": [
+      "stop maar",
+      "nee dank je",
+      "laat maar zitten",
+      "nee laat maar",
+      "hoeft niet hoor"
+    ],
+    "yes": [
+      "ja graag",
+      "doe maar",
+      "prima doe dat",
+      "ja",
+      "is goed",
+      "ja hoor doe maar"
+    ],
+    "unsure": [
+      "hoe oud is de koning",
+      "zet een timer voor de pasta",
+      "doe het licht niet uit",
+      "bel mijn moeder",
+      "vertel een mop",
+      "de deur staat open",
+      "zet de radio harder",
+      "laat het licht aan",
+      "waarom is de lucht blauw",
+      "wat eten we vanavond",
+      "zet de was in de kast",
+      "mijn licht is stuk",
+      "hoe laat is het",
+      "het licht hoeft niet uit"
+    ]
+  },
+  "fresh": {
+    "switch": [
+      "lampen in de woonkamer mogen aan",
+      "gooi alle lichten maar uit",
+      "kan de tv uit",
+      "welterusten, alles uit",
+      "het licht mag uit over een kwartier",
+      "zet alles uit behalve de tv"
+    ],
+    "zuinig": [
+      "probeer wat stroom te sparen",
+      "ik wil een lagere rekening",
+      "doe een beetje rustig aan met stroom",
+      "zet hem op zuinig"
+    ],
+    "streng": [
+      "alles zo goedkoop als het kan"
+    ],
+    "balans": [
+      "zoek een beetje balans",
+      "terug naar normaal"
+    ],
+    "comfort": [
+      "het is hier koud",
+      "comfort gaat voor vandaag"
+    ],
+    "today": [
+      "wat kan ik doen voor een lagere rekening",
+      "heb je advies voor vandaag",
+      "hoe leef ik vandaag een beetje zuinig",
+      "waar let ik vandaag op"
+    ],
+    "setup": [
+      "wat is een goede instelling voor vannacht",
+      "welk programma raad je aan",
+      "regel iets handigs voor de nacht"
+    ],
+    "forecast": [
+      "wat gaat stroom morgen doen",
+      "is het vanavond duur",
+      "gaat de zon nog schijnen",
+      "wat verwacht je voor morgen",
+      "komt er een dure avond aan"
+    ],
+    "when": [
+      "zal ik nu de vaatwasser aanzetten",
+      "droger nu of straks",
+      "hoe laat moet de wasmachine aan",
+      "is de was nu duur",
+      "kan ik beter vannacht afwassen"
+    ],
+    "cost": [
+      "wat gaat er nu doorheen",
+      "hoeveel euro is het vandaag al",
+      "wat kost dit allemaal"
+    ],
+    "status": [
+      "brandt er nog ergens licht",
+      "staat er nog iets aan",
+      "hangt de tv nog aan"
+    ],
+    "no": [
+      "nee hoor",
+      "vergeet het maar"
+    ],
+    "yes": [
+      "ja prima",
+      "oke doe maar"
+    ],
+    "unsure": [
+      "zet koffie",
+      "wie heeft het licht aangedaan",
+      "hoe warm is de oven",
+      "speel iets rustigs"
+    ]
+  }
+}

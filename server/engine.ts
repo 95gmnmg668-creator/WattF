@@ -3,6 +3,7 @@ import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketS
 import { estimatePrices } from '../shared/estimate.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Device, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import { answer, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Hub } from './hub.ts';
@@ -151,7 +152,7 @@ export class Engine {
     const order = Object.keys(RUNS), rank = (d: Device) => (order.indexOf(d.kind) + 1 || 99);
     const loads: Load[] = [...devices].sort((a, b) => rank(a) - rank(b)).flatMap((d) => {
       const run = runs.get(d.id) ?? RUNS[d.kind];
-      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run }] : [];
+      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, awake: d.kind === 'dryer' }] : [];
     });
 
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
@@ -168,6 +169,9 @@ export class Engine {
       sources: Object.values(this.status)
     };
   }
+
+  /** Answers a spoken or typed sentence. Only looks things up: nothing in the house changes. */
+  ask(text: string, previous: Reply | null = null, control = false): Reply { return answer(text, this.state(), this.weatherNow(), { previous, control }); }
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();

@@ -84,7 +84,11 @@ export interface Settings {
   roomNames: Record<string, string>;
 }
 
-export interface Load { id: string; name: string; kwh: number; hours: number }
+export interface Load {
+  id: string; name: string; kwh: number; hours: number;
+  /** Only while someone is awake to notice trouble: it has to run between 7:00 and 23:00. */
+  awake?: boolean;
+}
 
 export interface Advice {
   id: string;
