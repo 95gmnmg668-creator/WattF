@@ -1,0 +1,141 @@
+/** Where a number comes from. The UI always shows the difference. */
+export type Quality = 'measured' | 'reported' | 'estimated';
+export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
+export type Activity = 'on' | 'off' | 'standby' | 'running' | 'ready' | 'finished' | 'unknown';
+
+export type Kind =
+  | 'grid' | 'solar' | 'heatpump' | 'boiler' | 'airco' | 'dishwasher' | 'washer' | 'dryer' | 'lights'
+  | 'tv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
+
+export interface Reading { value: number; quality: Quality }
+
+export interface Room { id: string; name: string; on: boolean; lamps: number; watts: number; since: number | null }
+
+/** What an adapter may report about one device. Unknown values are left out, never zero. */
+export interface Report {
+  activity?: Activity;
+  /** Watts. For the grid meter: import is positive, export negative. */
+  power?: Reading;
+  /** Lifetime counters in kWh. */
+  importKwh?: number;
+  exportKwh?: number;
+  /** Degrees Celsius. */
+  temperature?: number;
+  target?: number;
+  outside?: number;
+  program?: string;
+  minutesLeft?: number;
+  door?: 'open' | 'closed';
+  rooms?: Room[];
+}
+
+export interface Device {
+  id: string;
+  kind: Kind;
+  name: string;
+  /** Name of the connection, for example "HomeWizard". */
+  via: string;
+  availability: Availability;
+  simulated: boolean;
+  /** Time of the last successful read. */
+  seen: number | null;
+  report: Report;
+}
+
+export interface PriceSlot {
+  start: number;
+  end: number;
+  /** Market price per kWh including VAT. */
+  market: number;
+  /** What one more kWh from the grid costs. */
+  buy: number;
+  /** What one kWh fed back is worth. */
+  sell: number;
+  /** false: WattF's own estimate from the weather. */
+  known: boolean;
+}
+
+export interface WeatherHour {
+  start: number;
+  temperature: number;
+  /** Global radiation in W/m². */
+  radiation: number;
+  /** Wind at 10 m in km/h. */
+  wind: number;
+  /** WMO weather code. */
+  code: number;
+  isDay: boolean;
+}
+
+export interface Settings {
+  /** Id from the contract catalogue, or 'fixed'. */
+  contract: string;
+  fixedBuy: number;
+  fixedSell: number;
+  home: boolean;
+  /** Minimum saving in euros before waiting is worth it. */
+  worthDay: number;
+  worthNight: number;
+  /** Local hour at which the dishwasher has to be done, or null. */
+  dishwasherReady: number | null;
+  /** Person per room id. */
+  roomNames: Record<string, string>;
+}
+
+export interface Load { id: string; name: string; kwh: number; hours: number }
+
+export interface Advice {
+  id: string;
+  name: string;
+  /** Extra cost of starting now, in euros. */
+  costNow: number;
+  bestAt: number | null;
+  costBest: number;
+  gain: number;
+  wait: boolean;
+}
+
+export interface Peak { start: number; end: number; top: number; active: boolean }
+
+export type Mood = 'use' | 'wait' | 'fine';
+
+export interface Plan {
+  mood: Mood;
+  advice: Advice[];
+  /** Devices to wait for together, or everything when now is a good time. */
+  group: { names: string[]; now: number; later: number | null; laterAt: number | null; laterPrice: number | null };
+  peak: Peak | null;
+  /** Cost of one extra kWh per slot, for the next 24 hours. */
+  ring: { start: number; end: number; price: number; known: boolean }[];
+}
+
+export interface Money {
+  /** Euros per hour at this moment; negative when you earn. null when the meter is not reachable. */
+  perHour: number | null;
+  exporting: boolean;
+  /** Euros since midnight, and the expected total for today. */
+  soFar: number | null;
+  today: number | null;
+  /** false when part of `soFar` is filled in with an estimate. */
+  measured: boolean;
+}
+
+export interface LightNote { roomIds: string[]; names: string[]; hours: number; cost: number }
+
+export interface SourceStatus { id: string; name: string; ok: boolean; at: number | null; detail: string }
+
+export interface State {
+  now: number;
+  demo: { day: string | null; hour: number | null } | null;
+  settings: Settings;
+  contract: { id: string; name: string; dynamic: boolean; markup: number; tax: number; netting: boolean };
+  prices: PriceSlot[];
+  weather: WeatherHour | null;
+  money: Money;
+  plan: Plan;
+  devices: Device[];
+  /** Watts that no device accounts for. */
+  rest: number | null;
+  lights: LightNote | null;
+  sources: SourceStatus[];
+}
