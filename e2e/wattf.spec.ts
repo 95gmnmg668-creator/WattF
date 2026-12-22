@@ -121,6 +121,15 @@ test('calculates with another contract', async ({ page }) => {
   await expect(page.getByText('Geen piek op komst')).toBeVisible();
 });
 
+test('names the origin of the tariffs and shows the hour under the finger', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  await go(page, 'Prijzen');
+  await expect(page.getByText('verzonnen tarieven').first()).toBeVisible();
+  const chart = page.getByRole('img', { name: /^Vandaag/ }), box = (await chart.boundingBox())!;
+  await chart.hover({ position: { x: (box.width * 18.5) / 24, y: box.height / 2 } });
+  await expect(page.locator('output').first()).toHaveText(/^18:00 €\d,\d\d$/);
+});
+
 test('says so when WattF stops answering', async ({ page }) => {
   await page.route('**/api/state', (r) => r.abort());
   await expect(page.getByRole('alert')).toHaveText('WattF antwoordt niet. Dit zijn oude gegevens.', { timeout: 8000 });

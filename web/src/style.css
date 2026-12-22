@@ -104,9 +104,11 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .prices { flex: 1; min-width: 0; padding: 1.625rem 2rem 1.5rem 1.25rem; display: flex; flex-direction: column; justify-content: space-between; }
 .money { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; font-size: 0.9375rem; }
 .money strong { display: block; font-size: 2.375rem; line-height: 1.15; white-space: nowrap; }
-.caption { margin-bottom: 0.25rem; }
+.caption { margin-bottom: 0.25rem; display: flex; align-items: baseline; gap: 0.375rem; }
+.caption output { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .caption span { color: var(--soft); }
-.chart { position: relative; }
+.chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.chart .on { background: rgb(22 24 29 / 0.12); }
 .chart > div { position: absolute; top: 0; bottom: 0; }
 .chart i { position: absolute; left: 0.0625rem; right: 0.0625rem; }
 .chart .estimate { background: #fff; border: 0.125rem solid; }
