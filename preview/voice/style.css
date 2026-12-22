@@ -8,6 +8,7 @@ button:disabled { opacity: 0.6; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 main { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 .answer { padding: clamp(1.5rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: center; gap: 1.5rem; }
+@media (min-width: 641px) { .answer { position: sticky; top: 0; align-self: start; min-height: 100dvh; } }
 .heard { font-size: 1.125rem; color: #b9bfca; }
 h1 { font: 700 clamp(1.75rem, 3.6vw, 3rem)/1.12 'Space Grotesk', sans-serif; letter-spacing: -0.02em; text-wrap: pretty; }
 h1.long { font-size: clamp(1.5rem, 2.8vw, 2.25rem); }
@@ -41,3 +42,7 @@ form input::placeholder { color: #9aa1ae; }
   li .what { grid-area: 2 / 1; }
   li .who { grid-area: 2 / 2; }
 }
+.measure { display: grid; gap: 0.75rem; justify-items: start; font-size: 0.875rem; color: #b9bfca; }
+.measure button { color: #fff; }
+.measure ul { width: 100%; }
+.measure li { grid-template-columns: minmax(0, 1fr) auto; }

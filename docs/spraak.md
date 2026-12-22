@@ -30,11 +30,46 @@ Wat zinnen nu doen, als voorstel:
 
 De programma's zijn: piek ontwijken, zon benutten, nacht benutten, vooruit warmen en niets doen. Bedragen komen nu uit de eenvoudige planner van de app. De planner uit het onderzoek naar automatismes (`shared/dayplan.ts`) rekent warmte beter door, maar is nog niet aangesloten.
 
+## Voorkeur per soort dag
+
+"Op dure dagen altijd zo zuinig mogelijk" onthoudt een stand voor dure, zonnige of gewone dagen. Bij "wat is handig om in te stellen?" stelt WattF die stand dan voor. De proefpagina onthoudt dat tot je hem sluit. De app onthoudt nog niets en zegt dat ook.
+
+Berekend met de simulator uit het onderzoek naar automatismes: echte uurprijzen en echt weer, regels van 2027, een verzonnen huis met boiler, warmtepomp en 5 kWp zon. Besparing per jaar ten opzichte van niets doen:
+
+| Stand | Wat verandert | 17 dec 2025 t/m 16 dec 2026 | 2025 | 2024 | Zonder panelen, laatste jaar |
+|---|---|---|---|---|---|
+| Comfort | Alleen de boiler schuift | € 151 | € 130 | € 119 | € 122 |
+| Balans | Ook vaatwasser, was en droger wachten | € 177 | € 150 | € 141 | € 151 |
+| Zuinig | Ook een halve graad speling in huis | € 249 | € 212 | € 201 | € 211 |
+| Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 357 | € 303 | € 277 | € 285 |
+
+- De boiler levert zonder dat iemand het merkt al veel op. Hij schuift daarom in elke stand, en wordt nooit minder heet.
+- Wachten met apparaten voegt € 20 tot € 29 per jaar toe. Warmte weegt zwaarder: "zuinig" is daar gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Een deel van die besparing is dus gewoon minder stoken.
+- In het laatste jaar waren er 107 dagen met een piek boven € 0,40, 166 zonnige dagen zonder piek en 92 andere. In 2024 waren het maar 19 dagen met een piek. Een voorkeur voor dure dagen wordt dus het ene jaar veel vaker gebruikt dan het andere.
+- De twee scripts hiervoor staan nog niet in deze repo, want ze hebben de simulator van de andere branch nodig.
+- De app gebruikt deze berekening niet zelf. De bedragen in de antwoorden komen nog uit de eenvoudige planner.
+
 ## Gemeten
 
-Zinnen die de regels nog niet kenden, in één keer goed: 61 van 92, 44 van 73 en 27 van 46. Ongeveer 6 op de 10, en bijschaven hielp niet bij nieuwe zinnen. De zinnen zijn door Claude bedacht, niet door bewoners uitgesproken. De Nederlandse zinnen van Home Assistant (home-assistant-intents 2026.12.1) kennen "alle lichten uit", maar geen van de vage wensen of kostenvragen uit de eerste 92.
+### Zinnen van anderen
 
-Hoeveel een taalmodel daaraan toevoegt, is nog niet gemeten.
+[MASSIVE 1.1](https://github.com/alexa/massive) van Amazon (CC BY 4.0) heeft 16.521 Nederlandse zinnen voor spraakhulpen, door mensen vertaald. Met 13.547 zinnen zijn de regels verbeterd, de 2.974 andere zijn alleen gebruikt om te meten:
+
+| | Voor | Na |
+|---|---|---|
+| "Licht uit" herkend | 35 van 43 | 35 van 43 |
+| Waarvan WattF eerst vraagt welke kamer | 0 | 7 |
+| Opdracht gehoord in een zin die niet over het huis ging | 5 van 2.598 | 1 van 2.598 |
+
+De belangrijkste vondst: "zet het licht in de garage uit" zette het hele huis donker als WattF geen garage kende, en "het is hier donker" zette het licht juist uit. Beide zijn verholpen. Ook een tijdstip dat WattF niet kent, zoals "om half tien", betekent niet meer "nu". Zinnen over agenda, muziek of mail gaan nooit naar een taalmodel.
+
+### Eigen zinnen
+
+Zinnen die de regels nog niet kenden, in één keer goed: 61 van 92, 44 van 73 en 28 van 46. Ongeveer 6 op de 10, en bijschaven hielp niet bij nieuwe zinnen. Van de 18 fouten in de laatste groep begreep WattF er 14 niet. Daar kan een taalmodel helpen. De 4 andere begreep hij verkeerd, en die komen nooit bij het taalmodel. De zinnen zijn door Claude bedacht, niet door bewoners uitgesproken. De Nederlandse zinnen van Home Assistant (home-assistant-intents 2026.12.1) kennen "alle lichten uit", maar geen van de vage wensen of kostenvragen uit de eerste 92.
+
+### Hulp van Claude
+
+Nog niet gemeten: hier is geen eigen toegang tot een taalmodel voor een test. Op de proefpagina staat een knop die 40 zinnen langs Claude stuurt en de score toont. Ongeveer de helft daarvan hoort niet begrepen te worden.
 
 ## Via welk apparaat
 

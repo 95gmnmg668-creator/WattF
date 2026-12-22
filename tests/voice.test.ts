@@ -150,6 +150,34 @@ describe('answers in the imitated home', () => {
     expect(app.engine.ask('zet de tv nooit uit', { guess, control: true }).steps).toEqual([]);
     expect(app.engine.ask('iets met heet water', { guess: parseMeaning({ intent: 'switch', on: false, kinds: ['boiler'] }, ROOMS), control: true }).say).toContain('legionella');
   });
+  it('never takes one lamp or an unknown room for the whole house', async () => {
+    await on('mist', 17.5);
+    for (const s of ['zet het licht in de garage uit', 'licht op zolder uit', 'zet de bedlamp uit', 'doe het licht hier uit', 'schakel de hoofdlamp uit', 'alle lampen boven uit', 'schakel de lamp uit in de tekenzaal']) expect(app.engine.ask(s, { control: true }), s).toMatchObject({ steps: [], say: expect.stringContaining('Welke kamer') });
+    for (const s of ['alle lichten uit', 'doe overal in huis het licht uit', 'alle lampen in het huis uit']) expect(app.engine.ask(s, { control: true }).steps.length, s).toBe(3);
+    expect(app.engine.ask('doe de woonkamer uit', { control: true }).steps.map((x) => x.name)).toEqual(['Licht in Woonkamer']);
+  });
+  it('remembers a favourite level per kind of day, in the trial only', async () => {
+    await on('mist', 17.5);
+    const kept = app.engine.ask('op dure dagen altijd zo zuinig mogelijk', { control: true });
+    expect(kept).toMatchObject({ say: 'Goed, op dure dagen zo zuinig mogelijk.', remember: { peak: 'streng' } });
+    expect(app.engine.ask('wat is handig om in te stellen', { control: true, favourites: kept.remember }).say).toContain('zoals je wilde');
+    expect(app.engine.ask('wat is handig om in te stellen', { control: true, favourites: { sun: 'streng' } }).say).not.toContain('zoals je wilde');
+    const app2 = app.engine.ask('voortaan altijd zuinig');
+    expect(app2.say).toContain('nog niet onthouden'); expect(app2.remember).toBeUndefined();
+  });
+  it('moves the boiler on every level and mentions the button on the dishwasher', async () => {
+    await on('mist', 17.5);
+    for (const s of ['comfort', 'balans graag', 'doe zuinig aan']) expect(app.engine.ask(s, { control: true }).steps.map((x) => x.kind), s).toContain('boiler');
+    const plan = app.engine.ask('doe zuinig aan', { control: true });
+    expect(app.engine.ask('ja', { control: true, previous: plan }).say).toContain('Start op afstand');
+  });
+  it('knows its limits', () => {
+    const say = (s: string) => understand(s, ROOMS);
+    // darkness is a complaint, not an order
+    for (const s of ['het is hier donker', 'het is te donker']) expect(say(s), s).toEqual({ intent: 'unsure', reason: 'unknown' });
+    expect(say('maak het donker')).toMatchObject({ intent: 'switch', on: false });
+    for (const [s, reason] of [['verwijder alles uit mijn agenda', 'other'], ['zet de radio aan', 'other'], ['dim de lampen', 'dimming'], ['doe de lampen feller', 'dimming'], ['doe het licht uit om half tien', 'later'], ['doe vanavond het licht uit', 'later'], ['wat wordt het weer dit weekend', 'far'], ['regent het in barcelona', 'elsewhere']]) expect(say(s!), s).toEqual({ intent: 'unsure', reason });
+  });
   it('has an answer without prices and weather', async () => {
     await on(null, null);
     for (const s of ['wat is handig om in te stellen', 'hoe wordt het morgen', 'kan de was nu aan', 'zuinig', 'wat moet ik vandaag doen']) expect(ask(s).say).toBeTruthy();

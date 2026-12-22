@@ -2,22 +2,45 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { HOUR, startOfDay } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
+import type { Favourites } from '../../shared/voice/programs.ts';
 import type { Reply } from '../../shared/voice/answer.ts';
 import { parseMeaning, question } from '../../shared/voice/meaning.ts';
 import { Choice } from '../../web/src/Choice.tsx';
 import { ask, request } from '../source.ts';
+import { measure, TRIALS, type Outcome } from './measure.ts';
 import { borrow, type Dictation, type Sample, type Speech } from './claude.ts';
 
 const DAYS = [{ value: 'gewoon', label: 'Gewone dag' }, { value: 'mist', label: 'Koud en mistig' }, { value: 'zon', label: 'Veel zon' }];
-const SENTENCES = ['Alle lichten uit', 'Zorg dat het een beetje zuinig is', 'Zorg voor balans in huis', 'Wat moet ik doen om een beetje zuinig te leven vandaag?', 'Hoe zien de voorspellingen eruit?', 'Wat is handig om in te stellen?', 'Kan de was nu aan?', 'Wat kost het nu?'];
+const SENTENCES = ['Alle lichten uit', 'Zorg dat het een beetje zuinig is', 'Zorg voor balans in huis', 'Wat moet ik doen om een beetje zuinig te leven vandaag?', 'Hoe zien de voorspellingen eruit?', 'Wat is handig om in te stellen?', 'Op dure dagen altijd zo zuinig mogelijk', 'Kan de was nu aan?', 'Wat kost het nu?'];
 
 interface Turn { heard: string; reply: Reply; guessed: boolean }
+
+/** Runs the sentences that the fixed rules miss past Claude, so its help is measured instead of assumed. */
+function Measure({ sample }: { sample: Sample }) {
+  const [done, setDone] = useState<Outcome[]>([]), [state, setState] = useState<'idle' | 'busy' | 'stopped' | 'ready'>('idle');
+  const start = async () => {
+    setDone([]); setState('busy');
+    const complete = await measure(sample, (o) => setDone((d) => [...d, o]));
+    setState(complete ? 'ready' : 'stopped');
+  };
+  const good = done.filter((o) => o.ok).length, acted = done.filter((o) => o.acted).length;
+  return (
+    <div className="measure">
+      <button type="button" disabled={state === 'busy'} onClick={() => void start()}>{state === 'busy' ? `${done.length} van ${TRIALS.length}` : `Meet Claude met ${TRIALS.length} zinnen`}</button>
+      {state === 'idle' && <p>Dit telt mee voor je eigen gebruik van Claude.</p>}
+      {state === 'stopped' && <p role="status">Gestopt na {done.length} zinnen, want Claude gaf geen antwoord meer.</p>}
+      {done.length > 0 && state !== 'busy' && <><p role="status">{good} van {done.length} goed. {acted} keer zou er ten onrechte iets gebeuren na jouw ja.</p>
+        <ul>{done.filter((o) => !o.ok).map((o) => <li key={o.sentence}><strong>{o.sentence}</strong><span className="what">{o.got}</span></li>)}</ul></>}
+    </div>
+  );
+}
 
 export function Talk() {
   const [state, setState] = useState<State | null>(null), [day, setDay] = useState('mist'), [hour, setHour] = useState(17.5);
   const [text, setText] = useState(''), [turn, setTurn] = useState<Turn | null>(null), [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false), [hint, setHint] = useState(''), [aloud, setAloud] = useState(true);
   const [tools, setTools] = useState<{ dictation: Dictation | null; speech: Speech | null; sample: Sample | null }>({ dictation: null, speech: null, sample: null });
+  const [favourites, setFavourites] = useState<Favourites>({});
   const spoken = useRef(''), number = useRef(0);
 
   useEffect(() => { void request('/api/demo', { day, hour }).then(setState); }, [day, hour]);
@@ -28,7 +51,7 @@ export function Talk() {
     const heard = sentence.trim(), mine = ++number.current;
     if (!heard) return;
     setText(''); setHint('');
-    const context = { previous: turn?.reply ?? null };
+    const context = { previous: turn?.reply ?? null, favourites };
     let reply = ask(heard, context), guessed = false;
     if (reply.intent === 'unsure' && !reply.why && tools.sample) {
       setBusy(true);
@@ -40,6 +63,7 @@ export function Talk() {
       setBusy(false);
       if (mine !== number.current) return;
     }
+    if (reply.remember) setFavourites({ ...favourites, ...reply.remember });
     setTurn({ heard, reply, guessed });
     say(reply);
   }
@@ -113,6 +137,7 @@ export function Talk() {
           {tools.speech && <label><input id="aloud" type="checkbox" checked={aloud} onChange={(e) => { setAloud(e.target.checked); if (!e.target.checked) tools.speech?.stop(); }} />Antwoord voorlezen</label>}
         </div>
         <p className="note">Proef met verzonnen prijzen en nagebootste apparaten. WattF praat hier alsof hij al kan bedienen. Er gaat niets echt aan of uit.</p>
+        {tools.sample && <Measure sample={tools.sample} />}
       </section>
     </main>
   );

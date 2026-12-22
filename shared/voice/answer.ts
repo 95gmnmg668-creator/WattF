@@ -1,8 +1,9 @@
 import { BANDS, bandOf } from '../bands.ts';
 import { capital, list } from '../format.ts';
+import { HOUR } from '../time.ts';
 import type { Kind, State, WeatherHour } from '../types.ts';
 import { outlook, restOfToday, tomorrow, type Outlook } from './outlook.ts';
-import { LEVELS, programs, stepsFor, type Step } from './programs.ts';
+import { DAY_KINDS, kindOf, LEVELS, programs, stepsFor, type Favourites, type Step } from './programs.ts';
 import { sayAbout, sayDegrees, sayEuro, sayTime } from './speak.ts';
 import { understand, type Meaning } from './understand.ts';
 
@@ -16,10 +17,21 @@ export interface Reply {
   /** Answer to "waarom?" */
   why: string | null;
   intent: Meaning['intent'];
+  /** Favourites that someone just asked to remember. Only the trial keeps them. */
+  remember?: Favourites;
 }
 
 const NOT_YET = 'Ik kan nog geen apparaten bedienen.';
 const EXAMPLES = 'Vraag bijvoorbeeld wat het nu kost, of je de was nu kunt doen, of wat handig is voor vandaag.';
+const UNSURE: Record<Extract<Meaning, { intent: 'unsure' }>['reason'], string> = {
+  negation: 'Ik doe niets, want ik hoorde niet. Zeg het nog eens zonder niet.',
+  unknown: `Dat begrijp ik niet. ${EXAMPLES}`,
+  other: `Daar kan ik niet mee helpen. ${EXAMPLES}`,
+  dimming: 'Dimmen en kleuren kan ik niet. Lampen kan ik alleen aan of uit zetten.',
+  far: 'Ik kijk alleen naar vandaag en morgen.',
+  later: 'Een vast tijdstip kan ik nog niet onthouden. Zonder tijdstip doe ik het meteen.',
+  elsewhere: 'Ik ken alleen het weer bij jullie thuis.'
+};
 const NAMES: Partial<Record<Kind, string>> = { washer: 'de was', dishwasher: 'de vaatwasser', dryer: 'de droger', boiler: 'de boiler' };
 
 /** Things that stay off limits however someone asks. */
@@ -38,39 +50,43 @@ export interface Context {
   control?: boolean;
   /** A meaning that a language model chose, for a sentence the fixed rules do not know. */
   guess?: Meaning | null;
+  favourites?: Favourites;
 }
 
-export function answer(text: string, state: State, weather: WeatherHour[], { previous = null, control = false, guess = null }: Context = {}): Reply {
+export function answer(text: string, state: State, weather: WeatherHour[], { previous = null, control = false, guess = null, favourites = {} }: Context = {}): Reply {
   const rooms = state.devices.flatMap((d) => d.report.rooms ?? []).map((x) => x.name), heard = understand(text, rooms), unknown = heard.intent === 'unsure' && heard.reason === 'unknown';
-  let r = respond(unknown && guess ? guess : heard, state, weather, previous, control);
+  let r = respond(unknown && guess ? guess : heard, state, weather, previous, control, favourites);
   // an order that was guessed is asked back before anything happens
   if (unknown && guess?.intent === 'switch' && r.steps.length && control) r = { ...r, say: `Bedoel je dat ik ${naming(r.steps)} ${guess.on ? 'aan' : 'uit'}zet?`, asks: true };
   // never offer what WattF cannot do
   return r.asks && !control ? { ...r, asks: false } : r.asks && !r.say.endsWith('?') ? { ...r, say: `${r.say} Zal ik dat zo doen?` } : r;
 }
 
-function respond(m: Meaning, state: State, weather: WeatherHour[], previous: Reply | null, control: boolean): Reply {
+function respond(m: Meaning, state: State, weather: WeatherHour[], previous: Reply | null, control: boolean, favourites: Favourites): Reply {
   switch (m.intent) {
     case 'switch': return switching(m, state, control);
     case 'level': return leveling(m.level, state);
+    case 'prefer': return preferring(m, control);
     case 'when': return timing(m.kinds, m.now, state);
     case 'cost': return costing(m.span, state);
     case 'forecast': return forecasting(m, state, weather);
     case 'today': return today(state, weather);
-    case 'setup': return setup(state, weather);
+    case 'setup': return setup(state, weather, favourites);
     case 'status': return status(state);
     case 'why': return reply('why', previous?.why ?? 'Waarover wil je dat weten?');
     case 'yes': return reply('yes', previous?.asks ? agreed(previous.steps) : 'Waar zeg je ja op?');
     case 'no': return reply('no', 'Goed, ik laat alles zoals het is.');
     case 'help': return reply('help', EXAMPLES);
-    case 'unsure': return reply('unsure', m.reason === 'negation' ? 'Ik doe niets, want ik hoorde niet. Zeg het nog eens zonder niet.' : `Dat begrijp ik niet. ${EXAMPLES}`);
+    case 'unsure': return reply('unsure', UNSURE[m.reason]);
   }
 }
 
 /** Says apart what WattF takes care of and what someone still has to do. */
 function agreed(steps: Step[]): string {
   const mine = steps.filter((s) => s.by === 'wattf'), yours = steps.filter((s) => s.by === 'person');
-  const done = mine.length ? `Goed, ik regel ${naming(mine)}.` : 'Goed.';
+  let done = mine.length ? `Goed, ik regel ${naming(mine)}.` : 'Goed.';
+  // the machine only listens after someone pressed this button on it
+  if (mine.some((s) => s.kind === 'dishwasher')) done += ' Druk op de vaatwasser nog op Start op afstand.';
   return yours.length ? `${done} ${capital(list(yours.map(lower)))} zet je zelf aan. Ik herinner je eraan.` : done;
 }
 
@@ -78,6 +94,10 @@ function switching(m: Extract<Meaning, { intent: 'switch' }>, state: State, cont
   for (const kind of m.kinds) {
     const no = REFUSED[kind];
     if (no && no.on === m.on) return reply('switch', no.say);
+  }
+  if (m.strange?.length && m.kinds.includes('lights')) {
+    const rooms = state.devices.flatMap((d) => d.report.rooms ?? []).map((r) => r.name);
+    return reply('switch', rooms.length ? `Welke kamer bedoel je? Ik ken ${list(rooms)}.` : 'Die lamp ken ik niet.');
   }
   // starting an appliance is a question of when
   const runs = m.kinds.filter((k) => NAMES[k]);
@@ -116,6 +136,12 @@ function leveling(level: keyof typeof LEVELS, state: State): Reply {
   // less warmth is the one thing people notice, so it is always said out loud
   const parts = [top && `${capital(lower(top))} ${top.what} scheelt ${sayAbout(top.gain!)}.`, cooler && `Tijdens de piek wordt het ${LEVELS[level].cooler === 1 ? 'een graad' : 'een halve graad'} koeler.`];
   return reply('level', `${l.name}. ${parts.filter(Boolean).join(' ')}`, { steps, asks: true, why: `${l.means} ${reason(state)}` });
+}
+
+function preferring({ days, level }: Extract<Meaning, { intent: 'prefer' }>, control: boolean): Reply {
+  const when = days.length === 3 ? 'elke dag' : `op ${list(days.map((d) => DAY_KINDS[d].plural))}`, name = LEVELS[level].name.toLowerCase();
+  if (!control) return reply('prefer', `Dat kan ik nog niet onthouden. Je bedoelt ${when} ${name}.`);
+  return reply('prefer', `Goed, ${when} ${name}.`, { why: LEVELS[level].means, remember: Object.fromEntries(days.map((d) => [d, level])) });
 }
 
 function timing(kinds: Kind[], now: boolean, state: State, intent: Reply['intent'] = 'when'): Reply {
@@ -177,11 +203,16 @@ function today(state: State, weather: WeatherHour[]): Reply {
   return reply('today', `${best.why} Wacht met ${listNames(same)} tot ${sayTime(first, state.now).replace(' om ', ' ')}. Dat scheelt ${sayAbout(gainAt(first))}.`, { steps: yours, why: reason(state) });
 }
 
-function setup(state: State, weather: WeatherHour[]): Reply {
-  const best = programs(state, weather)[0];
-  if (!best) return reply('setup', 'Ik heb nu geen prijzen, dus ik weet het niet.');
-  if (best.id === 'rust') return reply('setup', `Niets. ${best.why}`, { why: reason(state) });
+function setup(state: State, weather: WeatherHour[], favourites: Favourites): Reply {
+  const { now } = state, view = outlook(now, now + 24 * HOUR, state.prices, weather), kind = view && kindOf(view), favourite = kind ? favourites[kind] : undefined;
+  const best = programs(state, weather, favourite)[0];
+  if (!best || !kind) return reply('setup', 'Ik heb nu geen prijzen, dus ik weet het niet.');
   const gain = best.gain >= 0.05 ? ` Alles samen scheelt dat tot ${sayAbout(best.gain)}.` : '';
+  if (favourite) {
+    const steps = stepsFor(favourite, state);
+    return reply('setup', `Het is ${DAY_KINDS[kind].name}, dus ${LEVELS[favourite].name.toLowerCase()}, zoals je wilde. ${best.why}${best.id === 'rust' ? '' : gain}`, { steps, asks: steps.length > 0, why: `${LEVELS[favourite].means} ${reason(state)}` });
+  }
+  if (best.id === 'rust') return reply('setup', `Niets. ${best.why}`, { why: reason(state) });
   return reply('setup', `Het programma ${best.name.toLowerCase()}. ${best.why}${gain}`, { steps: best.steps, asks: best.steps.length > 0, why: reason(state) });
 }
 

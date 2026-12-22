@@ -1,8 +1,8 @@
 import { HOUR, localHour } from '../time.ts';
 import type { Device, Kind, State, WeatherHour } from '../types.ts';
-import { outlook } from './outlook.ts';
+import { outlook, type Outlook } from './outlook.ts';
 import { sayDegrees, sayTime } from './speak.ts';
-import type { Level } from './understand.ts';
+import type { DayKind, Level } from './understand.ts';
 
 /** One thing that would change in the house. `person` steps need hands: WattF can only remind. */
 export interface Step { device: string; name: string; kind: Kind; what: string; by: 'wattf' | 'person'; at: number | null; gain: number | null; timer?: boolean }
@@ -16,17 +16,27 @@ export const LEVELS: Record<Level, { name: string; worth: number | null; cooler:
   streng: { name: 'Zo zuinig mogelijk', worth: 0.03, cooler: 1, means: 'Ik laat je altijd wachten. Tijdens een piek mag het een graad koeler.' }
 };
 
+/** A favourite level per kind of day. Without one WattF uses balans. */
+export type Favourites = Partial<Record<DayKind, Level>>;
+export const DAY_KINDS: Record<DayKind, { name: string; plural: string }> = {
+  peak: { name: 'een dure dag', plural: 'dure dagen' }, sun: { name: 'een zonnige dag', plural: 'zonnige dagen' }, plain: { name: 'een gewone dag', plural: 'gewone dagen' }
+};
+/** A peak decides more than sun does: that is where the money goes. */
+export const kindOf = (view: Outlook): DayKind => (view.peak ? 'peak' : view.sunny && view.sunny.end - view.sunny.start >= 3 * HOUR ? 'sun' : 'plain');
+
 /** Kinds that WattF could one day start by itself. The washing machine and dryer in WattF's home are not smart. */
 const STARTS: Kind[] = ['dishwasher', 'boiler'];
 /** Ordinary machines often have a delay timer of their own, so a moment at night is possible without staying up. */
 const atNight = (ms: number) => localHour(ms) < 7 || localHour(ms) >= 23;
+/** Nobody notices when the water is heated, so the boiler moves on every level, from this saving on. */
+const UNNOTICED = 0.05;
 const reachable = (d: Device) => d.availability === 'live';
 
 export function stepsFor(level: Level, state: State): Step[] {
   const { now, plan, devices } = state, { worth, cooler } = LEVELS[level], steps: Step[] = [];
   for (const a of plan.advice) {
     const device = devices.find((d) => d.id === a.id || (a.id === 'dishwasher' && d.kind === 'dishwasher'));
-    if (!device || a.bestAt == null || a.bestAt <= now || !(worth == null ? a.wait : a.gain >= worth)) continue;
+    if (!device || a.bestAt == null || a.bestAt <= now || !(device.kind === 'boiler' ? a.gain >= UNNOTICED : worth == null ? a.wait : a.gain >= worth)) continue;
     steps.push({ device: device.id, name: device.name, kind: device.kind, by: STARTS.includes(device.kind) && reachable(device) ? 'wattf' : 'person', at: a.bestAt, gain: a.gain,
       what: device.kind === 'boiler' ? `pas ${sayTime(a.bestAt, now)} opwarmen` : `${sayTime(a.bestAt, now)} starten`, timer: device.kind === 'washer' && atNight(a.bestAt) });
   }
