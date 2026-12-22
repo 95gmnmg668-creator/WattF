@@ -1,7 +1,7 @@
 import type { Kind } from '../types.ts';
 
 /** How much comfort someone wants to give up. The vague words of daily life all land on this one scale. */
-export type Level = 'comfort' | 'balans' | 'zuinig' | 'streng';
+export type Level = 'comfort' | 'zuinig' | 'streng';
 export type Day = 'today' | 'tomorrow';
 /** Kinds of day someone can have a favourite level for. */
 export type DayKind = 'peak' | 'sun' | 'plain';
@@ -14,7 +14,7 @@ export type Meaning =
   | { intent: 'cost'; span: 'now' | 'day' }
   | { intent: 'forecast'; day: Day | null; about: 'all' | 'price' | 'weather' }
   | { intent: 'today' | 'setup' | 'status' | 'why' | 'yes' | 'no' | 'help' }
-  | { intent: 'unsure'; reason: 'negation' | 'unknown' | 'other' | 'dimming' | 'far' | 'elsewhere' | 'later' };
+  | { intent: 'unsure'; reason: 'negation' | 'unknown' | 'other' | 'unfamiliar' | 'dimming' | 'far' | 'elsewhere' | 'later' };
 
 export const DEVICES: [Kind, RegExp][] = [
   ['lights', /\b(?!wellicht|zonlicht|daglicht|maanlicht|verlicht\b)\w*(licht(en|je|jes)?|lamp(en|je|jes)?|verlichting)\b/],
@@ -104,6 +104,8 @@ export function understand(text: string, rooms: string[] = []): Meaning {
   if (has(/^(waarom|hoezo|hoe kom je daarbij|waarom dan)( dat| dan| eigenlijk| zo)*$/) || has(/^waarom (zeg|denk|wacht|moet|zou|raad)\b/)) return { intent: 'why' };
   if (has(/^(help|wat kun je|wat kan je|wat kan ik (je )?(vragen|zeggen))\b/)) return { intent: 'help' };
 
+  // left out on purpose, so a language model should not guess at it either
+  if (has(/\b(balans|evenwicht)\b/)) return { intent: 'unsure', reason: 'unfamiliar' };
   if (!devicesIn(s).length && has(OTHER)) return { intent: 'unsure', reason: 'other' };
 
   const [main = s, exception = ''] = s.split(/\b(?:behalve|maar niet|uitgezonderd)\b/);
@@ -158,12 +160,10 @@ export function understand(text: string, rooms: string[] = []): Meaning {
   // "op dure dagen altijd zo zuinig mogelijk"
   const days = daysIn(s), usual = has(/\b(voortaan|altijd|standaard|elke|iedere|steeds)\b/) || days.length > 0;
   const prefer = (level: Level): Meaning => (usual ? { intent: 'prefer', days: days.length ? days : ['peak', 'sun', 'plain'], level } : { intent: 'level', level });
-  if (has(/\b(balans|evenwicht)\b/) || has(/\bniet te (zuinig|duur|goedkoop)\b/)) return prefer('balans');
   if (/\b(niet|geen|nooit)\b/.test(main) && thrifty) return { intent: 'unsure', reason: 'negation' };
   if (has(/\b(zo|heel|extra|super|echt|maximaal|flink) (zuinig|goedkoop|besparen)\b/) || has(/\bzo ?(min|veel) mogelijk\b/)) return prefer('streng');
   if (thrifty && s.split(' ').length <= 12 && (!has(/\bgoedkoper?\b/) || has(/\b(stroom|energie|huis|hou|houd|doe|zet|maak|leven|wonen|het)\b/))) return prefer('zuinig');
   if (has(/\b(comfort|comfortabel|comfortabeler|behaaglijk|lekker warm|warmer)\b/) || has(/\bik heb het (een beetje )?koud\b/)) return prefer('comfort');
-  if (!asks && has(/\b(normaal|gewone stand)\b/)) return prefer('balans');
   // "het is hier donker" asks for light, not for less of it
   if (!asks && has(/^maak\b.*\bdonker\b|\bdonker (maken|worden)\b|\bmag (het )?donker\b/)) return { intent: 'switch', on: false, kinds: ['lights'], ...where };
   return { intent: 'unsure', reason: 'unknown' };

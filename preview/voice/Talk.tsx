@@ -11,7 +11,7 @@ import { measure, TRIALS, type Outcome } from './measure.ts';
 import { borrow, type Dictation, type Sample, type Speech } from './claude.ts';
 
 const DAYS = [{ value: 'gewoon', label: 'Gewone dag' }, { value: 'mist', label: 'Koud en mistig' }, { value: 'zon', label: 'Veel zon' }];
-const SENTENCES = ['Alle lichten uit', 'Zorg dat het een beetje zuinig is', 'Zorg voor balans in huis', 'Wat moet ik doen om een beetje zuinig te leven vandaag?', 'Hoe zien de voorspellingen eruit?', 'Wat is handig om in te stellen?', 'Op dure dagen altijd zo zuinig mogelijk', 'Kan de was nu aan?', 'Wat kost het nu?'];
+const SENTENCES = ['Alle lichten uit', 'Zorg dat het een beetje zuinig is', 'Wat moet ik doen om een beetje zuinig te leven vandaag?', 'Hoe zien de voorspellingen eruit?', 'Wat is handig om in te stellen?', 'Op dure dagen altijd zo zuinig mogelijk', 'Kan de was nu aan?', 'Wat kost het nu?'];
 
 interface Turn { heard: string; reply: Reply; guessed: boolean }
 

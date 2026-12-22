@@ -12,12 +12,11 @@ export interface Program { id: 'zon' | 'piek' | 'nacht' | 'warmte' | 'rust'; nam
 /** Proposal, to be decided with the user: from what saving waiting is worth it, and how much cooler it may get. */
 export const LEVELS: Record<Level, { name: string; worth: number | null; cooler: number; means: string }> = {
   comfort: { name: 'Comfort', worth: 0.5, cooler: 0, means: 'Ik laat je alleen wachten als het veel scheelt.' },
-  balans: { name: 'Balans', worth: null, cooler: 0, means: 'Ik laat je wachten als het de moeite waard is. Je huis blijft even warm.' },
   zuinig: { name: 'Zuinig', worth: 0.1, cooler: 0.5, means: 'Ik laat je vaker wachten. Tijdens een piek mag het een halve graad koeler.' },
   streng: { name: 'Zo zuinig mogelijk', worth: 0.03, cooler: 1, means: 'Ik laat je altijd wachten. Tijdens een piek mag het een graad koeler.' }
 };
 
-/** A favourite level per kind of day. Without one WattF uses balans. */
+/** A favourite level per kind of day. Without one WattF waits when the app would advise it, and leaves the heating alone. */
 export type Favourites = Partial<Record<DayKind, Level>>;
 export const DAY_KINDS: Record<DayKind, { name: string; plural: string }> = {
   peak: { name: 'een dure dag', plural: 'dure dagen' }, sun: { name: 'een zonnige dag', plural: 'zonnige dagen' }, plain: { name: 'een gewone dag', plural: 'gewone dagen' }
@@ -36,8 +35,8 @@ const reachable = (d: Device) => d.availability === 'live';
 /** Plans hot water and heating with this many degrees of play. null when the home's heat is unknown. */
 export type Warmth = (band: number) => DayPlan | null;
 
-export function stepsFor(level: Level, state: State, warmth?: Warmth): Step[] {
-  const { now, plan, devices } = state, { worth, cooler } = LEVELS[level], steps: Step[] = [], heat = warmth?.(cooler) ?? null;
+export function stepsFor(level: Level | null, state: State, warmth?: Warmth): Step[] {
+  const { now, plan, devices } = state, { worth, cooler } = level ? LEVELS[level] : { worth: null, cooler: 0 }, steps: Step[] = [], heat = warmth?.(cooler) ?? null;
   for (const a of plan.advice) {
     const device = devices.find((d) => d.id === a.id || (a.id === 'dishwasher' && d.kind === 'dishwasher'));
     // the day plan knows how much hot water is left, the simple advice does not
@@ -69,7 +68,7 @@ export function stepsFor(level: Level, state: State, warmth?: Warmth): Step[] {
 }
 
 /** Programs that suit the coming 24 hours, the most rewarding one first. */
-export function programs(state: State, weather: WeatherHour[], level: Level = 'balans', warmth?: Warmth): Program[] {
+export function programs(state: State, weather: WeatherHour[], level: Level | null = null, warmth?: Warmth): Program[] {
   const { now, plan } = state, view = outlook(now, now + 24 * HOUR, state.prices, weather);
   if (!view) return [];
   const steps = stepsFor(level, state, warmth), waiting = steps.filter((s) => s.at != null && s.gain != null), total = (list: Step[]) => list.reduce((n, s) => n + (s.gain ?? 0), 0);
@@ -85,7 +84,7 @@ export function programs(state: State, weather: WeatherHour[], level: Level = 'b
   if (night.length && plan.mood !== 'use') add({ id: 'nacht', name: 'Nacht benutten', steps: night, why: 'Vannacht is stroom goedkoper dan nu.' });
   if (plan.peak && !plan.peak.active && plan.peak.start - now >= 2 * HOUR && view.coldest != null && view.coldest < 5) {
     const pump = state.devices.find((d) => d.kind === 'heatpump' && reachable(d));
-    if (pump) add({ id: 'warmte', name: 'Vooruit warmen', why: `Het wordt ${sayDegrees(view.coldest)}, en er komt een piek.`, steps: [{ device: pump.id, name: pump.name, kind: 'heatpump', by: 'wattf', at: plan.peak.start - 2 * HOUR, gain: null, what: 'voor de piek een halve graad warmer' }] });
+    if (pump) add({ id: 'warmte', name: 'Vooruit warmen', why: `Het wordt ${sayDegrees(view.coldest)}, en er komt een piek. Vooraf wordt het een halve graad warmer.`, steps: [{ device: pump.id, name: pump.name, kind: 'heatpump', by: 'wattf', at: plan.peak.start - 2 * HOUR, gain: null, what: 'voor de piek een halve graad warmer' }] });
   }
   if (!list.some((p) => p.steps.length || p.id === 'zon')) return [{ id: 'rust', name: 'Niets doen', why: plan.peak ? 'Er is niets dat je beter kunt verschuiven.' : 'De prijs verschilt weinig.', steps: [], gain: 0, known }];
   return list.filter((p) => p.steps.length || p.id === 'zon').sort((a, b) => b.gain - a.gain);

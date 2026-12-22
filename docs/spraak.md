@@ -15,6 +15,8 @@ Stand van 22 december 2026. Alles draait op de voorbeeldwoning. Er is niets met 
 3. WattF rekent zelf bedragen en tijden uit. Een taalmodel verzint dus geen cijfers.
 4. Een opdracht die het taalmodel heeft geraden, vraagt WattF eerst terug.
 
+Besloten op 22 december 2026: "zorg voor balans in huis" doet WattF niet. Hij zegt eerlijk dat hij die zin niet kent en stuurt hem ook niet naar een taalmodel. En de verwarming verschuift alleen na een ja, elke keer opnieuw. Ook een voorkeur zoals "op dure dagen altijd zuinig" is geen blijvende toestemming.
+
 Vaste grenzen, hoe iemand het ook vraagt: airfryer nooit op afstand aan, boiler nooit uit, computer nooit uit, zonnepanelen met rust. "Niet uit" wordt nooit "uit". De droger krijgt geen advies voor de nacht (`Load.awake`).
 
 Wat zinnen nu doen, als voorstel:
@@ -23,7 +25,7 @@ Wat zinnen nu doen, als voorstel:
 |---|---|
 | Alle lichten uit | Doet het meteen |
 | Een beetje zuinig | Noemt de grootste besparing en of het koeler wordt, en vraagt of het mag |
-| Balans in huis | Hetzelfde, maar zonder dat het kouder wordt |
+| Zet de vaatwasser aan | Doet het meteen, en noemt een goedkoper moment als dat minstens 10 cent scheelt |
 | Wat moet ik doen vandaag? | Alleen wat je zelf moet doen, met één moment en één bedrag |
 | Hoe zien de voorspellingen eruit? | Weer, duurste en goedkoopste moment |
 | Wat is handig om in te stellen? | Eén programma dat bij de dag past |
@@ -39,7 +41,7 @@ Berekend met `node research/levels.ts` (ruim een minuut): echte uurprijzen en ec
 | Stand | Wat verandert | 17 dec 2025 t/m 16 dec 2026 | 2025 | 2024 | Zonder panelen, laatste jaar |
 |---|---|---|---|---|---|
 | Comfort | Alleen de boiler schuift | € 137 | € 118 | € 108 | € 97 |
-| Balans | Ook vaatwasser, was en droger wachten | € 165 | € 140 | € 130 | € 127 |
+| Zonder gekozen stand | Ook vaatwasser, was en droger wachten | € 165 | € 140 | € 130 | € 127 |
 | Zuinig | Ook een halve graad speling in huis | € 220 | € 189 | € 178 | € 172 |
 | Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 313 | € 266 | € 242 | € 225 |
 
@@ -110,7 +112,7 @@ Een proef met vage wensen zoals "help mijn stroomrekening omlaag" liet zien dat 
 
 ## Nog te doen
 
-1. Beslissen wat "balans" betekent en via welk apparaat je praat.
+1. Beslissen via welk apparaat je praat.
 2. Meten met echte stemmen, en met een taalmodel.
 3. Meten hoe goed huis en boiler warmte vasthouden, zodat `shared/dayplan.ts` ook voor een echt huis klopt.
 4. Bedienen pas na ADR 0005: "alle lichten uit" is pas gelukt als de lampen dat zelf melden.

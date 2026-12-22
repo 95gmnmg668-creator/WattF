@@ -1,11 +1,11 @@
 import { period, pricesOf, RULES_2027 } from './data.ts';
 import { DEFAULTS, simulate, type Options } from './simulate.ts';
 
-/** What the four levels of shared/voice/programs.ts save per year, and how often each kind of day occurs. */
+/** What the levels of shared/voice/programs.ts save per year, and how often each kind of day occurs. */
 const LEVELS: Record<string, Partial<Options>> = {
   niets: {},
   comfort: { boiler: 'plan' },
-  balans: { boiler: 'plan', dishwasher: 'morning', laundry: 'plan' },
+  'apparaten wachten': { boiler: 'plan', dishwasher: 'morning', laundry: 'plan' },
   zuinig: { boiler: 'plan', dishwasher: 'morning', laundry: 'plan', heating: 'plan', band: 0.5 },
   'zo zuinig mogelijk': { boiler: 'plan', dishwasher: 'evening', laundry: 'timer', heating: 'plan', band: 1 }
 };

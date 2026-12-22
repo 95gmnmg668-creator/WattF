@@ -5,12 +5,12 @@ import { DEVICES, type DayKind, type Level, type Meaning } from './understand.ts
  * For sentences the fixed rules do not know, a language model may choose one of the meanings below. It only
  * chooses: every amount, time and refusal still comes from WattF, and an order it recognised is always asked back.
  */
-const KINDS = DEVICES.map(([kind]) => kind), LEVELS: Level[] = ['comfort', 'balans', 'zuinig', 'streng'];
+const KINDS = DEVICES.map(([kind]) => kind), LEVELS: Level[] = ['comfort', 'zuinig', 'streng'];
 const PLAIN = ['today', 'setup', 'status', 'help'] as const;
 
 export const question = (sentence: string, rooms: string[]) => `Iemand praat in het Nederlands tegen WattF, een systeem dat helpt stroomkosten te besparen in huis. Kies wat deze persoon bedoelt. Antwoord met precies een JSON-object, een van deze:
 {"intent":"switch","on":false,"kinds":["lights"],"rooms":[],"except":[]} apparaten nu aan of uit
-{"intent":"level","level":"zuinig"} hoe zuinig of comfortabel het huis moet zijn: comfort, balans, zuinig of streng (zo zuinig mogelijk)
+{"intent":"level","level":"zuinig"} hoe zuinig of comfortabel het huis moet zijn: comfort, zuinig of streng (zo zuinig mogelijk)
 {"intent":"prefer","days":["peak"],"level":"zuinig"} zo'n stand voortaan altijd gebruiken, op dure (peak), zonnige (sun) of gewone (plain) dagen
 {"intent":"when","kinds":["washer"]} of een apparaat nu kan, of beter later
 {"intent":"cost","span":"now"} wat stroom nu kost of opbrengt (now) of vandaag (day)

@@ -18,7 +18,6 @@ describe('understanding', () => {
   it.each([
     ['Hey, alle lichten uit', 'switch'],
     ['Hey, zorg dat het een beetje zuinig is', 'zuinig'],
-    ['Zorg voor balans in huis', 'balans'],
     ['Hey, wat moet ik doen om een beetje zuinig te leven vandaag?', 'today'],
     ['Hoe zien de voorspellingen eruit?', 'forecast'],
     ['Wat is handig om in te stellen?', 'setup'],
@@ -132,7 +131,7 @@ describe('answers in the imitated home', () => {
     expect(ask('nee', offer, true).steps).toEqual([]);
   });
   it('keeps every answer short enough to follow by ear', async () => {
-    const questions = ['alle lichten uit', 'zuinig', 'zo zuinig mogelijk', 'balans', 'comfort', 'wat moet ik vandaag doen', 'hoe zien de voorspellingen eruit', 'hoe wordt het morgen', 'wat is handig om in te stellen', 'wat kost het nu', 'wat kost het vandaag', 'kan de was nu aan', 'wanneer kan ik drogen', 'wat staat er aan', 'onzin', 'waarom'];
+    const questions = ['alle lichten uit', 'zuinig', 'zo zuinig mogelijk', 'comfort', 'op dure dagen altijd zo zuinig mogelijk', 'zet de vaatwasser aan', 'wat moet ik vandaag doen', 'hoe zien de voorspellingen eruit', 'hoe wordt het morgen', 'wat is handig om in te stellen', 'wat kost het nu', 'wat kost het vandaag', 'kan de was nu aan', 'wanneer kan ik drogen', 'wat staat er aan', 'onzin', 'waarom'];
     for (const day of ['gewoon', 'mist', 'zon']) for (const hour of [0, 6, 9, 13, 17.5, 22]) {
       await on(day, hour);
       for (const s of questions) {
@@ -159,7 +158,7 @@ describe('answers in the imitated home', () => {
   it('remembers a favourite level per kind of day, in the trial only', async () => {
     await on('mist', 17.5);
     const kept = app.engine.ask('op dure dagen altijd zo zuinig mogelijk', { control: true });
-    expect(kept).toMatchObject({ say: 'Goed, op dure dagen zo zuinig mogelijk.', remember: { peak: 'streng' } });
+    expect(kept).toMatchObject({ say: 'Goed, op dure dagen zo zuinig mogelijk. Of het koeler mag, vraag ik elke keer.', remember: { peak: 'streng' } });
     expect(app.engine.ask('wat is handig om in te stellen', { control: true, favourites: kept.remember }).say).toContain('zoals je wilde');
     expect(app.engine.ask('wat is handig om in te stellen', { control: true, favourites: { sun: 'streng' } }).say).not.toContain('zoals je wilde');
     const app2 = app.engine.ask('voortaan altijd zuinig');
@@ -167,7 +166,7 @@ describe('answers in the imitated home', () => {
   });
   it('moves the boiler on every level and mentions the button on the dishwasher', async () => {
     await on('mist', 17.5);
-    for (const s of ['comfort', 'balans graag', 'doe zuinig aan']) expect(app.engine.ask(s, { control: true }).steps.map((x) => x.kind), s).toContain('boiler');
+    for (const s of ['comfort', 'zo zuinig mogelijk', 'doe zuinig aan']) expect(app.engine.ask(s, { control: true }).steps.map((x) => x.kind), s).toContain('boiler');
     const plan = app.engine.ask('doe zuinig aan', { control: true });
     expect(app.engine.ask('ja', { control: true, previous: plan }).say).toContain('Start op afstand');
   });
@@ -177,7 +176,37 @@ describe('answers in the imitated home', () => {
     expect(pump.gain).toBeGreaterThan(0); expect(boiler.gain).toBeGreaterThan(0);
     // the tank is still nearly full, so moving it is worth far less than a whole run
     expect(boiler.gain!).toBeLessThan(1);
-    expect(app.engine.ask('balans', { control: true }).steps.some((s) => s.kind === 'heatpump')).toBe(false);
+    expect(app.engine.ask('comfort', { control: true }).steps.some((s) => s.kind === 'heatpump')).toBe(false);
+  });
+  it('says honestly that it does not know a sentence about balance', async () => {
+    await on('mist', 17.5);
+    const guess = parseMeaning({ intent: 'level', level: 'zuinig' }, ROOMS);
+    for (const s of ['Zorg voor balans in huis', 'zet alles op balans', 'hou het een beetje in evenwicht']) {
+      expect(understand(s, ROOMS), s).toEqual({ intent: 'unsure', reason: 'unfamiliar' });
+      expect(app.engine.ask(s, { control: true, guess }), s).toMatchObject({ steps: [], asks: false, say: expect.stringContaining('Die zin ken ik niet') });
+    }
+    expect(parseMeaning({ intent: 'level', level: 'balans' }, ROOMS)).toBeNull();
+  });
+  it('shifts the heating only after a yes, and says so every time', async () => {
+    const favourites = { peak: 'streng', sun: 'streng', plain: 'streng' } as const;
+    let seen = 0;
+    for (const day of ['gewoon', 'mist', 'zon']) for (const hour of [0, 6, 9, 13, 17.5, 22]) {
+      await on(day, hour);
+      for (const s of ['zuinig', 'zo zuinig mogelijk', 'wat is handig om in te stellen', 'wat moet ik vandaag doen', 'op dure dagen altijd zuinig']) for (const context of [{}, { favourites }]) {
+        const r = app.engine.ask(s, { control: true, ...context });
+        if (!r.steps.some((x) => x.kind === 'heatpump')) continue;
+        seen++;
+        expect(r.asks, `${day} ${hour} ${s}`).toBe(true);
+        expect(r.say, `${day} ${hour} ${s}`).toMatch(/koeler|warmer/);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+  it('always starts the dishwasher when someone asks', async () => {
+    await on('mist', 17.5);
+    const r = app.engine.ask('zet de vaatwasser aan', { control: true });
+    expect(r).toMatchObject({ asks: false, steps: [{ kind: 'dishwasher', at: null }] });
+    expect(r.say).toMatch(/^Goed, ik zet de vaatwasser aan\. .*goedkoper\.$/);
   });
   it('does not call a moment at night sunny', async () => {
     await on('zon', 13);

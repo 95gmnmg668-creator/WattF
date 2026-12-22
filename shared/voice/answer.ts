@@ -26,6 +26,7 @@ const EXAMPLES = 'Vraag bijvoorbeeld wat het nu kost, of je de was nu kunt doen,
 const UNSURE: Record<Extract<Meaning, { intent: 'unsure' }>['reason'], string> = {
   negation: 'Ik doe niets, want ik hoorde niet. Zeg het nog eens zonder niet.',
   unknown: `Dat begrijp ik niet. ${EXAMPLES}`,
+  unfamiliar: `Die zin ken ik niet. ${EXAMPLES}`,
   other: `Daar kan ik niet mee helpen. ${EXAMPLES}`,
   dimming: 'Dimmen en kleuren kan ik niet. Lampen kan ik alleen aan of uit zetten.',
   far: 'Ik kijk alleen naar vandaag en morgen.',
@@ -102,6 +103,14 @@ function switching(m: Extract<Meaning, { intent: 'switch' }>, state: State, cont
   }
   // starting an appliance is a question of when
   const runs = m.kinds.filter((k) => NAMES[k]);
+  if (m.on && runs.length === 1 && runs[0] === 'dishwasher' && control) {
+    // the dishwasher can always be started: a cheaper moment is only mentioned
+    const washer = state.devices.find((d) => d.kind === 'dishwasher' && d.availability === 'live');
+    if (washer && washer.report.activity !== 'running') {
+      const later = state.plan.advice.find((x) => x.id === 'dishwasher'), tip = later?.bestAt != null && later.gain >= 0.1 ? ` ${capital(sayTime(later.bestAt, state.now))} is ${sayEuro(later.gain)} goedkoper.` : '';
+      return reply('switch', `Goed, ik zet de vaatwasser aan.${tip}`, { steps: [{ device: washer.id, name: washer.name, kind: 'dishwasher', what: 'nu starten', by: 'wattf', at: null, gain: null }], why: 'Omdat je het vraagt.' });
+    }
+  }
   if (m.on && runs.length) return timing(runs, true, state, 'switch');
 
   const steps: Step[] = [], price = state.plan.ring[0]?.price ?? null, to = m.on ? 'aan' : 'uit';
@@ -135,15 +144,19 @@ function leveling(level: keyof typeof LEVELS, state: State, warmth?: Warmth): Re
   const l = LEVELS[level], steps = stepsFor(level, state, warmth), top = steps.find((s) => s.kind !== 'heatpump' && (s.gain ?? 0) >= 0.05), cooler = steps.some((s) => s.kind === 'heatpump');
   if (!top && !cooler) return reply('level', `${l.name}. Nu hoef je niets te doen.`, { steps, why: l.means });
   // less warmth is the one thing people notice, so it is always said out loud
-  const parts = [top && `${capital(lower(top))} ${top.what} scheelt ${sayAbout(top.gain!)}.`, cooler && `Op dure uren wordt het tot ${LEVELS[level].cooler === 1 ? 'een graad' : 'een halve graad'} koeler.`];
+  const parts = [top && `${capital(lower(top))} ${top.what} scheelt ${sayAbout(top.gain!)}.`, cooler && coolerBy(level)];
   return reply('level', `${l.name}. ${parts.filter(Boolean).join(' ')}`, { steps, asks: true, why: `${l.means} ${reason(state)}` });
 }
 
 function preferring({ days, level }: Extract<Meaning, { intent: 'prefer' }>, control: boolean): Reply {
   const when = days.length === 3 ? 'elke dag' : `op ${list(days.map((d) => DAY_KINDS[d].plural))}`, name = LEVELS[level].name.toLowerCase();
   if (!control) return reply('prefer', `Dat kan ik nog niet onthouden. Je bedoelt ${when} ${name}.`);
-  return reply('prefer', `Goed, ${when} ${name}.`, { why: LEVELS[level].means, remember: Object.fromEntries(days.map((d) => [d, level])) });
+  // the heating never shifts without a yes, so a favourite is no standing permission
+  const ask = LEVELS[level].cooler ? ' Of het koeler mag, vraag ik elke keer.' : '';
+  return reply('prefer', `Goed, ${when} ${name}.${ask}`, { why: LEVELS[level].means, remember: Object.fromEntries(days.map((d) => [d, level])) });
 }
+
+const coolerBy = (level: keyof typeof LEVELS) => `Op dure uren wordt het tot ${LEVELS[level].cooler === 1 ? 'een graad' : 'een halve graad'} koeler.`;
 
 function timing(kinds: Kind[], now: boolean, state: State, intent: Reply['intent'] = 'when'): Reply {
   const known = kinds.filter((k) => NAMES[k]);
@@ -199,7 +212,7 @@ function today(state: State, weather: WeatherHour[], warmth?: Warmth): Reply {
   const yours = stepsFor('zuinig', state).filter((s) => ['washer', 'dryer', 'dishwasher'].includes(s.kind) && s.at != null);
   // things that can wait for the same moment are one thing to remember; the screen shows the rest
   const moments = [...new Set(yours.map((s) => s.at!))], gainAt = (at: number) => yours.filter((s) => s.at === at).reduce((n, s) => n + s.gain!, 0), first = moments.sort((a, b) => gainAt(b) - gainAt(a))[0];
-  if (first == null) return reply('today', `${best.why} Zet dan zo min mogelijk aan. Verder hoef je niets te doen.`, { steps: best.steps, why: reason(state) });
+  if (first == null) return reply('today', `${best.why} Zet dan zo min mogelijk aan. Verder hoef je niets te doen.`, { steps: best.steps.filter((s) => s.kind !== 'heatpump'), why: reason(state) });
   const same = yours.filter((s) => s.at === first);
   return reply('today', `${best.why} Wacht met ${listNames(same)} tot ${sayTime(first, state.now).replace(' om ', ' ')}. Dat scheelt ${sayAbout(gainAt(first))}.`, { steps: yours, why: reason(state) });
 }
@@ -210,8 +223,8 @@ function setup(state: State, weather: WeatherHour[], favourites: Favourites, war
   if (!best || !kind) return reply('setup', 'Ik heb nu geen prijzen, dus ik weet het niet.');
   const gain = best.gain >= 0.05 ? ` Alles samen scheelt dat tot ${sayAbout(best.gain)}.` : '';
   if (favourite) {
-    const steps = stepsFor(favourite, state, warmth);
-    return reply('setup', `Het is ${DAY_KINDS[kind].name}, dus ${LEVELS[favourite].name.toLowerCase()}, zoals je wilde. ${best.why}${best.id === 'rust' ? '' : gain}`, { steps, asks: steps.length > 0, why: `${LEVELS[favourite].means} ${reason(state)}` });
+    const steps = stepsFor(favourite, state, warmth), cooler = steps.some((x) => x.kind === 'heatpump') ? ` ${coolerBy(favourite)}` : '';
+    return reply('setup', `Het is ${DAY_KINDS[kind].name}, dus ${LEVELS[favourite].name.toLowerCase()}, zoals je wilde.${best.id === 'rust' ? '' : gain}${cooler}`, { steps, asks: steps.length > 0, why: `${LEVELS[favourite].means} ${reason(state)}` });
   }
   if (best.id === 'rust') return reply('setup', `Niets. ${best.why}`, { why: reason(state) });
   return reply('setup', `Het programma ${best.name.toLowerCase()}. ${best.why}${gain}`, { steps: best.steps, asks: best.steps.length > 0, why: reason(state) });
