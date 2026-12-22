@@ -145,7 +145,7 @@ Welke weg kan, hangt af van het wifi-deel:
 **App:** HomeWizard Energy. Bedient niets, maar is de basis onder alles: zonder deze meter weet WattF niet of er zon over is.
 
 - Versie 2 van de lokale verbinding is versleuteld, vraagt een sleutel (knop op de meter indrukken, binnen 30 seconden) en kan metingen vanzelf doorsturen.
-- Ook voor de meetstekker is versie 2 er, nog als proef.
+- Ook voor de meetstekker is versie 2 er, nog als proef. HomeWizard ontwikkelt versie 1 volgens de makers van [homewizard-energy-api](https://github.com/jvandenaardweg/homewizard-energy-api) niet meer door en wil hem verwijderen.
 - WattF kan met één meting per seconde controleren of een opdracht effect had: gaat de vaatwasser aan, dan moet het verbruik stijgen.
 
 **Bestaat al:** de HomeWizard-app kan Home Connect-apparaten starten op zon of op het goedkoopste uur. Zon en prijs combineren kan daar volgens de Consumentenbond niet. Dat is precies waar WattF iets toevoegt.
@@ -160,7 +160,7 @@ Welke weg kan, hangt af van het wifi-deel:
 |---|---|---|
 | **Officiële Home Connect-API** | Ondersteund, werkt met een gewoon account, starttijd achteraf verschuiven kan | Via internet, 1000 verzoeken per dag |
 | **Lokaal via onofficiële projecten** | Geen internet nodig na het koppelen | Niet door Bosch ondersteund. Uitgesteld starten geeft nog fouten bij sommige apparaten |
-| **Matter** | Zou lokaal en officieel zijn | Voor deze machine niet bevestigd |
+| **Matter** | Zou lokaal en officieel zijn | Home Connect begint met koelkasten en noemt geen vaatwassers. De meeste bestaande apparaten krijgen het niet |
 
 **Keuze:** de officiële API. De lokale projecten ([homeconnect_local_hass](https://github.com/chris-mc1/homeconnect_local_hass), [openHAB Home Connect Direct](https://www.openhab.org/addons/bindings/homeconnectdirect/)) zijn een goede tweede stap als je helemaal zonder cloud wilt.
 
@@ -186,7 +186,7 @@ Welke weg kan, hangt af van het wifi-deel:
 **App:** geen. Miele@home werkt alleen op modellen met wifi of een insteekmodule.
 
 - **Op afstand starten kan niet.** Er is geen verbinding en het indrukken van de startknop blijft nodig.
-- **Een schakelstekker is geen oplossing.** In de [handleiding van een Miele-warmtepompdroger](https://media.miele.com/downloads/d7/04/01_C7F13838F8D91FE095B5802E4F48D704.pdf) staat dat hij niet op een schakelbaar stopcontact mag, zoals een tijdschakelaar of piekbeveiliging. Ook waarschuwt Miele voor zelfontbranding als een programma stopt vóór het afkoelen. Kijk dit na in de handleiding van je eigen model.
+- **Een schakelstekker is geen oplossing.** In twee handleidingen van Miele-warmtepompdrogers ([1](https://media.miele.com/downloads/d7/04/01_C7F13838F8D91FE095B5802E4F48D704.pdf), [2](https://media.miele.com/downloads/94/6a/00_C7F138388DEE1FD0A2947105B7F7946A.pdf)) staat dat hij niet op een schakelbaar stopcontact mag, zoals een tijdschakelaar of piekbeveiliging. De tweede noemt brandgevaar als reden. Ook waarschuwt Miele voor zelfontbranding als een programma stopt vóór het afkoelen. Kijk dit na in de handleiding van je eigen model.
 - **Meten** kan het veiligst zonder schakelaar ertussen: met een vaste meter in de meterkast, of door het verloop op de P1-meter te herkennen. Een meetstekker met de schakelaar vergrendeld op "aan" is een grijs gebied. De HomeWizard-stekker mag 3.680 W kort en 2.760 W langdurig aan.
 - **Wat wel goed werkt:** Miele-modellen hebben vaak zelf een startuitstel, bij een bekeken wasmachine tot 24 uur. WattF zegt dan: "Zet het uitstel op 5 uur, dat scheelt € 0,22." Jij drukt, de machine doet de rest. Zonder extra hardware en volgens de handleiding.
 - [ha_washdata](https://github.com/3dg1luk43/ha_washdata) (AGPL-3.0) leert programma's herkennen aan het stroomverloop en schat de resterende tijd. Door de licentie kan WattF die code niet zomaar overnemen, het idee wel.
@@ -219,7 +219,7 @@ Welke weg kan, hangt af van het wifi-deel:
 - **Uitzetten, beeld uit met geluid aan, energiestand en helderheid** kunnen lokaal na één keer toestemming geven op de tv. Beeld uit is de slimste besparing bij radio of muziek.
 - **Aanzetten** gaat met een wekbericht. Dat werkt alleen als *Inschakelen via wifi* aanstaat, en vaak ook *Quick Start+*. Die laatste houdt de tv half wakker en verbruikt daardoor meer in stand-by. Niet aanzetten alleen voor WattF.
 - **Koppelproblemen in 2026:** op webOS 26 weigerden tv's de oude manier van koppelen, met de melding dat het certificaat geblokkeerd is. Home Assistant loste dat in augustus grotendeels op. De gevonden lijsten met updates beginnen bij modellen uit 2022, dus tv's uit 2020 en 2021 lijken niet geraakt. Dat LG die zeker overslaat, is niet bevestigd.
-- WattF gebruikt `lgtv2`. Of die bibliotheek dezelfde geblokkeerde aanmelding stuurt, moet nog worden nagekeken voordat iemand een nieuwere tv koppelt.
+- WattF gebruikt `lgtv2` 2.1.1. Die probeert bij deze melding vanzelf een aanmelding zonder certificaat. Dat staat in de broncode, het is niet op een tv getest.
 
 ## Apple TV
 
@@ -294,3 +294,16 @@ Geen van deze projecten combineert precies wat WattF wil: één muurscherm, bedr
 5. **Tv, PS5 en pc** alleen uitzetten, na een vraag op het scherm.
 6. **Verwarming** met kleine verschuivingen, pas na een paar weken meten.
 7. **Omvormer** als laatste, en alleen als de eigen functie van SolarEdge niet voldoet.
+
+## Nog te doen
+
+Dit is een tussenversie. Volgorde voor de volgende ronde:
+
+1. **SolarEdge:** [Firmware 4.25.15 bug or solaredge is closing modbus?](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/1200) lezen. De titel past bij een omvormer die de verbinding meteen verbreekt. Ook de firmwarenotities van SolarEdge en [discussie 683](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/683) over vermogensgrenzen.
+2. **SolarEdge-cloud:** nagaan of de oude versie van de cloudverbinding echt is gestopt en wat ervoor in de plaats kwam.
+3. **Onecta:** geldt het dagbudget per app of per account? Bronnen spreken elkaar tegen.
+4. **Oude Daikin LAN-adapter:** wat kan [daikin_altherma](https://github.com/tadasdanielius/daikin_altherma) lokaal bedienen?
+5. **Miele-wasmachine:** staat het verbod op een schakelbaar stopcontact ook in die handleidingen?
+6. **HomeWizard en Home Connect:** kost sturen op prijs een abonnement? De Consumentenbond zegt van wel, HomeWizard zelf noemt de taken gratis.
+7. **Planners:** [smartstart](https://github.com/alexw23/smartstart), [home-energy-manager](https://github.com/albinati/home-energy-manager) en [watt-window](https://github.com/olig89/watt-window) lezen.
+8. Bronlinks per bewering toevoegen en `docs/devices.md` en de teksten in de app gelijktrekken.
