@@ -9,13 +9,13 @@ button { border: 0; background: none; cursor: pointer; touch-action: manipulatio
 h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inter Variable', sans-serif; font-weight: 700; }
 
 .tablet { position: relative; isolation: isolate; width: 100vw; height: 100dvh; display: flex; overflow: hidden; background: #fff; }
-.tablet.dark { --sky: #14161b; background: #14161b; color: #fff; }
-.dark[data-sky='clear'] { --sky: #153d5e; }
-.dark[data-sky='partly'] { --sky: #1c3c56; }
-.dark[data-sky='cloudy'] { --sky: #27313c; }
-.dark[data-sky='fog'] { --sky: #2d3338; }
-.dark[data-sky='rain'] { --sky: #1a2734; }
-.dark[data-sky='snow'] { --sky: #283644; }
+.tablet.dark { --sky: #1b202c; --house: #0e1016; background: var(--house); color: #fff; }
+.dark[data-sky='clear'] { --sky: #1a4a70; --house: #0e2c45; }
+.dark[data-sky='partly'] { --sky: #23455f; --house: #132b3f; }
+.dark[data-sky='cloudy'] { --sky: #303b47; --house: #1a2129; }
+.dark[data-sky='fog'] { --sky: #3a4147; --house: #202428; }
+.dark[data-sky='rain'] { --sky: #22303e; --house: #121b24; }
+.dark[data-sky='snow'] { --sky: #33424f; --house: #1b2530; }
 .sky { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: var(--sky); }
 .layer, .sun { position: absolute; inset: 0; width: 100%; height: 100%; }
 .layer { fill: #fff; will-change: opacity; }
@@ -23,15 +23,22 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .rain path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .sun { will-change: transform; }
 .sun i { position: absolute; width: 30rem; height: 30rem; margin: -15rem; border-radius: 50%; background: radial-gradient(circle, rgb(74 160 220 / 0.26) 9rem, rgb(40 130 200 / 0.17) 9.05rem); }
-.dial .clear { fill: transparent; }
-/* no stars, rain or snow in the clock and behind words, once the background has its new colour */
-.dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) .dial .clear { fill: var(--sky); transition: fill 0.4s; }
-.dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) :is(.advice > :not(.note), .source, nav button:not([aria-current])) { background-color: var(--sky); transition: background-color 0.4s; }
+/* the house and the ground it stands on are one shape */
+.dial .house { position: absolute; inset: 0; overflow: visible; fill: var(--house); }
+.ground { position: absolute; inset: auto 0 0; height: 2.25rem; background: var(--house); }
+.window { fill: rgb(255 255 255 / 0.07); }
+.window.lit { fill: #f6cf8f; }
+/* no stars, rain or snow behind words, once the background has its new colour */
+@media not all and (max-aspect-ratio: 1/1) {
+  .dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) :is(.advice > :not(.note), nav button:not([aria-current])) { background-color: var(--sky); transition: background-color 0.4s; }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .sky { transition: background-color 0.9s ease; }
+  .sky, .ground { transition: background-color 0.9s ease; }
+  .house path { transition: fill 0.9s ease; }
+  .window { transition: fill 0.4s; }
   .layer { transition: opacity 0.9s ease; }
   .sun { transition: transform 0.9s ease-out; }
-  .dial path { transition: opacity 0.25s; }
+  .dial path[data-band] { transition: opacity 0.25s; }
 }
 .below { display: none; }
 .loading { margin: auto; }
@@ -44,8 +51,8 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dark nav [aria-current] { background: #fff; color: #16181d; }
 
 .now { position: relative; flex: 1; min-width: 0; padding: 1.5rem 1.75rem 1.5rem 0; display: flex; align-items: center; justify-content: center; gap: 1.625rem; }
-.dial { position: relative; flex: none; width: 33.5rem; aspect-ratio: 1; font-size: 16px; }
-.dial svg { display: block; width: 100%; height: 100%; }
+.dial { position: relative; flex: none; width: 31.5rem; aspect-ratio: 1; margin: 1.25rem 1rem 0; font-size: 18px; }
+.dial svg { position: relative; display: block; width: 100%; height: 100%; }
 /* sweeping along the ring must not scroll the page */
 .turn { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .middle { position: absolute; inset: 23%; border-radius: 50%; }
@@ -65,7 +72,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .versus i { grid-column: 1 / -1; height: 0.5rem; }
 .note { padding: 0.875rem 1rem; border-radius: 0.875rem; background: rgb(255 255 255 / 0.09); }
 .note button { height: 2.75rem; margin-top: 0.5rem; padding: 0 0.875rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-size: 0.9375rem; font-weight: 600; }
-.source { position: absolute; left: 0.5rem; bottom: 0.75rem; max-width: 14rem; font-size: 0.8125rem; color: #aab0bc; }
+.source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
 
 .devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }
 .list { padding: 1.125rem 1.25rem 0.875rem 0.75rem; overflow-y: auto; }
@@ -132,10 +139,14 @@ select { min-width: 13rem; }
   .tablet { flex-direction: column-reverse; justify-content: flex-end; }
   nav { flex: 0 0 auto; flex-direction: row; padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom)); margin-top: auto; }
   nav button { flex: 1; height: 3.75rem; }
-  .now { flex-direction: column; gap: 1rem; padding: 1rem 1.25rem 2.25rem; overflow-y: auto; justify-content: flex-start; }
-  .dial { width: min(100%, 33.5rem, 48dvh); }
-  .advice { flex: none; width: 100%; }
-  .source { position: static; align-self: flex-start; }
+  .now { flex-direction: column; padding: 2.5rem 1.25rem 0; gap: 0; overflow-y: auto; justify-content: flex-start; }
+  .dial { width: min(94%, 31.5rem, 46dvh); margin: 0; }
+  /* here the ground takes up the rest of the screen */
+  .advice, .source { position: relative; align-self: stretch; max-width: none; margin: 0 -1.25rem; padding: 1.25rem; background: var(--house); }
+  .advice { flex: 1 0 auto; }
+  .source { inset: auto; padding-top: 0; }
+  .dark nav { position: relative; background: var(--house); }
+  .advice, .source, .dark nav { transition: background-color 0.9s ease; }
   .devices { display: flex; flex-direction: column; min-height: 0; }
   .list { flex: 1; min-height: 0; padding-left: 1.25rem; }
   .list button, .rest { grid-template-columns: minmax(0, 1fr) 7rem 4.5rem; font-size: 0.9375rem; }

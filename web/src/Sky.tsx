@@ -68,6 +68,7 @@ export function Sky({ moment }: { moment: Moment }) {
     <div className="sky" aria-hidden="true" data-look={look} data-settled={settled === look || undefined}>
       <div className="layer" style={{ opacity: look === 'clear' || look === 'partly' ? 1 : 0 }}><div className="sun" style={{ transform: sunAt(localHour(moment.now)) }}><i /></div></div>
       {(Object.keys(LAYERS) as Name[]).map((name) => <Layer key={name} name={name} on={shown[name]} />)}
+      <div className="ground" />
     </div>
   );
 }

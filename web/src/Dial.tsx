@@ -90,6 +90,18 @@ function useTurn(slices: State['plan']['ring'], { seen, see }: Seen) {
   };
 }
 
+const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
+
+/** The clock hangs in a house, with the weather outside. A window is lit for each room with the light on, at most two. */
+function House({ lit }: { lit: number }) {
+  return (
+    <svg className="house" aria-hidden="true" viewBox="0 0 540 540">
+      <path d="M270 -56L400 25V-22H446V54L555 122V760H-15V122Z" />
+      {[14, 478].map((x, i) => <g key={x} className={lit > i ? 'window lit' : 'window'}><rect x={x} y="478" width="22" height="52" /><rect x={x + 26} y="478" width="22" height="52" /></g>)}
+    </svg>
+  );
+}
+
 export function Dial({ state, seen, see }: { state: State } & Seen) {
   const { money, plan, now } = state, hour = localHour(now), current = plan.ring[0];
   // one turn of the clock; more would put two moments in the same place
@@ -101,9 +113,8 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   return (
     <div className="dial">
+      <House lit={later ? 0 : roomsLit(state)} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
-        {/* keeps stars, rain and snow out of the clock, where they would look like hour marks */}
-        <circle className="clear" cx={C} cy={C} r="262" />
         {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} /></g>}
         <text x={!weather ? 270 : later ? 294 : 306} y="191" className="time">{time}</text>
         {turn.map((s) => {
