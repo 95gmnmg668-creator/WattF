@@ -3,7 +3,7 @@ import { localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
 import { clock, euro } from '../../shared/format.ts';
 
-const INNER = 150, C = 270, HOURS = 12;
+const INNER = 180, C = 270, HOURS = 12;
 
 /** The same places as on an ordinary clock: 12 at the top, 3 on the right. */
 const point = (hour: number, radius: number) => {
@@ -46,7 +46,7 @@ export function Dial({ state }: { state: State }) {
   const { money, plan, now, weather } = state, hour = localHour(now), current = plan.ring[0];
   // one turn of the clock; more would put two moments in the same place
   const turn = plan.ring.filter((s) => s.start < current!.start + HOURS * 3_600_000);
-  const reach = INNER + (current ? bandOf(current.price).size : 14) + 12;
+  const reach = INNER + (current ? bandOf(current.price).size : 6) + 8;
   const label = money.perHour == null ? 'Kosten nu' : money.exporting ? (money.perHour < -0.004 ? 'Je verdient nu' : money.perHour > 0.004 ? 'Je verliest nu' : 'Je stroom kost nu') : money.perHour < -0.004 ? 'Je verdient nu' : 'Je stroom kost nu';
   return (
     <svg className="dial" role="img" aria-label={`${label} ${money.perHour == null ? 'onbekend' : `${euro(Math.abs(money.perHour))} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
@@ -54,9 +54,12 @@ export function Dial({ state }: { state: State }) {
       <text x={weather ? 306 : 270} y="191" className="time">{clock(now)}</text>
       {blocks(turn).map((b) => <path key={b.from} d={ring(b.from, b.to, b.band.size)} fill={b.known ? b.band.color : b.band.soft} data-band={b.band.name} />)}
       <g className="hand" transform={`rotate(${hour * 30} ${C} ${C})`}>
-        <path d={`M270 136V${C - reach}`} stroke="#14161b" strokeWidth="16" /><path d={`M270 136V${C - reach}`} stroke="#fff" strokeWidth="6" />
+        <path d={`M270 98V${C - reach}`} stroke="#14161b" strokeWidth="11" /><path d={`M270 98V${C - reach}`} stroke="#fff" strokeWidth="3" />
       </g>
-      <g className="hours">{Array.from({ length: HOURS }, (_, i) => { const [x, y] = point(i + 1, 254).split(' '); return <text key={i} x={x} y={Number(y) + 7}>{i + 1}</text>; })}</g>
+      <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
+        const hour = i + 1, [x, y] = point(hour, 246).split(' ');
+        return hour % 3 ? <circle key={hour} cx={x} cy={y} r="2" /> : <text key={hour} x={x} y={Number(y) + 6}>{hour}</text>;
+      })}</g>
       <text x="270" y="232">{label}</text>
       <text x="270" y={money.perHour == null ? 282 : 294} className={money.perHour == null ? 'amount unknown' : 'amount'}>{money.perHour == null ? 'Onbekend' : euro(Math.abs(money.perHour))}</text>
       {money.perHour != null && <text x="270" y="320">per uur</text>}
