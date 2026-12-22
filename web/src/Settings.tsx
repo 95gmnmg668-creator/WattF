@@ -4,6 +4,7 @@ import { CONTRACTS } from '../../shared/tariff.ts';
 import type { Settings, State } from '../../shared/types.ts';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
+import { places } from './source.ts';
 
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
@@ -12,6 +13,13 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
   return (
     <div className="settings">
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
+      {demo && !demo.day && places.names().length > 0 && (
+        <Row name="Weer van" note={`Kies een stad bij jou in de buurt. Verwachting opgehaald om ${clock(places.made()!)}.`}>
+          <select aria-label="Weer van" value={places.current()} onChange={(e) => { places.pick(e.target.value); example(null, null); }}>
+            {places.names().map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </Row>
+      )}
       <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh.` : 'Elk uur dezelfde prijs.'}>
         <select aria-label="Energiecontract" value={s.contract} onChange={(e) => change({ contract: e.target.value })}>
           {CONTRACTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

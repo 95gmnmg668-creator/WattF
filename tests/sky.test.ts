@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR } from '../shared/time.ts';
 import type { State } from '../shared/types.ts';
-import { lookOutside, momentAt } from '../web/src/Sky.tsx';
+import { coverOf, lookOutside, momentAt } from '../web/src/Sky.tsx';
+import { coverFrom } from '../server/sources/weather.ts';
 import { at, weather } from './helpers.ts';
 
 /** A clear winter day: light from 9 to 17. */
@@ -26,5 +27,27 @@ describe('sun and moon as time passes', () => {
     expect(night[0]).toBeLessThan(-0.9);
     expect(night.at(-1)).toBeGreaterThan(0.75);
     expect(live(33).moon).toBeGreaterThan(0.9);
+  });
+});
+
+describe('how much of the sky is covered', () => {
+  const look = (code: number, cover?: number) => {
+    const w = { ...hours[12]!, code, ...(cover != null && { cover }) };
+    return [coverOf(w), lookOutside({ ...live(12), weather: w })];
+  };
+  it('tells light, half and heavy cloud apart', () => {
+    expect([0.1, 0.3, 0.6, 0.95].map((c) => look(3, c))).toEqual([[0.1, 'clear'], [0.3, 'clear'], [0.6, 'partly'], [0.95, 'cloudy']]);
+  });
+  it('falls back on the weather code', () => {
+    expect([0, 1, 2, 3].map((code) => look(code))).toEqual([[0, 'clear'], [0.25, 'clear'], [0.6, 'partly'], [1, 'cloudy']]);
+  });
+  it('never shows rain from an open sky', () => {
+    expect(look(61, 0.1)).toEqual([0.75, 'rain']);
+  });
+  it('counts high, thin cloud for less and leaves unknown cover out', () => {
+    expect(coverFrom(0, 0, 100)).toBeCloseTo(0.4);
+    expect(coverFrom(50, 50, 0)).toBeCloseTo(0.75);
+    expect(coverFrom(100, 0, 0)).toBe(1);
+    expect(coverFrom(null, 0, 0)).toBeUndefined();
   });
 });

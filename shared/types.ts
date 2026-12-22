@@ -66,6 +66,8 @@ export interface WeatherHour {
   wind: number;
   /** WMO weather code. */
   code: number;
+  /** Part of the sky that is covered, from 0 to 1. High, thin cloud counts for less. Unknown when left out. */
+  cover?: number;
   isDay: boolean;
 }
 

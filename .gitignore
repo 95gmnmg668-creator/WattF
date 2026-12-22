@@ -11,6 +11,7 @@
 node_modules/
 dist/
 dist-preview/
+preview/live.json
 test-results/
 playwright-report/
 .DS_Store

@@ -5,7 +5,7 @@ import type { State, WeatherHour } from '../../shared/types.ts';
 import { clock, euro } from '../../shared/format.ts';
 import { House } from './House.tsx';
 import { Moon } from './Moon.tsx';
-import { momentAt } from './Sky.tsx';
+import { coverOf, isWet, momentAt } from './Sky.tsx';
 
 const INNER = 172, C = 270, HOURS = 12;
 
@@ -23,9 +23,12 @@ function ring(from: number, to: number, size: number): string {
 }
 
 function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
-  const { code, isDay } = weather, wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95, snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
+  const { code, isDay } = weather, cover = coverOf(weather), wet = isWet(code), snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
   if (code === 45 || code === 48) return <path d="M-18 -10h28M-10 0h28M-18 10h28" stroke="#fff" strokeWidth="5" strokeLinecap="round" />;
-  if (code <= 1) return isDay ? <circle r="17" fill="#ffd23f" /> : <Moon date={date} r={17} />;
+  const light = (r: number) => (isDay ? <circle r={r} fill="#ffd23f" /> : <Moon date={date} r={r} />);
+  if (cover < 0.15) return light(17);
+  // the more cloud, the less is left of the sun or the moon
+  if (cover < 0.85 && !wet && !snow) return <><g transform="translate(9 -9)">{light(14)}</g><path className="puff" transform={`translate(-5 6) scale(${(0.5 + cover * 0.4).toFixed(2)})`} d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" fill="#fff" /></>;
   return (
     <g transform={wet || snow ? 'translate(0 -6)' : undefined}>
       <path d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" fill="#fff" />

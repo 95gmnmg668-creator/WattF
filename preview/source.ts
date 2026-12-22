@@ -3,22 +3,69 @@ import type { Hub } from '../server/hub.ts';
 import type { Config } from '../server/config.ts';
 import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
-import { localHour } from '../shared/time.ts';
-import type { Device, Settings, State } from '../shared/types.ts';
+import type { PriceResult } from '../server/sources/prices.ts';
+import { HOUR, localHour } from '../shared/time.ts';
+import type { Device, Settings, State, WeatherHour } from '../shared/types.ts';
 import recorded from './devices.json';
+
+interface Live { made: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
 
 /** The same calculations as on the server, in the browser, with recorded answers of the imitated devices. */
 const { config, variants, days } = recorded as unknown as { config: Config; variants: Device[]; days: Record<string, number[][]> };
-const engine = new Engine({ demo: true, settings: new SettingsStore(null), history: null, sources: { market: () => Promise.reject(new Error('geen server')), weather: () => Promise.reject(new Error('geen server')) } });
-const demo = engine.demo!;
-engine.show('zon', null);
-engine.attach(config, { devices: () => days[demo.day!]![Math.floor(localHour(engine.now()))]!.map((i) => variants[i]!) } as unknown as Hub);
+// made by preview/live.ts, and absent when the weather could not be fetched
+const live = Object.values(import.meta.glob<Live>('./live.json', { eager: true, import: 'default' }))[0];
+const settings = new SettingsStore(null);
+
+/** Hours that still have a day of recorded weather ahead of them; after that only the example days remain. */
+const fresh = () => !!live && Date.now() >= live.from && Date.now() < live.from + 36 * HOUR;
+
+const storage = {
+  read: () => { try { return localStorage.getItem('wattf-plaats'); } catch { return null; } },
+  write: (name: string) => { try { localStorage.setItem('wattf-plaats', name); } catch { /* not kept */ } }
+};
+const names = Object.keys(live?.places ?? {}), saved = storage.read();
+let place = saved && names.includes(saved) ? saved : 'Utrecht';
+
+async function start(day: string | null, hour: number | null): Promise<Engine> {
+  const now = live?.places[place];
+  const engine = new Engine({
+    demo: true, settings, history: null,
+    sources: { market: async () => { if (!live) throw new Error('geen server'); return live.market; }, weather: async () => now?.weather ?? [] }
+  });
+  const answers = () => {
+    const example = engine.demo!.day;
+    if (example) return days[example]![Math.floor(localHour(engine.now()))]!.map((i) => variants[i]!);
+    return (now?.devices[Math.floor((engine.now() - live!.from) / HOUR)] ?? []).map((i) => live!.variants[i]!);
+  };
+  engine.attach(config, { devices: answers } as unknown as Hub);
+  engine.show(day, hour);
+  if (live) await engine.refresh();
+  return engine;
+}
+
+let engine = start(fresh() ? null : 'zon', null);
+
+/** Towns to choose from for the real weather. */
+export const places = {
+  names: () => (fresh() ? names : []),
+  current: () => place,
+  made: () => live?.made ?? null,
+  pick(name: string) {
+    place = name;
+    storage.write(name);
+    engine = start(null, null);
+  }
+};
 
 export async function request(path: string, body?: unknown): Promise<State> {
-  if (path === '/api/settings') engine.settings.update(body as Partial<Settings>);
+  let e = await engine;
+  if (path === '/api/settings') settings.update(body as Partial<Settings>);
   if (path === '/api/demo') {
     const { day, hour } = body as { day: string | null; hour: number | null };
-    engine.show(day && day in EXAMPLES ? day : 'zon', hour);
+    e.show(day && day in EXAMPLES ? day : fresh() ? null : 'zon', hour);
+  } else if (!e.demo!.day && !fresh()) {
+    engine = start('zon', null);
+    e = await engine;
   }
-  return engine.state();
+  return e.state();
 }

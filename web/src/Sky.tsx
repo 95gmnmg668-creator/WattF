@@ -1,6 +1,6 @@
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
 import { HOUR, localHour } from '../../shared/time.ts';
-import type { State } from '../../shared/types.ts';
+import type { State, WeatherHour } from '../../shared/types.ts';
 
 /** Now, or a later hour that someone is looking at. */
 export interface Moment extends Pick<State, 'now' | 'weather'> {
@@ -28,7 +28,17 @@ export function momentAt(state: State, seen: number | null): Moment {
 
 type Look = 'night' | 'clear' | 'partly' | 'low' | 'cloudy' | 'fog' | 'rain' | 'snow';
 
-/** What it looks like outside, from the WMO weather code. */
+/** How much of the sky is covered, from 0 to 1. Without measured cover the weather code gives a rough idea. */
+export function coverOf(weather: WeatherHour | null | undefined): number {
+  if (!weather) return 1;
+  // the weather codes for drizzle, rain and snow do not come from an open sky
+  const least = weather.code >= 51 ? 0.75 : 0;
+  return Math.max(least, weather.cover ?? ([0, 0.25, 0.6][weather.code] ?? 1));
+}
+
+export const isWet = (code: number) => (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
+
+/** What it looks like outside, from the WMO weather code and how much of the sky is covered. */
 export function lookOutside({ weather, now, low }: Moment): Look {
   const hour = localHour(now), code = weather?.code ?? 0;
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
@@ -36,52 +46,44 @@ export function lookOutside({ weather, now, low }: Moment): Look {
   if (weather ? !weather.isDay : hour >= 21 || hour < 6) return 'night';
   // without weather there is nothing to show by day
   if (!weather) return 'cloudy';
-  return code >= 45 ? 'fog' : code >= 3 ? 'cloudy' : low ? 'low' : code === 2 ? 'partly' : 'clear';
+  const cover = coverOf(weather);
+  return code >= 45 ? 'fog' : cover >= 0.85 ? 'cloudy' : low ? 'low' : cover >= 0.4 ? 'partly' : 'clear';
 }
 
-/** Always the same places: a fixed series of numbers that looks random. */
-const SPECKS = Array.from({ length: 80 }, (_, i) => {
-  const spread = (step: number) => ((i + 1) * step) % 1;
-  return { x: spread(0.754878) * 100, y: spread(0.56984) * 100, size: spread(0.4142) };
-});
+interface Cloud { x: number; y: number; w: number }
 
-const CLOUDS = [{ x: 3, y: 4, w: 17 }, { x: 60, y: -5, w: 24 }, { x: 72, y: 74, w: 20 }, { x: 18, y: 80, w: 13 }];
+/** Each group appears when the sky is covered more than `from`, so light, half and heavy cloud all look different. */
+const CLOUDS: { from: number; clouds: Cloud[] }[] = [
+  { from: 0.08, clouds: [{ x: 66, y: 5, w: 12 }] },
+  { from: 0.25, clouds: [{ x: -5, y: 13, w: 14 }] },
+  { from: 0.45, clouds: [{ x: 28, y: -5, w: 19 }, { x: 78, y: 27, w: 15 }] },
+  { from: 0.65, clouds: [{ x: 50, y: 16, w: 21 }, { x: 4, y: 33, w: 17 }] },
+  { from: 0.85, clouds: [{ x: -14, y: -12, w: 27 }, { x: 42, y: -13, w: 29 }, { x: 84, y: -7, w: 25 }] }
+];
 
-const star = (s: (typeof SPECKS)[number]) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.05 + s.size ** 4 * 0.08}rem`} opacity={0.35 + s.size * 0.5} />;
+/** Drawn once and always present. Only its opacity changes, which a phone can do without drawing again. */
+const Clouds = memo(({ group, on }: { group: number; on: boolean }) => (
+  <svg className="layer clouds" style={{ opacity: on ? 1 : 0 }} data-on={on || undefined}>
+    {CLOUDS[group]!.clouds.map((c) => (
+      <svg key={c.x} x={`${c.x}%`} y={`${c.y}%`} width={`${c.w}rem`} height={`${c.w * 0.68}rem`} viewBox="-25 -20 50 34"><path d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" /></svg>
+    ))}
+  </svg>
+));
 
-/** Drawn once and always present. Only their opacity changes, which a phone can do without drawing again. */
-const LAYERS = {
-  stars: SPECKS.slice(0, 45).map(star),
-  // only with a clear sky
-  moreStars: SPECKS.slice(45).map(star),
-  clouds: CLOUDS.map((c) => (
-    <svg key={c.x} x={`${c.x}%`} y={`${c.y}%`} width={`${c.w}rem`} height={`${c.w * 0.68}rem`} viewBox="-25 -20 50 34"><path d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" /></svg>
-  )),
-  fog: [6, 27, 48, 69, 90].map((y, i) => <rect key={y} x={i % 2 ? '-10%' : '22%'} y={`${y}%`} width="88%" height="2.75rem" rx="1.375rem" />),
-  rain: SPECKS.slice(0, 60).map((s) => <svg key={s.x} x={`${s.x}%`} y={`${s.y}%`} width="1rem" height="2rem" viewBox="0 0 16 32"><path d="M9 2L3 24" opacity={0.2 + s.size * 0.25} /></svg>),
-  snow: SPECKS.slice(0, 60).map((s) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.1 + s.size * 0.14}rem`} opacity={0.3 + s.size * 0.3} />)
-};
-type Name = keyof typeof LAYERS;
-
-const Layer = memo(({ name, on }: { name: Name; on: boolean }) => <svg className={`layer ${name}`} style={{ opacity: on ? 1 : 0 }}>{LAYERS[name]}</svg>);
-
-/** How long one kind of weather takes to become another; the same as in style.css. */
-const FADE = 900;
+const Fog = memo(({ on }: { on: boolean }) => (
+  <svg className="layer fog" style={{ opacity: on ? 1 : 0 }}>{[6, 27, 48, 69, 90].map((y, i) => <rect key={y} x={i % 2 ? '-10%' : '22%'} y={`${y}%`} width="88%" height="2.75rem" rx="1.375rem" />)}</svg>
+));
 
 /** A quiet, flat background that follows the weather. */
 export function Sky({ moment }: { moment: Moment }) {
-  const look = lookOutside(moment), clear = (moment.weather?.code ?? 0) <= 2;
-  const [settled, setSettled] = useState(look);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(look), FADE);
-    return () => clearTimeout(timer);
-  }, [look]);
-  const shown: Record<Name, boolean> = {
-    stars: look === 'night', moreStars: look === 'night' && clear, clouds: look === 'partly' || look === 'cloudy', fog: look === 'fog', rain: look === 'rain', snow: look === 'snow'
-  };
+  const look = lookOutside(moment), code = moment.weather?.code ?? 0, fog = code === 45 || code === 48, cover = moment.weather && !fog ? coverOf(moment.weather) : 0;
   return (
-    <div className="sky" aria-hidden="true" data-look={look} data-settled={settled === look || undefined}>
-      {(Object.keys(LAYERS) as Name[]).map((name) => <Layer key={name} name={name} on={shown[name]} />)}
+    <div className="sky" aria-hidden="true" data-look={look} data-cover={Math.round(cover * 100)}>
+      {/* clouds at the same depth melt into one flat shape */}
+      {[0, 1].map((depth) => (
+        <div key={depth} className="layer depth">{CLOUDS.map(({ from }, i) => i % 2 === depth && <Clouds key={from} group={i} on={cover > from} />)}</div>
+      ))}
+      <Fog on={fog} />
     </div>
   );
 }

@@ -46,7 +46,7 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 - `shared/`: rekenregels zonder netwerk, zoals tarieven, advies en prijsschatting.
 - `server/`: bronnen, koppelingen (`adapters/`), voorbeeldwoning (`sim/`) en de lokale server.
 - `web/`: het scherm. Kleuren en prijsgrenzen staan in `shared/bands.ts`, de vormgeving in `web/src/style.css`.
-- `preview/`: het voorbeeld zonder server, met dezelfde schermen en berekeningen en verzonnen prijzen.
+- `preview/`: het voorbeeld zonder server, met dezelfde schermen en berekeningen. Het bevat het weer en de prijzen van het moment waarop je het maakt en ververst zichzelf niet. Daarna, of zonder internet, blijven de verzonnen voorbeelddagen over.
 - `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
 
 ## Bronnen en licentie

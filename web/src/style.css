@@ -20,8 +20,12 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .sky { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: var(--sky); }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
 .layer { fill: #fff; will-change: opacity; }
-.clouds, .fog { fill: rgb(255 255 255 / 0.045); }
-.rain path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.clouds { fill: #fff; }
+.depth { opacity: 0.1; }
+.dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .depth { opacity: 0.15; }
+.fog { fill: rgb(255 255 255 / 0.045); }
+.specks { fill: #fff; }
+.specks path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 /* behind everything on the screen, in front of the sky */
 .dial .scene { position: absolute; z-index: -1; inset: 0; overflow: visible; pointer-events: none; }
 .sun { fill: var(--sun, #ffd980); }
@@ -40,15 +44,10 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .window { fill: var(--glass); }
 .window.lit { fill: #f6cf8f; }
 .near { fill: var(--ground); }
-.dial .clear { fill: transparent; }
-/* no stars, rain or snow in the clock and behind words, once the background has its new colour */
-.dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) .dial .clear { fill: var(--sky); transition: fill 0.4s; }
-@media not all and (max-aspect-ratio: 1/1) {
-  .dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) :is(.advice > :not(.note), nav button:not([aria-current])) { background-color: var(--sky); transition: background-color 0.4s; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .sky { transition: background-color 0.9s ease; }
-  .scene * { transition: fill 0.9s ease, stroke 0.9s ease; }
+  .scene :not(.specks *) { transition: fill 0.9s ease, stroke 0.9s ease; }
+  .scene .specks { transition: opacity 0.9s ease; }
   .scene :is(.sun, .moon) { transition: transform 0.9s ease-out, opacity 0.9s ease, fill 0.9s ease; }
   .layer { transition: opacity 0.9s ease; }
   .dial path[data-band] { transition: opacity 0.25s; }
