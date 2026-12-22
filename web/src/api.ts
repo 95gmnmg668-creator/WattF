@@ -29,7 +29,10 @@ export function useWattf() {
       if (!stopped) timer = setTimeout(() => void loop(), EVERY);
     };
     void loop();
-    return () => { stopped = true; clearTimeout(timer); };
+    // an app that comes back to the front shows the present at once
+    const back = () => { if (document.visibilityState === 'visible') void run('/api/state'); };
+    document.addEventListener('visibilitychange', back);
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', back); };
   }, [run]);
 
   return {

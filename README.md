@@ -2,7 +2,7 @@
 
 **We don't F around.** Wat kost je stroom nu, en wat kun je eraan doen?
 
-WattF is een scherm voor een kleine tablet aan de muur. Een kleine computer in huis haalt de prijzen, het weer en de meetwaarden op. Er is geen account en geen abonnement nodig.
+WattF is een scherm voor een kleine tablet aan de muur, en dezelfde app past op je telefoon. Een kleine computer in huis haalt de prijzen, het weer en de meetwaarden op. Er is geen account en geen abonnement nodig.
 
 ![Het scherm Nu tijdens een dure avond](docs/images/nu.png)
 
@@ -19,7 +19,7 @@ npm start
 
 Open daarna http://localhost:4780. Zonder instellingen start WattF met een **voorbeeldwoning**: de stroomprijzen en het weer zijn echt, de apparaten zijn nagebootst op je eigen computer. WattF maakt dan geen verbinding met apparaten in je huis.
 
-Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je op de tablet opent. Iedereen op je thuisnetwerk kan het scherm dan zien en de instellingen wijzigen, dus zet het niet open naar internet.
+Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je op de tablet opent. Iedereen op je thuisnetwerk kan het scherm dan zien en de instellingen wijzigen, dus zet het niet open naar internet. Op een iPhone kan WattF als icoon op het beginscherm: [zo doe je dat](docs/mac.md#als-app-op-je-iphone).
 
 Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
 

@@ -25,6 +25,8 @@ Typ in hetzelfde venster `npm run meter` en druk op Enter. De eerste keer vraagt
 
 Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen mag ontvangen, kies dan **Sta toe**. Anders kan WattF de meter niet lezen of kan je iPhone het scherm niet openen.
 
+WattF als icoon op je beginscherm zetten staat in [de stappen voor een Mac](mac.md#als-app-op-je-iphone).
+
 ## Stoppen
 
 Druk in Terminal op Control en C, of sluit het venster. Dan wordt er niets meer gelezen. Wil je alles weg, gooi dan de map van WattF in de prullenmand.

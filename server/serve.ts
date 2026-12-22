@@ -1,5 +1,5 @@
 import type http from 'node:http';
-import { networkInterfaces } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import { isHome } from './adapters/http.ts';
 
 const port = Number(process.env.PORT ?? 4780);
@@ -14,6 +14,8 @@ export function serve(server: http.Server, host: string, lines: string[], stop: 
     console.log(`WattF draait op http://localhost:${port}`);
     for (const line of lines) console.log(line);
     if (host === '0.0.0.0') {
+      // unlike a number, the name of a Mac stays the same
+      if (hostname().toLowerCase().endsWith('.local')) console.log(`Voor een icoon op je iPhone: http://${hostname()}:${port}`);
       for (const net of Object.values(networkInterfaces()).flat()) if (net?.family === 'IPv4' && !net.internal && isHome(net.address)) console.log(`Op je telefoon of tablet, op dezelfde wifi: http://${net.address}:${port}`);
     }
   });

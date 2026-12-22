@@ -200,6 +200,23 @@ test('answers a typed question, and asks before the heating changes', async ({ p
   await expect(heading).toHaveText(/^Wacht met je /);
 });
 
+test('opens device details below the device on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await go(page, 'Apparaten');
+  await expect(page.locator('.detail')).toHaveCount(0);
+  const boiler = page.getByRole('button', { name: /^Boiler/ });
+  await boiler.click();
+  await expect(page.getByRole('region', { name: 'Boiler' })).toContainText('Gelezen via');
+  await boiler.click();
+  await expect(page.locator('.detail')).toHaveCount(0);
+});
+
+test('can stand on the home screen of a phone', async ({ page, request }) => {
+  await page.goto('/');
+  const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'), manifest = await (await request.get('/wattf.webmanifest')).json() as { icons: { src: string }[] };
+  for (const src of [icon!, ...manifest.icons.map((i) => i.src)]) expect((await request.get(src)).headers()['content-type'], src).toMatch(/^image\//);
+});
+
 test('says so when WattF stops answering', async ({ page }) => {
   await page.route('**/api/state', (r) => r.abort());
   await expect(page.getByRole('alert')).toHaveText('WattF antwoordt niet. Dit zijn oude gegevens.', { timeout: 8000 });

@@ -6,12 +6,16 @@ const TRIES = ['Kan de was nu aan?', 'Wat kost het vandaag?', 'Hoe wordt het mor
 /** The screen on the wall goes back to the clock by itself. */
 const IDLE = 60_000;
 
+const touch = () => matchMedia('(pointer: coarse)').matches;
+
 /** Ask something in ordinary words. The microphone of the keyboard works in the field, also where a page may not listen itself. */
 export function Ask({ open, refresh }: { open: (open: boolean) => void; refresh: () => void }) {
   const [text, setText] = useState(''), [turn, setTurn] = useState<{ said: string; reply: Reply } | null>(null), [failed, setFailed] = useState(false);
   const panel = useRef<HTMLElement>(null), field = useRef<HTMLInputElement>(null), number = useRef(0);
 
-  useEffect(() => { field.current?.focus(); panel.current?.scrollIntoView({ block: 'nearest' }); }, []);
+  // on a touch screen the keyboard would cover the examples
+  useEffect(() => { if (!touch()) field.current?.focus(); }, []);
+  useEffect(() => { panel.current?.scrollIntoView({ block: 'nearest' }); }, [turn]);
   useEffect(() => { const timer = setTimeout(() => open(false), IDLE); return () => clearTimeout(timer); }, [open, text, turn]);
 
   async function send(sentence: string) {
@@ -24,7 +28,7 @@ export function Ask({ open, refresh }: { open: (open: boolean) => void; refresh:
       setTurn({ said, reply });
       setFailed(false);
       // on a phone the keyboard covers the answer
-      if (matchMedia('(pointer: coarse)').matches) field.current?.blur();
+      if (touch()) field.current?.blur();
       refresh();
     } catch { setFailed(true); }
   }
