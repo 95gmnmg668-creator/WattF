@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { bestHours } from './hours.ts';
 import { period, RULES_2026, RULES_2027 } from './data.ts';
-import { priceHours, thresholds, waiting } from './runs.ts';
+import { hotCycle, priceHours, priceOfOne, thresholds, waiting } from './runs.ts';
 import { DEFAULTS, simulate, type Options, type Result } from './simulate.ts';
 
 type Change = Partial<Options>;
@@ -69,6 +69,8 @@ const parts: Record<string, () => Out> = {
     return { verdeling: measured({ totaal: sum(gains), 'beste 10 dagen': sum(gains.slice(0, 10)), 'beste 30 dagen': sum(gains.slice(0, 30)), 'dagen boven 1 euro': gains.filter((g) => g.gain > 1).length, 'dagen onder 10 cent': gains.filter((g) => g.gain < 0.1).length }), 'beste dagen': gains.slice(0, 8).map((g) => `${g.d}: ${g.gain.toFixed(2)}`), maanden: measured(Object.fromEntries(Object.keys(plain.months).map((m) => [m, plain.months[m]! - smart.months[m]!]))) };
   },
   weg: () => ({ weg: measured(Object.fromEntries([['een week in januari', '2026-01-10', '2026-01-16'], ['een weekend in januari', '2026-01-10', '2026-01-11'], ['een week in mei', '2026-05-09', '2026-05-15']].map(([n, from, to]) => [n, run({ away: { from: from!, to: to!, lower: false } }).cost - run({ away: { from: from!, to: to!, lower: true } }).cost]))) }),
+  legionella: () => ({ legionella: { warmtepomp: measured(hotCycle(year, false)), 'met elektrisch element': measured(hotCycle(year, true)) } }),
+  'een kWh': () => ({ 'een kWh': Object.fromEntries(Object.entries(priceOfOne(year)).map(([k, v]) => [k, Math.round(v * 100) / 100])) }),
   tijden: () => {
     const limits = [0, 0.05, 0.1, 0.2, 0.3, 0.5];
     return { 'goedkoopste moment boiler': bestHours(year), prijzen: Object.fromEntries([undefined, 2025, 2024].map((y) => [y ?? 'afgelopen jaar', priceHours(period(y))])), wachten: {

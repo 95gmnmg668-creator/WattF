@@ -132,6 +132,27 @@
   "een weekend in januari": 1.3,
   "een week in mei": 5.1
  },
+ "legionella": {
+  "warmtepomp": {
+   "maandag 02:00": 13.8,
+   "maandag 13:00": 6.6,
+   "maandag 20:00": 17.6,
+   "goedkoopste uur van maandag": 5.9,
+   "goedkoopste uur van de week": 1.6
+  },
+  "met elektrisch element": {
+   "maandag 02:00": 38.2,
+   "maandag 13:00": 23.5,
+   "maandag 20:00": 51,
+   "goedkoopste uur van maandag": 20.6,
+   "goedkoopste uur van de week": 7.5
+  }
+ },
+ "een kWh": {
+  "gemiddeld": 0.28,
+  "hoogste": 1.21,
+  "laagste": -0.48
+ },
  "goedkoopste moment boiler": {
   "fris en grijs": {
    "days": 79,

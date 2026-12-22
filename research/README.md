@@ -28,6 +28,18 @@ Zonder automatismes kost de stroom € 1.350.
 | Alles samen, apparaten houden rekening met elkaar | 295 |
 | Alles samen, elk apparaat voor zich | 287 |
 
+De wekelijkse legionellacyclus gaat altijd door, alleen het moment verschilt. Kosten per jaar, met de warmtepomp en tussen haakjes met het elektrische element:
+
+| Moment | Kosten |
+|---|---:|
+| Maandag 02:00 | 14 (38) |
+| Maandag 13:00 | 7 (24) |
+| Maandag 20:00 | 18 (51) |
+| Goedkoopste uur van maandag | 6 (21) |
+| Goedkoopste uur van de week | 2 (8) |
+
+Het goedkoopste uur van de week is een bovengrens, want prijzen zijn hooguit anderhalve dag vooruit bekend.
+
 Andere huizen, contracten en jaren staan in `results.json` onder `huizen`: van € 143 (vast contract) tot € 409 (met een nettarief per uur zoals voorgesteld voor 2029).
 
 ## Waar de uitkomst van afhangt
