@@ -49,6 +49,9 @@ test('reads like an ordinary clock', async ({ page }) => {
 test('shows what an hour costs under a finger that follows the ring', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByText('Geen piek, duurst om 19:00')).toBeVisible();
+  // also without a peak the dearest hour is clearly thicker than the cheapest
+  const thickness = await page.locator('.dial [data-size]').evaluateAll((all) => all.map((e) => Number(e.getAttribute('data-size'))));
+  expect(Math.max(...thickness)).toBeGreaterThan(3 * Math.min(...thickness));
   const box = (await page.locator('.dial').boundingBox())!, time = page.locator('.dial .time');
   const to = (hour: number) => page.mouse.move(box.x + box.width / 2 + Math.sin((hour * Math.PI) / 6) * box.width * 0.37, box.y + box.height / 2 - Math.cos((hour * Math.PI) / 6) * box.width * 0.37);
   await to(3.5);

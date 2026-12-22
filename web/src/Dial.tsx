@@ -4,7 +4,7 @@ import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
 import { clock, euro } from '../../shared/format.ts';
 
-const INNER = 180, C = 270, HOURS = 12;
+const INNER = 172, C = 270, HOURS = 12;
 
 /** The same places as on an ordinary clock: 12 at the top, 3 on the right. */
 const point = (hour: number, radius: number) => {
@@ -93,7 +93,7 @@ export function Dial({ state }: { state: State }) {
   // one turn of the clock; more would put two moments in the same place
   const turn = plan.ring.filter((s) => s.start < current!.start + HOURS * HOUR);
   const { index, handlers } = useTurn(turn), later = index > 0 ? turn[index]! : null;
-  const reach = INNER + (current ? sizeOf(current.price) : 6) + 8;
+  const reach = INNER + Math.max(14, current ? sizeOf(current.price) : 0) + 8;
   const cost = later ? later.cost : money.perHour, label = later ? caption(later.cost, later.exporting, 'dan') : cost == null ? 'Kosten nu' : caption(cost, money.exporting, 'nu');
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   return (
@@ -105,7 +105,7 @@ export function Dial({ state }: { state: State }) {
         <text x={weather && !later ? 306 : 270} y="191" className="time">{time}</text>
         {turn.map((s) => {
           const from = localHour(s.start);
-          return <path key={s.start} d={ring(from, from + (s.end - s.start) / HOUR, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} />;
+          return <path key={s.start} d={ring(from, from + (s.end - s.start) / HOUR, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} data-size={sizeOf(s.price).toFixed(1)} />;
         })}
         <g className="hand" transform={`rotate(${hour * 30} ${C} ${C})`}>
           <path d={`M270 98V${C - reach}`} className="gap" strokeWidth="11" /><path d={`M270 98V${C - reach}`} stroke="#fff" strokeWidth="3" />
