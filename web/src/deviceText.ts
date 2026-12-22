@@ -1,4 +1,4 @@
-import { clock, degrees, euro, moment, watts } from '../../shared/format.ts';
+import { at, clock, degrees, euro, moment, watts } from '../../shared/format.ts';
 import type { Activity, Device, Kind, State } from '../../shared/types.ts';
 
 const ACTIVITY: Record<Activity, string> = { on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
@@ -52,7 +52,8 @@ export function details(d: Device, state: State): [string, string][] {
   add('Ingesteld', report.target != null && degrees(report.target));
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
   if (advice) {
-    add('Advies', advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
+    const tip = state.plan.tip?.id === advice.id ? state.plan.tip : null;
+    add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
     add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));
   }
   add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');

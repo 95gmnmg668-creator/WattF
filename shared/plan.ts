@@ -1,12 +1,14 @@
 import { PEAK_FROM } from './bands.ts';
 import { HOUR, localHour, nextLocalHour } from './time.ts';
-import type { Advice, Load, Peak, Plan, PriceSlot, Settings } from './types.ts';
+import type { Advice, Load, Peak, Plan, PriceSlot, Settings, Tip } from './types.ts';
 
 /** Expected use and solar production in kW. */
 export interface Flow { use: number; sun: number }
 export type Forecast = (ms: number) => Flow;
 
 const STEP = HOUR / 4;
+/** Below this many euros another moment is not worth mentioning. */
+const WORTH_A_TIP = 0.02;
 
 export const slotAt = (prices: PriceSlot[], ms: number) => prices.find((p) => ms >= p.start && ms < p.end);
 
@@ -33,6 +35,7 @@ function adviseLoad(load: Load, now: number, known: PriceSlot[], forecast: Forec
   if (load.id === 'dishwasher' && settings.dishwasherReady != null) deadline = Math.min(deadline, nextLocalHour(now, settings.dishwasherReady));
   const options: { at: number; cost: number }[] = [];
   for (let at = Math.ceil(now / HOUR) * HOUR; at + load.hours * HOUR <= deadline; at += HOUR) {
+    if (load.id === 'dishwasher' && !settings.dishwasherNight && (localHour(at) < 7 || localHour(at) >= 23)) continue;
     const cost = runCost(load, at, known, forecast);
     if (cost != null) options.push({ at, cost });
   }
@@ -59,9 +62,22 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
   // surplus only counts as "use it now" when feeding it back brings in little
   const surplus = flow.sun - flow.use > 0.8 && !!current && current.sell < 0.15;
 
-  // the start time that saves most, with every device that should wait for it
+  const ready = surplus ? undefined : advice.find((a) => a.id === 'dishwasher' && a.bestAt != null && a.gain >= WORTH_A_TIP && loads.some((l) => l.id === a.id && l.ready));
+  const tip: Tip | null = ready ? { id: ready.id, name: ready.name, now: ready.costNow, later: ready.costBest, at: ready.bestAt!, price: extra(slotAt(known, ready.bestAt!)!), gain: ready.gain } : null;
+
+  let peak: Peak | null = null;
+  for (const p of known) {
+    if (p.start >= now + 24 * HOUR) break;
+    const price = extra(p);
+    if (price >= PEAK_FROM) {
+      if (!peak) peak = { start: p.start, end: p.end, top: price, active: p.start <= now };
+      else { peak.end = p.end; peak.top = Math.max(peak.top, price); }
+    } else if (peak) break;
+  }
+
+  // the start time that saves most, with every device that should wait for it. A device with its own tip only counts during a peak
   const groups = new Map<number, Advice[]>();
-  for (const a of advice) if (a.wait && a.bestAt != null) groups.set(a.bestAt, [...(groups.get(a.bestAt) ?? []), a]);
+  for (const a of advice) if (a.wait && a.bestAt != null && (a.id !== tip?.id || peak?.active)) groups.set(a.bestAt, [...(groups.get(a.bestAt) ?? []), a]);
   const total = (list: Advice[]) => list.reduce((n, a) => n + a.gain, 0);
   const waiting = surplus ? undefined : [...groups.entries()].sort((a, b) => total(b[1]) - total(a[1]))[0];
   const chosen = loads.filter((l) => !waiting || waiting[1].some((a) => a.id === l.id));
@@ -79,16 +95,6 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
   const later = laterAt == null ? null : runCost(together, laterAt, known, forecast);
   const laterSlot = laterAt == null ? undefined : slotAt(known, laterAt);
 
-  let peak: Peak | null = null;
-  for (const p of known) {
-    if (p.start >= now + 24 * HOUR) break;
-    const price = extra(p);
-    if (price >= PEAK_FROM) {
-      if (!peak) peak = { start: p.start, end: p.end, top: price, active: p.start <= now };
-      else { peak.end = p.end; peak.top = Math.max(peak.top, price); }
-    } else if (peak) break;
-  }
-
   const ring = prices.filter((p) => p.end > now && p.start < Math.floor(now / HOUR) * HOUR + 24 * HOUR)
     .map((p) => {
       const flow = forecast(Math.max(now, p.start)), net = flow.use - flow.sun;
@@ -97,6 +103,6 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
 
   return {
     mood: surplus ? 'use' : waiting ? 'wait' : 'fine', advice,
-    group: { names: chosen.map((l) => l.name), now: costNow, later, laterAt, laterPrice: laterSlot ? extra(laterSlot) : null }, peak, ring
+    group: { names: chosen.map((l) => l.name), now: costNow, later, laterAt, laterPrice: laterSlot ? extra(laterSlot) : null }, tip, peak, ring
   };
 }

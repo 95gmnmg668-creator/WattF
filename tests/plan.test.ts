@@ -45,9 +45,36 @@ describe('advice', () => {
   });
   it('never advises a moment that is too late for the dishwasher', () => {
     const cheapLater = day((h) => (h >= 32 ? 0.05 : h >= 24 ? 0.3 : 0.9));
-    const [washer, dishwasher] = makePlan(at(18), cheapLater, flat, loads, settings({ dishwasherReady: 7 })).advice;
+    const [washer, dishwasher] = makePlan(at(18), cheapLater, flat, loads, settings({ dishwasherReady: 7, dishwasherNight: true })).advice;
     expect(washer!.bestAt).toBe(at(32));
     expect(dishwasher!.bestAt).toBe(at(24));
+  });
+  describe('tip for a dishwasher that stands ready', () => {
+    const loaded = loads.map((l) => ({ ...l, ready: l.id === 'dishwasher' })), night = day((h) => (h >= 25 && h < 28 ? 0.1 : h >= 21 ? 0.2 : 0.4));
+    const tip = (list: Load[], prices = night, patch = {}, hour = 18) => makePlan(at(hour), prices, flat, list, settings(patch));
+    it('gives the cheapest moment and what that saves, also when it is less than worth waiting for', () => {
+      const plan = tip(loaded, day((h) => (h >= 21 ? 0.3 : 0.4)));
+      expect(plan.tip).toMatchObject({ name: 'vaatwasser', at: at(21), price: 0.3 });
+      expect(plan.tip!.now).toBeCloseTo(0.4);
+      expect(plan.tip!.gain).toBeCloseTo(0.1);
+      expect(plan.mood).toBe('fine');
+    });
+    it('does not propose a start at night unless that is switched on', () => {
+      expect(tip(loaded).tip!.at).toBe(at(21));
+      expect(tip(loaded, night, { dishwasherNight: true }).tip!.at).toBe(at(25));
+      expect(tip(loaded, night, {}, 23.5).tip).toBeNull();
+    });
+    it('is mentioned once, not among the devices to wait with, except during a peak', () => {
+      const cheaper = day((h) => (h >= 21 ? 0.1 : 0.35));
+      expect(tip(loads, cheaper).group.names).toEqual(['wasmachine', 'vaatwasser']);
+      expect(tip(loaded, cheaper).group.names).toEqual(['wasmachine']);
+      expect(tip(loaded, dear).group.names).toEqual(['wasmachine', 'vaatwasser']);
+    });
+    it('is silent when it is not ready, hardly saves or the sun is shining now', () => {
+      expect(tip(loads).tip).toBeNull();
+      expect(tip(loaded, day((h) => (h >= 21 ? 0.39 : 0.4))).tip).toBeNull();
+      expect(makePlan(at(12), slots(Array.from({ length: 48 }, (_, h) => (h > 14 ? 0.05 : 0.2))), () => ({ use: 0.4, sun: 4 }), loaded, settings()).tip).toBeNull();
+    });
   });
   it('gives no advice based on estimated prices', () => {
     const plan = makePlan(at(10), slots(Array.from({ length: 48 }, (_, h) => (h >= 24 ? 0.01 : 0.6)), undefined, 24), flat, loads, settings());

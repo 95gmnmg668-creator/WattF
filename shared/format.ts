@@ -15,6 +15,9 @@ export function moment(ms: number, now: number): string {
   return `morgen ${clock(ms)}`;
 }
 
+/** The same moment inside a sentence: "om 18:00" or "morgen om 10:00". */
+export const at = (ms: number, now: number) => moment(ms, now).replace(/(?=\d\d:)/, 'om ');
+
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function list(names: string[]): string {

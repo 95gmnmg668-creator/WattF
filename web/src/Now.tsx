@@ -1,22 +1,22 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
-import { capital, clock, euro, list, moment } from '../../shared/format.ts';
+import { at, capital, clock, euro, list, moment } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Plan, State } from '../../shared/types.ts';
 import { Dial, type Seen } from './Dial.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
+/** As shown, so that the saving is exactly the difference between the two amounts on the screen. */
+const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
 const cost = (n: number) => (n < 0.005 ? 'Gratis' : euro(n));
 
 /** Without a peak there is still a most expensive hour to look out for. */
 function calmText({ ring }: Plan, now: number): string {
   const known = ring.filter((s) => s.known && s.start < now + 12 * HOUR), prices = known.map((s) => s.price), top = Math.max(...prices);
   if (top - Math.min(...prices) < 0.05) return 'Geen piek op komst';
-  const at = known.find((s) => s.price === top)!;
-  if (at.start <= now) return 'Geen piek, straks goedkoper';
-  const when = moment(at.start, now);
-  return `Geen piek, duurst ${/^\d/.test(when) ? 'om ' : ''}${when}`;
+  const dearest = known.find((s) => s.price === top)!;
+  return dearest.start <= now ? 'Straks goedkoper' : `Geen piek, duurst ${at(dearest.start, now)}`;
 }
 
 function peakText({ plan, now }: State): string {
@@ -24,9 +24,7 @@ function peakText({ plan, now }: State): string {
   if (!plan.ring.length) return 'Geen prijzen beschikbaar';
   if (!peak) return calmText(plan, now);
   const word = peak.top >= BANDS[2].to ? 'Zeer dure piek' : peak.top >= BANDS[1].to ? 'Dure piek' : 'Kleine piek';
-  if (peak.active) return `${word} tot ${clock(peak.end)}`;
-  const when = moment(peak.start, now);
-  return `${word} ${/^\d/.test(when) ? 'om ' : ''}${when}`;
+  return peak.active ? `${word} tot ${clock(peak.end)}` : `${word} ${at(peak.start, now)}`;
 }
 
 function advice({ plan }: State): string {
@@ -54,17 +52,26 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
   const [closed, setClosed] = useState<string | null>(storage.read);
   const close = () => { storage.write(today); setClosed(today); };
 
-  const price = plan.ring[0]?.price, rows = group.later == null || group.laterAt == null || price == null ? []
-    : [{ label: 'Nu', cost: group.now, price }, { label: capital(moment(group.laterAt, now)), cost: group.later, price: group.laterPrice ?? price }];
+  const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
+  const note = lights && calm && closed !== today ? lights : null;
+  // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
+  const general = !plan.tip || plan.mood !== 'fine' || !!note, tips = [...(plan.tip ? [plan.tip] : []), ...(general ? [null] : [])];
+  if (plan.peak?.active && plan.mood === 'wait') tips.reverse();
+  const [turned, turn] = useState(0), tip = tips[turned % tips.length] ?? null;
+  const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
+  const rows = later == null || laterAt == null || price == null ? []
+    : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
-  const calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
 
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <section className="advice">
-        <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}</p>
-        <h1>{advice(state)}</h1>
+        <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
+          {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
+        </p>
+        <h1>{tip ? `Zet je ${tip.name} ${at(tip.at, now)} aan.` : advice(state)}</h1>
+        {tip && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. Nu mag ook.</p>}
         {money.perHour == null && <p>De meter is niet bereikbaar, dus wat het nu kost weet ik niet.</p>}
         {rows.map((r) => (
           <div key={r.label} className="versus">
@@ -72,10 +79,10 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
             <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
-        {lights && calm && closed !== today && (
+        {note && !tip && (
           <div className="note">
-            <strong>{list(lights.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>
-            <p>{plan.mood === 'use' ? 'Vandaag mag het. De zon betaalt.' : `Al ${lights.hours} uur. ${JOKES[lights.hours % JOKES.length]}`}</p>
+            <strong>{list(note.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>
+            <p>{plan.mood === 'use' ? 'Vandaag mag het. De zon betaalt.' : `Al ${note.hours} uur. ${JOKES[note.hours % JOKES.length]}`}</p>
             <button type="button" onClick={close}>{plan.mood === 'use' ? 'Mooi' : 'Regel ik'}</button>
           </div>
         )}

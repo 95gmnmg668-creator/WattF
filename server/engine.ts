@@ -161,7 +161,7 @@ export class Engine {
     const order = Object.keys(RUNS), rank = (d: Device) => (order.indexOf(d.kind) + 1 || 99);
     const loads: Load[] = [...devices].sort((a, b) => rank(a) - rank(b)).flatMap((d) => {
       const run = runs.get(d.id) ?? RUNS[d.kind];
-      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run }] : [];
+      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
     });
 
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));

@@ -4,7 +4,7 @@ const go = (page: Page, name: string) => page.getByRole('navigation').getByRole(
 const day = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 test.beforeEach(async ({ page, request }) => {
-  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, roomNames: {} } });
+  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, dishwasherReady: 7, dishwasherNight: false, roomNames: {} } });
   await request.put('/api/demo', { data: { day: null, hour: null } });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -15,7 +15,7 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
   await day(page, 'Koud en mistig');
   await expect(page.getByText('Zeer dure piek tot 00:00')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Wacht met je / })).toBeVisible();
-  await expect(page.locator('.versus').first()).toContainText('€5,08');
+  await expect(page.locator('.versus').first()).toContainText('€3,98');
   await expect(page.locator('[data-band="zeer-duur"]').first()).toBeAttached();
 });
 
@@ -138,6 +138,18 @@ test('shows the tariff of now and of the hour under the finger on the first scre
   await page.getByRole('slider', { name: 'Bekijk een later uur' }).focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   await expect(rate).not.toHaveText(now!);
+});
+
+test('gives one tip at a time, with the best moment for the dishwasher', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  const heading = page.locator('.advice').getByRole('heading'), next = page.getByRole('button', { name: 'Volgende tip' });
+  await expect(heading).toHaveText(/^Zet je vaatwasser (morgen )?om \d\d:00 aan\.$/);
+  await expect(page.getByText(/^Dat scheelt €0,\d\d\. Nu mag ook\.$/)).toBeVisible();
+  await expect(page.locator('.versus')).toHaveCount(2);
+  if (await next.isVisible()) {
+    await next.click();
+    await expect(heading).not.toContainText('vaatwasser');
+  }
 });
 
 test('says so when WattF stops answering', async ({ page }) => {

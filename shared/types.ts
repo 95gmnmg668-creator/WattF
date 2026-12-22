@@ -82,11 +82,16 @@ export interface Settings {
   worthNight: number;
   /** Local hour at which the dishwasher has to be done, or null. */
   dishwasherReady: number | null;
+  /** Whether a start between 23:00 and 07:00 may be proposed. */
+  dishwasherNight: boolean;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
 
-export interface Load { id: string; name: string; kwh: number; hours: number }
+export interface Load { id: string; name: string; kwh: number; hours: number; /** Stands ready to be started. */ ready?: boolean }
+
+/** The cheapest moment to start a device that stands ready. Starting right away always remains possible. */
+export interface Tip { id: string; name: string; now: number; later: number; at: number; price: number; gain: number }
 
 export interface Advice {
   id: string;
@@ -118,6 +123,8 @@ export interface Plan {
   advice: Advice[];
   /** Devices to wait for together, or everything when now is a good time. */
   group: { names: string[]; now: number; later: number | null; laterAt: number | null; laterPrice: number | null };
+  /** For the dishwasher, when it stands ready and another moment is cheaper. */
+  tip: Tip | null;
   peak: Peak | null;
   /** Cost of one extra kWh per slot, for the next 24 hours. */
   ring: Slice[];
