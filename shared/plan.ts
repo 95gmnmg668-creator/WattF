@@ -1,4 +1,4 @@
-import { PEAK_FROM } from './bands.ts';
+import { BANDS, PEAK_FROM } from './bands.ts';
 import { HOUR, localHour, nextLocalHour } from './time.ts';
 import type { Advice, Load, Peak, Plan, PriceSlot, Settings, Tip } from './types.ts';
 
@@ -9,6 +9,8 @@ export type Forecast = (ms: number) => Flow;
 const STEP = HOUR / 4;
 /** Below this many euros another moment is not worth mentioning. */
 const WORTH_A_TIP = 0.02;
+/** Only when every kWh before the dishwasher has to be done costs at least this much, it may be done later. */
+export const EXTREME = BANDS[2].to;
 
 export const slotAt = (prices: PriceSlot[], ms: number) => prices.find((p) => ms >= p.start && ms < p.end);
 
@@ -31,14 +33,19 @@ export function runCost(load: Pick<Load, 'kwh' | 'hours'>, start: number, prices
 function adviseLoad(load: Load, now: number, known: PriceSlot[], forecast: Forecast, settings: Settings): Advice | null {
   const costNow = runCost(load, now, known, forecast);
   if (costNow == null) return null;
-  let deadline = known.at(-1)?.end ?? now;
-  if (load.id === 'dishwasher' && settings.dishwasherReady != null) deadline = Math.min(deadline, nextLocalHour(now, settings.dishwasherReady));
-  const options: { at: number; cost: number }[] = [];
-  for (let at = Math.ceil(now / HOUR) * HOUR; at + load.hours * HOUR <= deadline; at += HOUR) {
-    if (load.id === 'dishwasher' && !settings.dishwasherNight && (localHour(at) < 7 || localHour(at) >= 23)) continue;
-    const cost = runCost(load, at, known, forecast);
-    if (cost != null) options.push({ at, cost });
-  }
+  const dishwasher = load.id === 'dishwasher', end = known.at(-1)?.end ?? now;
+  const startsBefore = (deadline: number) => {
+    const options: { at: number; cost: number }[] = [];
+    for (let at = Math.ceil(now / HOUR) * HOUR; at + load.hours * HOUR <= Math.min(end, deadline); at += HOUR) {
+      if (dishwasher && !settings.dishwasherNight && (localHour(at) < 7 || localHour(at) >= 23)) continue;
+      const cost = runCost(load, at, known, forecast);
+      if (cost != null) options.push({ at, cost });
+    }
+    return options;
+  };
+  const ready = dishwasher && settings.dishwasherReady != null ? nextLocalHour(now, settings.dishwasherReady) : end;
+  let options = startsBefore(ready);
+  if (ready < end && Math.min(costNow, ...options.map((o) => o.cost)) >= EXTREME * load.kwh) options = startsBefore(nextLocalHour(ready, 17));
   const most = Math.max(0, ...options.map((o) => costNow - o.cost));
   // the first moment that saves nearly as much as the very best one
   const best = most >= 0.005 ? options.find((o) => costNow - o.cost >= most * 0.9) : undefined;

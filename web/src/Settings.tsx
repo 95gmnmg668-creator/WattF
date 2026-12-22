@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
+import { EXTREME } from '../../shared/plan.ts';
 import { CONTRACTS } from '../../shared/tariff.ts';
 import type { Settings, State } from '../../shared/types.ts';
 import { Choice } from './Choice.tsx';
@@ -40,7 +41,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
       <Row name="’s Nachts wachten vanaf" note="Tussen 22:00 en 07:00.">
         <Choice name="’s Nachts wachten vanaf" value={s.worthNight} pick={(worthNight) => change({ worthNight })} options={amounts([0.05, 0.1, 0.2])} />
       </Row>
-      <Row name="Vaatwasser klaar voor" note="WattF raadt geen later moment aan.">
+      <Row name="Vaatwasser klaar voor" note={`Later alleen als stroom tot dan minstens ${euro(EXTREME)} per kWh kost.`}>
         <Choice name="Vaatwasser klaar voor" value={s.dishwasherReady} pick={(dishwasherReady) => change({ dishwasherReady })} options={[{ value: 7, label: '07:00' }, { value: 17, label: '17:00' }, { value: null, label: 'Maakt niet uit' }]} />
       </Row>
       <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen.">

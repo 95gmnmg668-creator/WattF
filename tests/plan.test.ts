@@ -64,6 +64,15 @@ describe('advice', () => {
       expect(tip(loaded, night, { dishwasherNight: true }).tip!.at).toBe(at(25));
       expect(tip(loaded, night, {}, 23.5).tip).toBeNull();
     });
+    it('has to be done by 07:00, unless power is extremely expensive until then', () => {
+      const until = (price: number) => day((h) => (h < 31 ? price : h === 36 || h === 37 ? 0.1 : 0.3));
+      expect(tip(loaded, until(0.79)).tip).toBeNull();
+      expect(tip(loaded, until(0.9)).tip!.at).toBe(at(36));
+      // one bearable moment tonight is enough
+      expect(tip(loaded, day((h) => (h === 21 || h === 22 ? 0.5 : h < 31 ? 0.9 : 0.1))).tip!.at).toBe(at(21));
+      // and never later than 17:00
+      expect(tip(loaded, day((h) => (h < 31 ? 0.9 : h < 41 ? 0.3 : 0.05))).tip!.at).toBe(at(31));
+    });
     it('is mentioned once, not among the devices to wait with, except during a peak', () => {
       const cheaper = day((h) => (h >= 21 ? 0.1 : 0.35));
       expect(tip(loads, cheaper).group.names).toEqual(['wasmachine', 'vaatwasser']);
