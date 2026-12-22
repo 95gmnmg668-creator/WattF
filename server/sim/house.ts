@@ -1,4 +1,5 @@
 import type { WeatherHour } from '../../shared/types.ts';
+import { DRAW } from '../../shared/boiler.ts';
 import { HOUR, startOfDay } from '../../shared/time.ts';
 import type { MarketSlot } from '../../shared/tariff.ts';
 import { energyTax, yearOf } from '../../shared/tariff.ts';
@@ -15,6 +16,13 @@ export const PERFORMANCE = 0.85;
 /** Expected use of a household without its own measurements: a daily pattern plus heating when it is cold. */
 export const typicalUse = (hour: number, outside: number) => BASE[Math.floor(hour) % 24]! + heating(outside);
 export const heating = (outside: number) => Math.min(2.5, Math.max(0.1, (16 - outside) * 0.085));
+
+/** The imagined boiler is heated to 50 degrees at 05:00 and 23:00 and cools down in between, mostly by showering. */
+function waterAt(hour: number): number {
+  const since = hour >= 23 ? 23 : hour >= 5 ? 5 : -1;
+  const used = DRAW.reduce((sum, part, h) => sum + part * Math.max(0, Math.min(1, hour - Math.max(h, since))), 0);
+  return Math.round((50 - 13 * used - 0.2 * (hour - since)) * 2) / 2;
+}
 
 export interface HouseState {
   hour: number;
@@ -36,7 +44,7 @@ export function houseAt(hour: number, sky: { temperature: number; sun: number })
   const awake = hour >= 7 && hour < 23, evening = hour >= 17 && hour < 23, heat = heating(sky.temperature), cold = sky.temperature < 5;
   return {
     hour, heat, sun: sky.sun, use: BASE[Math.floor(hour) % 24]! + heat, outside: sky.temperature,
-    inside: cold ? 19 : sky.temperature > 14 ? 21 : 19.5, water: cold ? 47 : 49, airco: false,
+    inside: cold ? 19 : sky.temperature > 14 ? 21 : 19.5, water: waterAt(hour), airco: false,
     rooms: [
       { name: 'Kamer A', lamps: 4, on: awake, since: awake ? 7 : null },
       { name: 'Kamer B', lamps: 4, on: awake, since: awake ? 7 : null },

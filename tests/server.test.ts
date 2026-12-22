@@ -83,6 +83,20 @@ describe('demo', () => {
     const far = Date.now() + HOUR;
     expect(running!.engine.hub.devices(far).find((d) => d.id === 'p1')).toMatchObject({ availability: 'offline', report: {} });
   });
+  it('gives no advice about hot water while the temperature is unknown', () => {
+    const { engine } = running!, all = engine.hub.devices();
+    engine.show('gewoon', 8.5);
+    const advised = (patch: object) => {
+      engine.hub.devices = () => all.map((d) => (d.id === 'boiler' ? { ...d, availability: 'live' as const, report: { activity: 'off' as const, temperature: 41, target: 50 }, ...patch } : d));
+      return engine.state().plan.advice.some((a) => a.id === 'boiler');
+    };
+    try {
+      expect(advised({})).toBe(true);
+      expect(advised({ availability: 'stale' })).toBe(false);
+      expect(advised({ report: { activity: 'off', target: 50 } })).toBe(false);
+      expect(advised({ report: { activity: 'running', temperature: 41, target: 50 } })).toBe(false);
+    } finally { Reflect.deleteProperty(engine.hub, 'devices'); }
+  });
   it('keeps devices without a connection unknown', async () => {
     expect((await app.get()).devices.find((d) => d.id === 'airfryer')).toMatchObject({ availability: 'unlinked', report: {}, seen: null });
   });

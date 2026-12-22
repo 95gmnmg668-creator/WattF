@@ -15,7 +15,7 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
   await day(page, 'Koud en mistig');
   await expect(page.getByText('Zeer dure piek tot 00:00')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Wacht met je / })).toBeVisible();
-  await expect(page.locator('.versus').first()).toContainText('€3,98');
+  await expect(page.locator('.versus').first()).toContainText('€1,99');
   await expect(page.locator('[data-band="zeer-duur"]').first()).toBeAttached();
 });
 
@@ -158,10 +158,9 @@ test('gives one tip at a time, with the best moment for the dishwasher', async (
   await expect(heading).toHaveText(/^Zet je vaatwasser (morgen )?om \d\d:00 aan\.$/);
   await expect(page.getByText(/^Dat scheelt €0,\d\d\. Nu mag ook\.$/)).toBeVisible();
   await expect(page.locator('.versus')).toHaveCount(2);
-  if (await next.isVisible()) {
-    await next.click();
-    await expect(heading).not.toContainText('vaatwasser');
-  }
+  await next.click();
+  await expect(heading).toHaveText(/^Laat je boiler (morgen )?om \d\d:00 opwarmen\.$/);
+  await expect(page.getByText(/^Dat scheelt €0,\d\d\. Tot dan heb je naar schatting genoeg warm water\.$/)).toBeVisible();
 });
 
 test('says so when WattF stops answering', async ({ page }) => {

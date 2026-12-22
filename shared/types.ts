@@ -88,9 +88,20 @@ export interface Settings {
   roomNames: Record<string, string>;
 }
 
-export interface Load { id: string; name: string; kwh: number; hours: number; /** Stands ready to be started. */ ready?: boolean }
+export interface Load {
+  id: string;
+  name: string;
+  kwh: number;
+  hours: number;
+  /** Stands ready to be started. */
+  ready?: boolean;
+  /** Last moment at which it may start. */
+  latest?: number;
+  /** Energy it takes when started at another moment, compared with now. */
+  effort?: (at: number) => number;
+}
 
-/** The cheapest moment to start a device that stands ready. Starting right away always remains possible. */
+/** The cheapest moment for a device that has something to do. Starting right away always remains possible. */
 export interface Tip { id: string; name: string; now: number; later: number; at: number; price: number; gain: number }
 
 export interface Advice {
@@ -125,8 +136,8 @@ export interface Plan {
   advice: Advice[];
   /** Devices to wait for together, or everything when now is a good time. */
   group: { names: string[]; now: number; later: number | null; laterAt: number | null; laterPrice: number | null };
-  /** For the dishwasher, when it stands ready and another moment is cheaper. */
-  tip: Tip | null;
+  /** For the dishwasher when it stands ready and for the boiler when the water has cooled down, if another moment is cheaper. */
+  tips: Tip[];
   peak: Peak | null;
   /** Cost of one extra kWh per slot, for the next 24 hours. */
   ring: Slice[];

@@ -54,24 +54,24 @@ describe('advice', () => {
     const tip = (list: Load[], prices = night, patch = {}, hour = 18) => makePlan(at(hour), prices, flat, list, settings(patch));
     it('gives the cheapest moment and what that saves, also when it is less than worth waiting for', () => {
       const plan = tip(loaded, day((h) => (h >= 21 ? 0.3 : 0.4)));
-      expect(plan.tip).toMatchObject({ name: 'vaatwasser', at: at(21), price: 0.3 });
-      expect(plan.tip!.now).toBeCloseTo(0.4);
-      expect(plan.tip!.gain).toBeCloseTo(0.1);
+      expect(plan.tips[0]).toMatchObject({ name: 'vaatwasser', at: at(21), price: 0.3 });
+      expect(plan.tips[0]!.now).toBeCloseTo(0.4);
+      expect(plan.tips[0]!.gain).toBeCloseTo(0.1);
       expect(plan.mood).toBe('fine');
     });
     it('does not propose a start at night unless that is switched on', () => {
-      expect(tip(loaded).tip!.at).toBe(at(21));
-      expect(tip(loaded, night, { dishwasherNight: true }).tip!.at).toBe(at(25));
-      expect(tip(loaded, night, {}, 23.5).tip).toBeNull();
+      expect(tip(loaded).tips[0]!.at).toBe(at(21));
+      expect(tip(loaded, night, { dishwasherNight: true }).tips[0]!.at).toBe(at(25));
+      expect(tip(loaded, night, {}, 23.5).tips).toEqual([]);
     });
     it('has to be done by 07:00, unless power is extremely expensive until then', () => {
       const until = (price: number) => day((h) => (h < 31 ? price : h === 36 || h === 37 ? 0.1 : 0.3));
-      expect(tip(loaded, until(0.79)).tip).toBeNull();
-      expect(tip(loaded, until(0.9)).tip!.at).toBe(at(36));
+      expect(tip(loaded, until(0.79)).tips).toEqual([]);
+      expect(tip(loaded, until(0.9)).tips[0]!.at).toBe(at(36));
       // one bearable moment tonight is enough
-      expect(tip(loaded, day((h) => (h === 21 || h === 22 ? 0.5 : h < 31 ? 0.9 : 0.1))).tip!.at).toBe(at(21));
+      expect(tip(loaded, day((h) => (h === 21 || h === 22 ? 0.5 : h < 31 ? 0.9 : 0.1))).tips[0]!.at).toBe(at(21));
       // and never later than 17:00
-      expect(tip(loaded, day((h) => (h < 31 ? 0.9 : h < 41 ? 0.3 : 0.05))).tip!.at).toBe(at(31));
+      expect(tip(loaded, day((h) => (h < 31 ? 0.9 : h < 41 ? 0.3 : 0.05))).tips[0]!.at).toBe(at(31));
     });
     it('is mentioned once, not among the devices to wait with, except during a peak', () => {
       const cheaper = day((h) => (h >= 21 ? 0.1 : 0.35));
@@ -80,9 +80,9 @@ describe('advice', () => {
       expect(tip(loaded, dear).group.names).toEqual(['wasmachine', 'vaatwasser']);
     });
     it('is silent when it is not ready, hardly saves or the sun is shining now', () => {
-      expect(tip(loads).tip).toBeNull();
-      expect(tip(loaded, day((h) => (h >= 21 ? 0.39 : 0.4))).tip).toBeNull();
-      expect(makePlan(at(12), slots(Array.from({ length: 48 }, (_, h) => (h > 14 ? 0.05 : 0.2))), () => ({ use: 0.4, sun: 4 }), loaded, settings()).tip).toBeNull();
+      expect(tip(loads).tips).toEqual([]);
+      expect(tip(loaded, day((h) => (h >= 21 ? 0.39 : 0.4))).tips).toEqual([]);
+      expect(makePlan(at(12), slots(Array.from({ length: 48 }, (_, h) => (h > 14 ? 0.05 : 0.2))), () => ({ use: 0.4, sun: 4 }), loaded, settings()).tips).toEqual([]);
     });
   });
   it('gives no advice based on estimated prices', () => {

@@ -55,8 +55,8 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
   const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
   const note = lights && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
-  const general = !plan.tip || plan.mood !== 'fine' || !!note, tips = [...(plan.tip ? [plan.tip] : []), ...(general ? [null] : [])];
-  if (plan.peak?.active && plan.mood === 'wait') tips.reverse();
+  const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
+  const tips = plan.peak?.active && plan.mood === 'wait' ? [...general, ...plan.tips] : [...plan.tips, ...general];
   const [turned, turn] = useState(0), tip = tips[turned % tips.length] ?? null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
   const rows = later == null || laterAt == null || price == null ? []
@@ -70,8 +70,8 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>
-        <h1>{tip ? `Zet je ${tip.name} ${at(tip.at, now)} aan.` : advice(state)}</h1>
-        {tip && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. Nu mag ook.</p>}
+        <h1>{!tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
+        {tip && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. {tip.id === 'boiler' ? 'Tot dan heb je naar schatting genoeg warm water.' : 'Nu mag ook.'}</p>}
         {money.perHour == null && <p>De meter is niet bereikbaar, dus wat het nu kost weet ik niet.</p>}
         {rows.map((r) => (
           <div key={r.label} className="versus">

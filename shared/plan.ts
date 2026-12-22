@@ -7,6 +7,8 @@ export interface Flow { use: number; sun: number }
 export type Forecast = (ms: number) => Flow;
 
 const STEP = HOUR / 4;
+/** Devices with a tip of their own, in the order in which they are shown. */
+const TIPS = ['dishwasher', 'boiler'];
 /** Below this many euros another moment is not worth mentioning. */
 const WORTH_A_TIP = 0.02;
 /** Only when every kWh before the dishwasher has to be done costs at least this much, it may be done later. */
@@ -18,8 +20,8 @@ export const slotAt = (prices: PriceSlot[], ms: number) => prices.find((p) => ms
 export const costOf = (net: number, price: PriceSlot) => net * (net > 0 ? price.buy : price.sell);
 
 /** Extra cost of a load that starts at `start`. null when prices for part of the run are missing. */
-export function runCost(load: Pick<Load, 'kwh' | 'hours'>, start: number, prices: PriceSlot[], forecast: Forecast): number | null {
-  const power = load.kwh / load.hours, steps = Math.round(load.hours * 4);
+export function runCost(load: Pick<Load, 'kwh' | 'hours' | 'effort'>, start: number, prices: PriceSlot[], forecast: Forecast): number | null {
+  const power = (load.kwh * (load.effort?.(start) ?? 1)) / load.hours, steps = Math.round(load.hours * 4);
   let sum = 0;
   for (let q = 0; q < steps; q++) {
     const at = start + q * STEP, price = slotAt(prices, at);
@@ -43,9 +45,9 @@ function adviseLoad(load: Load, now: number, known: PriceSlot[], forecast: Forec
     }
     return options;
   };
-  const ready = dishwasher && settings.dishwasherReady != null ? nextLocalHour(now, settings.dishwasherReady) : end;
+  const ready = dishwasher && settings.dishwasherReady != null ? nextLocalHour(now, settings.dishwasherReady) : load.latest != null ? load.latest + load.hours * HOUR : end;
   let options = startsBefore(ready);
-  if (ready < end && Math.min(costNow, ...options.map((o) => o.cost)) >= EXTREME * load.kwh) options = startsBefore(nextLocalHour(ready, 17));
+  if (dishwasher && ready < end && Math.min(costNow, ...options.map((o) => o.cost)) >= EXTREME * load.kwh) options = startsBefore(nextLocalHour(ready, 17));
   const most = Math.max(0, ...options.map((o) => costNow - o.cost));
   // the first moment that saves nearly as much as the very best one
   const best = most >= 0.005 ? options.find((o) => costNow - o.cost >= most * 0.9) : undefined;
@@ -69,8 +71,10 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
   // surplus only counts as "use it now" when feeding it back brings in little
   const surplus = flow.sun - flow.use > 0.8 && !!current && current.sell < 0.15;
 
-  const ready = surplus ? undefined : advice.find((a) => a.id === 'dishwasher' && a.bestAt != null && a.gain >= WORTH_A_TIP && loads.some((l) => l.id === a.id && l.ready));
-  const tip: Tip | null = ready ? { id: ready.id, name: ready.name, now: ready.costNow, later: ready.costBest, at: ready.bestAt!, price: extra(slotAt(known, ready.bestAt!)!), gain: ready.gain } : null;
+  const tips: Tip[] = surplus ? [] : TIPS.flatMap((id) => {
+    const a = advice.find((x) => x.id === id && x.bestAt != null && x.gain >= WORTH_A_TIP && loads.some((l) => l.id === id && l.ready));
+    return a ? [{ id, name: a.name, now: a.costNow, later: a.costBest, at: a.bestAt!, price: extra(slotAt(known, a.bestAt!)!), gain: a.gain }] : [];
+  });
 
   let peak: Peak | null = null;
   for (const p of known) {
@@ -84,12 +88,13 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
 
   // the start time that saves most, with every device that should wait for it. A device with its own tip only counts during a peak
   const groups = new Map<number, Advice[]>();
-  for (const a of advice) if (a.wait && a.bestAt != null && (a.id !== tip?.id || peak?.active)) groups.set(a.bestAt, [...(groups.get(a.bestAt) ?? []), a]);
+  for (const a of advice) if (a.wait && a.bestAt != null && (peak?.active || !tips.some((t) => t.id === a.id))) groups.set(a.bestAt, [...(groups.get(a.bestAt) ?? []), a]);
   const total = (list: Advice[]) => list.reduce((n, a) => n + a.gain, 0);
   const waiting = surplus ? undefined : [...groups.entries()].sort((a, b) => total(b[1]) - total(a[1]))[0];
   const chosen = loads.filter((l) => !waiting || waiting[1].some((a) => a.id === l.id));
   // together in one run: devices share the same solar surplus
-  const together = { kwh: chosen.reduce((n, l) => n + l.kwh, 0), hours: Math.max(0.25, ...chosen.map((l) => l.hours)) };
+  const kwh = chosen.reduce((n, l) => n + l.kwh, 0);
+  const together = { kwh, hours: Math.max(0.25, ...chosen.map((l) => l.hours)), effort: (at: number) => (kwh ? chosen.reduce((n, l) => n + l.kwh * (l.effort?.(at) ?? 1), 0) / kwh : 1) };
   const costNow = runCost(together, now, known, forecast) ?? 0;
   let laterAt: number | null = waiting?.[0] ?? null;
   if (!waiting) {
@@ -110,6 +115,6 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
 
   return {
     mood: surplus ? 'use' : waiting ? 'wait' : 'fine', advice,
-    group: { names: chosen.map((l) => l.name), now: costNow, later, laterAt, laterPrice: laterSlot ? extra(laterSlot) : null }, tip, peak, ring
+    group: { names: chosen.map((l) => l.name), now: costNow, later, laterAt, laterPrice: laterSlot ? extra(laterSlot) : null }, tips, peak, ring
   };
 }

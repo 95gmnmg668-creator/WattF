@@ -1,6 +1,7 @@
 import { HOUR, localDate, localHour, startOfDay } from '../shared/time.ts';
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
+import { boilerLoad } from '../shared/boiler.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Device, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
 import type { Config } from './config.ts';
@@ -12,7 +13,7 @@ import type { PriceResult } from './sources/prices.ts';
 
 /** One run of an appliance. Typical amounts; set your own in data/config.json. */
 const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
-  washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }, boiler: { kwh: 3.6, hours: 2 }
+  washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }
 };
 const LIGHTS_TOO_LONG = 6;
 
@@ -159,9 +160,16 @@ export class Engine {
       return { use: pattern?.[Math.floor(hour)] ?? typicalUse(hour, w?.temperature ?? 7), sun: ((w?.radiation ?? 0) / 1000) * this.config.solarKwp * PERFORMANCE };
     };
 
-    const runs = new Map(this.config.devices.map((d) => [d.id, d.run]));
-    const order = Object.keys(RUNS), rank = (d: Device) => (order.indexOf(d.kind) + 1 || 99);
+    const runs = new Map(this.config.devices.map((d) => [d.id, d.run])), litres = new Map(this.config.devices.map((d) => [d.id, d.litres]));
+    const order = [...Object.keys(RUNS), 'boiler'], rank = (d: Device) => (order.indexOf(d.kind) + 1 || 99);
     const loads: Load[] = [...devices].sort((a, b) => rank(a) - rank(b)).flatMap((d) => {
+      if (d.kind === 'boiler') {
+        const { temperature, target, activity } = d.report;
+        // without a fresh temperature nobody knows how long the hot water lasts, so there is no advice
+        if (d.availability !== 'live' || temperature == null || target == null || activity === 'running') return [];
+        const heat = boilerLoad({ temperature, target, litres: litres.get(d.id) }, now, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
+        return heat ? [{ id: 'boiler', name: d.name.toLowerCase(), ...heat, ready: true }] : [];
+      }
       const run = runs.get(d.id) ?? RUNS[d.kind];
       return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
     });

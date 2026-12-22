@@ -33,7 +33,9 @@ const device = z.object({
   /** Watts to assume when a device reports that it is on or in standby, but not how much it uses. */
   typical: z.object({ on: z.number(), standby: z.number() }).optional(),
   /** One run: energy and duration, used for advice. */
-  run: z.object({ kwh: z.number().positive(), hours: z.number().positive() }).optional()
+  run: z.object({ kwh: z.number().positive(), hours: z.number().positive() }).optional(),
+  /** Size of a boiler. */
+  litres: z.number().positive().optional()
 });
 export type DeviceConfig = z.infer<typeof device>;
 
