@@ -8,12 +8,13 @@ import { HOUR, localHour } from '../shared/time.ts';
 import type { Device, Settings, State, WeatherHour } from '../shared/types.ts';
 import recorded from './devices.json';
 
-interface Live { made: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
+interface Live { made: number; litres?: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
 
 /** The same calculations as on the server, in the browser, with recorded answers of the imitated devices. */
 const { config, variants, days } = recorded as unknown as { config: Config; variants: Device[]; days: Record<string, number[][]> };
 // made by preview/live.ts, and absent when the weather could not be fetched
 const live = Object.values(import.meta.glob<Live>('./live.json', { eager: true, import: 'default' }))[0];
+const home: Config = { ...config, devices: config.devices.map((d) => (d.kind === 'boiler' ? { ...d, litres: live?.litres } : d)) };
 const settings = new SettingsStore(null);
 
 /** Hours that still have a day of recorded weather ahead of them; after that only the example days remain. */
@@ -37,7 +38,7 @@ async function start(day: string | null, hour: number | null): Promise<Engine> {
     if (example) return days[example]![Math.floor(localHour(engine.now()))]!.map((i) => variants[i]!);
     return (now?.devices[Math.floor((engine.now() - live!.from) / HOUR)] ?? []).map((i) => live!.variants[i]!);
   };
-  engine.attach(config, { devices: answers } as unknown as Hub);
+  engine.attach(home, { devices: answers } as unknown as Hub);
   engine.show(day, hour);
   if (live) await engine.refresh();
   return engine;

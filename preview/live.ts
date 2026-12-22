@@ -1,4 +1,5 @@
 // Records the real weather and prices of today and tomorrow for the preview, which cannot fetch anything itself.
+// WATTF_LITRES sets the size of the boiler in the preview.
 // Uses weather from a file when one is given: { "<place>": WeatherHour[] }. The result is not kept in the repository.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,7 +35,7 @@ try {
     await stop();
     places[name] = { weather: weather.filter((w) => w.start > from - 24 * HOUR), devices };
   }
-  writeFileSync(target, JSON.stringify({ made: now, from, market, places, variants }));
+  writeFileSync(target, JSON.stringify({ made: now, litres: Number(process.env.WATTF_LITRES) || undefined, from, market, places, variants }));
   console.log(`Echt weer en echte prijzen vastgelegd voor ${Object.keys(places).length} plaatsen`);
 } catch (e) {
   console.warn(`Voorbeeld zonder het echte weer: ${e instanceof Error ? e.message : String(e)}`);
