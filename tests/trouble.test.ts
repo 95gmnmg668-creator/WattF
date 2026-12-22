@@ -4,7 +4,7 @@ import { createServer, type AddressInfo, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localRequest } from '../server/adapters/http.ts';
+import { isHome, localRequest } from '../server/adapters/http.ts';
 import { createAdapter } from '../server/adapters/index.ts';
 import { parseConfig, type Link } from '../server/config.ts';
 import { History } from '../server/history.ts';
@@ -76,6 +76,11 @@ it('keeps the last value for a while, asks less often and recovers', async () =>
   expect(hub.devices()[0]).toMatchObject({ availability: 'live', problem: null });
   expect([0, 1, 2, 9].map((n) => pause(5000, n))).toEqual([5000, 10_000, 20_000, 60_000]);
   expect(pause(240_000, 9)).toBe(240_000);
+});
+
+it('only skips the certificate check inside the home', () => {
+  expect(['192.168.1.5', '10.0.0.2', '172.20.0.1', '127.0.0.1', '[fe80::1]', '[fd12::1]', 'homeassistant.local', 'bridge'].every(isHome)).toBe(true);
+  expect(['ha.example.com', '8.8.8.8', '172.32.0.1', '[2001:db8::1]', 'local.example.com'].some(isHome)).toBe(false);
 });
 
 it('never shows an address or key in a problem', () => {

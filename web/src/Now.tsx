@@ -33,10 +33,16 @@ function source(state: State): string {
   return state.demo || !prices?.ok ? capital(parts.filter(Boolean).join(', ')) : '';
 }
 
+/** A browser may refuse storage; the note then simply comes back after a reload. */
+const storage = {
+  read: () => { try { return localStorage.getItem('wattf-licht'); } catch { return null; } },
+  write: (day: string) => { try { localStorage.setItem('wattf-licht', day); } catch { /* not kept */ } }
+};
+
 export function Now({ state }: { state: State }) {
   const { plan, now, lights, money } = state, { group } = plan, today = localDate(now);
-  const [closed, setClosed] = useState<string | null>(() => localStorage.getItem('wattf-licht'));
-  const close = () => { localStorage.setItem('wattf-licht', today); setClosed(today); };
+  const [closed, setClosed] = useState<string | null>(storage.read);
+  const close = () => { storage.write(today); setClosed(today); };
 
   const price = plan.ring[0]?.price, rows = group.later == null || group.laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: group.now, price }, { label: capital(moment(group.laterAt, now)), cost: group.later, price: group.laterPrice ?? price }];

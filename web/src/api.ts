@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Settings, State } from '../../shared/types.ts';
+import { request } from './source.ts';
 
 const EVERY = 5000;
-
-async function request(path: string, body?: unknown): Promise<State> {
-  const res = await fetch(path, body === undefined ? { signal: AbortSignal.timeout(10_000) } : { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`status ${res.status}`);
-  return res.json() as Promise<State>;
-}
 
 /** Keeps the state fresh. `lost` is true when WattF itself does not answer. */
 export function useWattf() {

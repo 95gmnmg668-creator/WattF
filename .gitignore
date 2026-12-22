@@ -10,6 +10,7 @@
 # Build output and tooling
 node_modules/
 dist/
+dist-preview/
 test-results/
 playwright-report/
 .DS_Store

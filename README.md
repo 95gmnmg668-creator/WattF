@@ -8,6 +8,8 @@ WattF is een scherm voor een kleine tablet aan de muur. Een kleine computer in h
 
 ## Starten
 
+Nog nooit zoiets gedaan? Volg dan [de stappen voor een Mac](docs/mac.md).
+
 Je hebt [Node.js](https://nodejs.org) 22.18 of nieuwer nodig.
 
 ```sh
@@ -37,12 +39,14 @@ Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
 npm run dev        # met automatisch verversen
 npm run check      # types, lint en tests
 npm run e2e        # hele app in de browser, eerst: npx playwright install chromium
+npm run preview    # voorbeeld zonder server, in dist-preview/
 npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 ```
 
 - `shared/`: rekenregels zonder netwerk, zoals tarieven, advies en prijsschatting.
 - `server/`: bronnen, koppelingen (`adapters/`), voorbeeldwoning (`sim/`) en de lokale server.
 - `web/`: het scherm. Kleuren en prijsgrenzen staan in `shared/bands.ts`, de vormgeving in `web/src/style.css`.
+- `preview/`: het voorbeeld zonder server, met dezelfde schermen en berekeningen en verzonnen prijzen.
 - `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
 
 ## Bronnen en licentie

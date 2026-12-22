@@ -102,7 +102,7 @@ select { min-width: 13rem; }
   .now { flex-direction: column; gap: 1rem; padding: 1rem 1.25rem 2.25rem; overflow-y: auto; justify-content: flex-start; }
   .dial { width: min(100%, 33.5rem, 48dvh); height: auto; }
   .advice { flex: none; width: 100%; }
-  .source { position: static; }
+  .source { position: static; align-self: flex-start; }
   .devices { display: flex; flex-direction: column; min-height: 0; }
   .list { flex: 1; min-height: 0; padding-left: 1.25rem; }
   .list button, .rest { grid-template-columns: minmax(0, 1fr) 7rem 4.5rem; font-size: 0.9375rem; }
