@@ -3,12 +3,14 @@ import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketS
 import { estimatePrices } from '../shared/estimate.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Device, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import { planDay, type DayPlan } from '../shared/dayplan.ts';
+import { fullTank } from '../shared/heat.ts';
 import { answer, type Context, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Hub } from './hub.ts';
 import type { SettingsStore } from './settings.ts';
-import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, houseAt, typicalUse, type HouseState } from './sim/house.ts';
+import { EXAMPLES, IMAGINED, PERFORMANCE, typicalPower, exampleMarket, exampleMidnight, exampleSun, exampleWeather, houseAt, typicalUse, type HouseState } from './sim/house.ts';
 import type { PriceResult } from './sources/prices.ts';
 
 /** One run of an appliance. Typical amounts; set your own in data/config.json. */
@@ -171,7 +173,28 @@ export class Engine {
   }
 
   /** Answers a spoken or typed sentence. Only looks things up: nothing in the house changes. */
-  ask(text: string, context: Context = {}): Reply { return answer(text, this.state(), this.weatherNow(), context); }
+  ask(text: string, context: Context = {}): Reply { return answer(text, this.state(), this.weatherNow(), { ...context, warmth: (band) => this.warmth(band) }); }
+
+  /**
+   * Plans hot water and heating for the hours ahead. Only for the imagined household: how well a real house and
+   * boiler keep their heat has not been measured, so there it gives null.
+   */
+  warmth(band: number): DayPlan | null {
+    if (!this.demo) return null;
+    const now = this.now(), first = Math.floor(now / HOUR) * HOUR, sky = new Map(this.weatherNow().map((w) => [w.start, w])), prices = this.prices(now), home = this.house();
+    const hours: { start: number; buy: number; sell: number; use: number; sun: number }[] = [], outside: number[] = [], radiation: number[] = [], draw: number[] = [];
+    for (let start = first; ; start += HOUR) {
+      const price = slotAt(prices, start), w = sky.get(start);
+      if (!price || !w) break;
+      hours.push({ start, buy: price.buy, sell: price.sell, use: typicalPower(localHour(start)), sun: (w.radiation / 1000) * this.config.solarKwp * PERFORMANCE });
+      outside.push(w.temperature); radiation.push(w.radiation); draw.push(IMAGINED.draw(localHour(start)));
+    }
+    if (hours.length < 6) return null;
+    return planDay({
+      hours, outside, radiation, tank: { spec: IMAGINED.tank, level: fullTank(IMAGINED.tank, Math.min(home.water, IMAGINED.tank.target)), draw },
+      ...(band ? { house: { spec: IMAGINED.house, inside: home.inside, comfort: home.inside, band } } : {})
+    });
+  }
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();

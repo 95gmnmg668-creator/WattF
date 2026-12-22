@@ -171,6 +171,18 @@ describe('answers in the imitated home', () => {
     const plan = app.engine.ask('doe zuinig aan', { control: true });
     expect(app.engine.ask('ja', { control: true, previous: plan }).say).toContain('Start op afstand');
   });
+  it('plans hot water and warmth together in the imitated home', async () => {
+    await on('mist', 17.5);
+    const plan = app.engine.ask('zuinig graag', { control: true }).steps, pump = plan.find((s) => s.kind === 'heatpump')!, boiler = plan.find((s) => s.kind === 'boiler')!;
+    expect(pump.gain).toBeGreaterThan(0); expect(boiler.gain).toBeGreaterThan(0);
+    // the tank is still nearly full, so moving it is worth far less than a whole run
+    expect(boiler.gain!).toBeLessThan(1);
+    expect(app.engine.ask('balans', { control: true }).steps.some((s) => s.kind === 'heatpump')).toBe(false);
+  });
+  it('does not call a moment at night sunny', async () => {
+    await on('zon', 13);
+    expect(app.engine.ask('wat is handig om in te stellen', { control: true }).steps.filter((s) => s.at != null && [22, 23, 0, 1, 2].includes(new Date(s.at).getUTCHours()))).toEqual([]);
+  });
   it('knows its limits', () => {
     const say = (s: string) => understand(s, ROOMS);
     // darkness is a complaint, not an order

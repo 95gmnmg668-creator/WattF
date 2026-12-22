@@ -42,12 +42,14 @@ export function outlook(from: number, to: number, prices: PriceSlot[], weather: 
     if (!peak || run.price >= peak.price || run.start === peak.start) peak = run;
   }
   const sky = weather.filter((w) => w.start + HOUR > from && w.start < to), sun = sky.filter((w) => w.radiation >= SUNNY);
+  // only the first stretch: from noon onwards the next 24 hours also touch tomorrow's sun
+  const gap = sun.findIndex((w, i) => i > 0 && w.start - sun[i - 1]!.start > 3 * HOUR), first = gap < 0 ? sun : sun.slice(0, gap);
   const amounts = hours.map((h) => h.price), warmth = sky.map((w) => w.temperature);
   return {
     known: slots.every((p) => p.known), peak, spread: Math.max(...amounts) - Math.min(...amounts),
     cheapest: { start: cheapest[0]!.start, end: cheapest.at(-1)!.end, price: average(cheapest) },
     coldest: warmth.length ? Math.min(...warmth) : null, warmest: warmth.length ? Math.max(...warmth) : null,
-    sunny: sun.length ? { start: sun[0]!.start, end: sun.at(-1)!.start + HOUR, price: 0 } : null,
+    sunny: first.length ? { start: first[0]!.start, end: first.at(-1)!.start + HOUR, price: 0 } : null,
     fog: sky.filter((w) => w.code === 45 || w.code === 48).length >= 3,
     wind: sky.length ? sky.reduce((n, w) => n + w.wind, 0) / sky.length : null
   };

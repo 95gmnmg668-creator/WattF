@@ -1,3 +1,4 @@
+import type { DayPlan } from '../dayplan.ts';
 import { HOUR, localHour } from '../time.ts';
 import type { Device, Kind, State, WeatherHour } from '../types.ts';
 import { outlook, type Outlook } from './outlook.ts';
@@ -32,10 +33,15 @@ const atNight = (ms: number) => localHour(ms) < 7 || localHour(ms) >= 23;
 const UNNOTICED = 0.05;
 const reachable = (d: Device) => d.availability === 'live';
 
-export function stepsFor(level: Level, state: State): Step[] {
-  const { now, plan, devices } = state, { worth, cooler } = LEVELS[level], steps: Step[] = [];
+/** Plans hot water and heating with this many degrees of play. null when the home's heat is unknown. */
+export type Warmth = (band: number) => DayPlan | null;
+
+export function stepsFor(level: Level, state: State, warmth?: Warmth): Step[] {
+  const { now, plan, devices } = state, { worth, cooler } = LEVELS[level], steps: Step[] = [], heat = warmth?.(cooler) ?? null;
   for (const a of plan.advice) {
     const device = devices.find((d) => d.id === a.id || (a.id === 'dishwasher' && d.kind === 'dishwasher'));
+    // the day plan knows how much hot water is left, the simple advice does not
+    if (heat && device?.kind === 'boiler') continue;
     if (!device || a.bestAt == null || a.bestAt <= now || !(device.kind === 'boiler' ? a.gain >= UNNOTICED : worth == null ? a.wait : a.gain >= worth)) continue;
     steps.push({ device: device.id, name: device.name, kind: device.kind, by: STARTS.includes(device.kind) && reachable(device) ? 'wattf' : 'person', at: a.bestAt, gain: a.gain,
       what: device.kind === 'boiler' ? `pas ${sayTime(a.bestAt, now)} opwarmen` : `${sayTime(a.bestAt, now)} starten`, timer: device.kind === 'washer' && atNight(a.bestAt) });
@@ -45,19 +51,28 @@ export function stepsFor(level: Level, state: State): Step[] {
     const rooms = lit.filter((r) => state.lights!.roomIds.includes(r.id)), kw = rooms.reduce((n, r) => n + r.watts, 0) / 1000, price = plan.ring[0]?.price;
     if (rooms.length) steps.push({ device: lights.id, name: `Licht in ${rooms.map((r) => r.name).join(' en ')}`, kind: 'lights', by: 'wattf', at: null, gain: price == null ? null : kw * price, what: 'uit' });
   }
-  const pump = devices.find((d) => d.kind === 'heatpump' && reachable(d));
-  if (pump && cooler && plan.peak && pump.report.target != null) {
+  const boiler = devices.find((d) => d.kind === 'boiler' && reachable(d)), heating = heat?.steps.filter((s) => s.device === 'boiler') ?? [];
+  const gainOf = (id: string) => heat!.steps.filter((s) => s.device === id).reduce((n, s) => n + s.saving, 0);
+  if (boiler && heating[0] && gainOf('boiler') >= UNNOTICED) {
+    const at = heating[0].start;
+    steps.push({ device: boiler.id, name: boiler.name, kind: 'boiler', by: 'wattf', at: at <= now ? null : at, gain: gainOf('boiler'), what: at <= now ? 'nu opwarmen' : `pas ${sayTime(at, now)} opwarmen` });
+  }
+  const pump = devices.find((d) => d.kind === 'heatpump' && reachable(d)), degree = cooler === 1 ? 'een graad' : 'een halve graad';
+  if (pump && cooler && heat) {
+    const rest = heat.steps.find((s) => s.device === 'heating' && s.action === 'rest');
+    if (rest) steps.push({ device: pump.id, name: pump.name, kind: 'heatpump', by: 'wattf', at: rest.start <= now ? null : rest.start, gain: gainOf('heating'), what: `op dure uren tot ${degree} koeler` });
+  } else if (pump && cooler && plan.peak && pump.report.target != null) {
     // what this saves depends on how fast the house cools down, which has not been measured
-    steps.push({ device: pump.id, name: pump.name, kind: 'heatpump', by: 'wattf', at: plan.peak.active ? null : plan.peak.start, gain: null, what: `tijdens de piek ${cooler === 1 ? 'een graad' : 'een halve graad'} lager` });
+    steps.push({ device: pump.id, name: pump.name, kind: 'heatpump', by: 'wattf', at: plan.peak.active ? null : plan.peak.start, gain: null, what: `tijdens de piek ${degree} lager` });
   }
   return steps.sort((a, b) => (b.gain ?? 0) - (a.gain ?? 0));
 }
 
 /** Programs that suit the coming 24 hours, the most rewarding one first. */
-export function programs(state: State, weather: WeatherHour[], level: Level = 'balans'): Program[] {
+export function programs(state: State, weather: WeatherHour[], level: Level = 'balans', warmth?: Warmth): Program[] {
   const { now, plan } = state, view = outlook(now, now + 24 * HOUR, state.prices, weather);
   if (!view) return [];
-  const steps = stepsFor(level, state), waiting = steps.filter((s) => s.at != null && s.gain != null), total = (list: Step[]) => list.reduce((n, s) => n + (s.gain ?? 0), 0);
+  const steps = stepsFor(level, state, warmth), waiting = steps.filter((s) => s.at != null && s.gain != null), total = (list: Step[]) => list.reduce((n, s) => n + (s.gain ?? 0), 0);
   const known = view.known, list: Program[] = [], add = (p: Omit<Program, 'gain' | 'known'>) => list.push({ ...p, gain: total(p.steps), known });
 
   if (plan.peak) add({ id: 'piek', name: 'Piek ontwijken', steps: steps.filter((s) => s.kind !== 'lights'),
@@ -67,7 +82,7 @@ export function programs(state: State, weather: WeatherHour[], level: Level = 'b
     if (plan.mood === 'use' || inSun.length) add({ id: 'zon', name: 'Zon benutten', steps: inSun, why: plan.mood === 'use' ? 'Je hebt nu zon over.' : `${capital(sayTime(view.sunny.start, now))} komt de zon erbij.` });
   }
   const night = waiting.filter((s) => atNight(s.at!));
-  if (night.length) add({ id: 'nacht', name: 'Nacht benutten', steps: night, why: 'Vannacht is stroom goedkoper dan nu.' });
+  if (night.length && plan.mood !== 'use') add({ id: 'nacht', name: 'Nacht benutten', steps: night, why: 'Vannacht is stroom goedkoper dan nu.' });
   if (plan.peak && !plan.peak.active && plan.peak.start - now >= 2 * HOUR && view.coldest != null && view.coldest < 5) {
     const pump = state.devices.find((d) => d.kind === 'heatpump' && reachable(d));
     if (pump) add({ id: 'warmte', name: 'Vooruit warmen', why: `Het wordt ${sayDegrees(view.coldest)}, en er komt een piek.`, steps: [{ device: pump.id, name: pump.name, kind: 'heatpump', by: 'wattf', at: plan.peak.start - 2 * HOUR, gain: null, what: 'voor de piek een halve graad warmer' }] });

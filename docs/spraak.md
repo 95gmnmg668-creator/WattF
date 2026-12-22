@@ -28,26 +28,25 @@ Wat zinnen nu doen, als voorstel:
 | Hoe zien de voorspellingen eruit? | Weer, duurste en goedkoopste moment |
 | Wat is handig om in te stellen? | Eén programma dat bij de dag past |
 
-De programma's zijn: piek ontwijken, zon benutten, nacht benutten, vooruit warmen en niets doen. Bedragen komen nu uit de eenvoudige planner van de app. De planner uit het onderzoek naar automatismes (`shared/dayplan.ts`) rekent warmte beter door, maar is nog niet aangesloten.
+De programma's zijn: piek ontwijken, zon benutten, nacht benutten, vooruit warmen en niets doen. Bedragen voor apparaten komen uit de planner van de app, die voor warmte in de voorbeeldwoning uit `shared/dayplan.ts`.
 
 ## Voorkeur per soort dag
 
 "Op dure dagen altijd zo zuinig mogelijk" onthoudt een stand voor dure, zonnige of gewone dagen. Bij "wat is handig om in te stellen?" stelt WattF die stand dan voor. De proefpagina onthoudt dat tot je hem sluit. De app onthoudt nog niets en zegt dat ook.
 
-Berekend met de simulator uit het onderzoek naar automatismes: echte uurprijzen en echt weer, regels van 2027, een verzonnen huis met boiler, warmtepomp en 5 kWp zon. Besparing per jaar ten opzichte van niets doen:
+Berekend met `node research/levels.ts` (een minuut): echte uurprijzen en echt weer, regels van 2027, het verzonnen huis uit [research/README.md](../research/README.md). Besparing per jaar ten opzichte van niets doen:
 
 | Stand | Wat verandert | 17 dec 2025 t/m 16 dec 2026 | 2025 | 2024 | Zonder panelen, laatste jaar |
 |---|---|---|---|---|---|
-| Comfort | Alleen de boiler schuift | € 151 | € 130 | € 119 | € 122 |
-| Balans | Ook vaatwasser, was en droger wachten | € 177 | € 150 | € 141 | € 151 |
-| Zuinig | Ook een halve graad speling in huis | € 249 | € 212 | € 201 | € 211 |
-| Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 357 | € 303 | € 277 | € 285 |
+| Comfort | Alleen de boiler schuift | € 137 | € 118 | € 108 | € 97 |
+| Balans | Ook vaatwasser, was en droger wachten | € 165 | € 140 | € 130 | € 127 |
+| Zuinig | Ook een halve graad speling in huis | € 236 | € 202 | € 190 | € 189 |
+| Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 347 | € 295 | € 267 | € 264 |
 
 - De boiler levert zonder dat iemand het merkt al veel op. Hij schuift daarom in elke stand, en wordt nooit minder heet.
-- Wachten met apparaten voegt € 20 tot € 29 per jaar toe. Warmte weegt zwaarder: "zuinig" is daar gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Een deel van die besparing is dus gewoon minder stoken.
-- In het laatste jaar waren er 107 dagen met een piek boven € 0,40, 166 zonnige dagen zonder piek en 92 andere. In 2024 waren het maar 19 dagen met een piek. Een voorkeur voor dure dagen wordt dus het ene jaar veel vaker gebruikt dan het andere.
-- De twee scripts hiervoor staan nog niet in deze repo, want ze hebben de simulator van de andere branch nodig.
-- De app gebruikt deze berekening niet zelf. De bedragen in de antwoorden komen nog uit de eenvoudige planner.
+- Wachten met apparaten voegt € 22 tot € 30 per jaar toe. Warmte weegt zwaarder: "zuinig" is gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Een deel van die besparing is dus gewoon minder stoken. In research/README.md telt kouder wonen niet mee, daarom zijn de bedragen daar lager.
+- In het laatste jaar waren er 107 dagen met een piek vanaf € 0,40, in 2025 waren het er 33 en in 2024 19. Een voorkeur voor dure dagen wordt dus het ene jaar veel vaker gebruikt dan het andere.
+- In de voorbeeldwoning rekent WattF boiler en verwarming nu door met `shared/dayplan.ts`. Die weet hoeveel warm water er nog is. Op de koude dag om 17:30 scheelt de boiler daardoor 56 cent, waar de proef eerst € 3 noemde. Voor een echt huis moet eerst gemeten worden hoe goed huis en boiler warmte vasthouden. Tot dan geeft WattF daar de eenvoudige schatting.
 
 ## Gemeten
 
@@ -112,5 +111,5 @@ Een proef met vage wensen zoals "help mijn stroomrekening omlaag" liet zien dat 
 
 1. Beslissen wat "balans" betekent en via welk apparaat je praat.
 2. Meten met echte stemmen, en met een taalmodel.
-3. `shared/dayplan.ts` aansluiten zodra die in de app zit.
+3. Meten hoe goed huis en boiler warmte vasthouden, zodat `shared/dayplan.ts` ook voor een echt huis klopt.
 4. Bedienen pas na ADR 0005: "alle lichten uit" is pas gelukt als de lampen dat zelf melden.

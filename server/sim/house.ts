@@ -1,3 +1,4 @@
+import type { House, Tank } from '../../shared/heat.ts';
 import type { WeatherHour } from '../../shared/types.ts';
 import { HOUR, startOfDay } from '../../shared/time.ts';
 import type { MarketSlot } from '../../shared/tariff.ts';
@@ -14,6 +15,15 @@ export const PERFORMANCE = 0.85;
 
 /** Expected use of a household without its own measurements: a daily pattern plus heating when it is cold. */
 export const typicalUse = (hour: number, outside: number) => BASE[Math.floor(hour) % 24]! + heating(outside);
+/** The same without heating. */
+export const typicalPower = (hour: number) => BASE[Math.floor(hour) % 24]!;
+/** How the imagined household keeps its heat, the same as in research/simulate.ts. */
+export const IMAGINED: { tank: Tank; house: House; draw: (hour: number) => number } = {
+  tank: { litres: 200, target: 50, reserve: 0.4, power: 1.8, tau: 110 },
+  house: { loss: 0.16, mass: 10, gains: 0.35, windows: 3, water: 35, power: 2.4 },
+  // 6.5 kWh of hot water a day, most of it in the morning
+  draw: (hour) => 6.5 * [0, 0, 0, 0, 0, 0, 0.1, 0.27, 0.13, 0.03, 0.02, 0.02, 0.04, 0.02, 0.01, 0.01, 0.02, 0.05, 0.08, 0.05, 0.03, 0.08, 0.04, 0][Math.floor(hour) % 24]!
+};
 export const heating = (outside: number) => Math.min(2.5, Math.max(0.1, (16 - outside) * 0.085));
 
 export interface HouseState {
