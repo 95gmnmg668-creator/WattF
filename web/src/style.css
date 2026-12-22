@@ -10,6 +10,12 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 
 .tablet { position: relative; isolation: isolate; width: 100vw; height: 100dvh; display: flex; overflow: hidden; background: #fff; }
 .tablet.dark { --sky: #14161b; --shape: #fff; background: var(--sky); color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop { transition: background-color 0.4s; }
+  .sky { animation: appear 0.4s; }
+  .sky circle { transition: cx 0.4s, cy 0.4s; }
+}
+@keyframes appear { from { opacity: 0; } }
 .below { display: none; }
 .dark[data-sky='clear'] { --sky: #153d5e; --shape: #1a4a70; }
 .dark[data-sky='partly'] { --sky: #1c3c56; --shape: #254a67; }
@@ -17,6 +23,8 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .dark[data-sky='fog'] { --sky: #2d3338; --shape: #353c42; }
 .dark[data-sky='rain'] { --sky: #1a2734; }
 .dark[data-sky='snow'] { --sky: #283644; }
+/* apart from .tablet, so that only the weather fades and not the change of screen */
+.backdrop { position: absolute; z-index: -2; inset: 0; background: var(--sky); }
 .sky { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; fill: var(--shape); }
 .sky path[opacity] { fill: none; stroke: var(--shape); stroke-width: 2; stroke-linecap: round; }
 [data-look='clear'] circle + circle, [data-look='partly'] circle + circle { fill: #fff; opacity: 0.06; }
@@ -43,6 +51,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dial text { fill: #fff; text-anchor: middle; font-weight: 500; }
 .dial .hours { fill: rgb(255 255 255 / 0.55); }
 .dial .hours text { fill: inherit; font-size: 18px; font-weight: 400; }
+.dial .hand text { fill: #14161b; font-size: 21px; font-weight: 700; }
 .dial .time { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
 .dial .unknown { font-size: 44px; }

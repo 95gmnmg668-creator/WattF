@@ -3,7 +3,7 @@ import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { capital, clock, euro, list, moment } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Plan, State } from '../../shared/types.ts';
-import { Dial } from './Dial.tsx';
+import { Dial, type Seen } from './Dial.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
@@ -49,7 +49,7 @@ const storage = {
   write: (day: string) => { try { localStorage.setItem('wattf-licht', day); } catch { /* not kept */ } }
 };
 
-export function Now({ state }: { state: State }) {
+export function Now({ state, seen, see }: { state: State } & Seen) {
   const { plan, now, lights, money } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState<string | null>(storage.read);
   const close = () => { storage.write(today); setClosed(today); };
@@ -61,7 +61,7 @@ export function Now({ state }: { state: State }) {
 
   return (
     <div className="now">
-      <Dial state={state} />
+      <Dial state={state} seen={seen} see={see} />
       <section className="advice">
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}</p>
         <h1>{advice(state)}</h1>

@@ -34,16 +34,18 @@ test('moves through the day with the slider', async ({ page }) => {
 });
 
 test('reads like an ordinary clock', async ({ page }) => {
-  await day(page, 'Koud en mistig');
-  await expect(page.locator('.dial .time')).toHaveText('17:30');
+  await day(page, 'Veel zon');
+  await expect(page.locator('.dial .time')).toHaveText('13:00');
   const middle = async (what: string) => { const b = (await page.locator('.dial').getByText(what, { exact: true }).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
-  const [top, right, bottom, left] = [await middle('12'), await middle('3'), await middle('6'), await middle('9')];
+  const [top, right, bottom, left, nu] = [await middle('12'), await middle('3'), await middle('6'), await middle('9'), await middle('nu')];
   expect(right[0]).toBeGreaterThan(top[0]);
   expect(left[0]).toBeLessThan(top[0]);
   expect(bottom[1]).toBeGreaterThan(top[1]);
   expect(Math.abs(right[1] - left[1])).toBeLessThan(2);
-  // half past five: the hand points between 5 and 6
-  await expect(page.locator('.dial .hand')).toHaveAttribute('transform', /^rotate\(525 /);
+  // one o'clock: "nu" stands between 12 and 3
+  expect(nu[0]).toBeGreaterThan(top[0]);
+  expect(nu[0]).toBeLessThan(right[0]);
+  expect(nu[1]).toBeLessThan(right[1]);
 });
 
 test('shows what an hour costs under a finger that follows the ring', async ({ page }) => {
@@ -57,7 +59,10 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
   await to(3.5);
   await page.mouse.down();
   await expect(time).toHaveText('15:00 tot 16:00');
-  for (const hour of [5, 6, 7.5]) await to(hour);
+  for (const hour of [5, 6.5]) await to(hour);
+  // the background goes along: rain at six
+  await expect(page.locator('.sky')).toHaveAttribute('data-look', 'rain');
+  await to(7.5);
   await expect(time).toHaveText('19:00 tot 20:00');
   await expect(page.locator('.dial')).toContainText('Je stroom kost dan');
   // past the last hour it stays there, instead of starting again at now
@@ -65,6 +70,7 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
   await expect(time).toHaveText('00:00 tot 01:00');
   await page.mouse.up();
   await expect(time).toHaveText('13:00', { timeout: 8000 });
+  await expect(page.locator('.sky')).toHaveAttribute('data-look', 'clear');
 });
 
 test('follows the weather outside', async ({ page }) => {

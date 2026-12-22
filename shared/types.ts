@@ -143,6 +143,8 @@ export interface State {
   contract: { id: string; name: string; dynamic: boolean; markup: number; tax: number; netting: boolean };
   prices: PriceSlot[];
   weather: WeatherHour | null;
+  /** The weather for the next 24 hours. */
+  outlook: WeatherHour[];
   money: Money;
   plan: Plan;
   devices: Device[];

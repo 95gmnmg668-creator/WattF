@@ -18,10 +18,15 @@ export function App() {
   const { state, lost, change, example } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu');
 
+  // the background shows the weather of the hour under someone's finger
+  const [seen, setSeen] = useState<number | null>(null);
+  const later = seen == null ? undefined : state?.outlook.find((w) => w.start === seen);
+  const moment = state && (later ? { now: later.start, weather: later } : state);
+
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
-      <main className={screen === 'nu' ? 'tablet dark' : 'tablet'} data-sky={state && screen === 'nu' ? lookOutside(state) : undefined}>
-        {state && screen === 'nu' && <Sky state={state} />}
+      <main className={screen === 'nu' ? 'tablet dark' : 'tablet'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
+        {moment && screen === 'nu' && <><div className="backdrop" /><Sky moment={moment} /></>}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
             <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => setScreen(s.id)}>
@@ -31,7 +36,7 @@ export function App() {
         </nav>
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
-          : screen === 'nu' ? <Now state={state} />
+          : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} />
           : screen === 'apparaten' ? <Devices state={state} change={change} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} />}

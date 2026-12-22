@@ -159,7 +159,7 @@ export class Engine {
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
-      prices, weather: this.skyAt(now) ?? null,
+      prices, weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       plan: makePlan(now, prices, forecast, loads, settings), devices,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),

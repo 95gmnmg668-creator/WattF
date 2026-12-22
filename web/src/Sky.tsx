@@ -1,10 +1,13 @@
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 
+/** Now, or a later hour that someone is looking at. */
+export type Moment = Pick<State, 'now' | 'weather'>;
+
 type Look = 'night' | 'clear' | 'partly' | 'cloudy' | 'fog' | 'rain' | 'snow';
 
 /** What it looks like outside, from the WMO weather code. */
-export function lookOutside({ weather, now }: State): Look {
+export function lookOutside({ weather, now }: Moment): Look {
   const hour = localHour(now), code = weather?.code ?? 0;
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
   if (code >= 51) return 'rain';
@@ -35,14 +38,14 @@ function Sun({ hour }: { hour: number }) {
 }
 
 /** A quiet, flat background that follows the weather. */
-export function Sky({ state }: { state: State }) {
-  const look = lookOutside(state), clear = (state.weather?.code ?? 0) <= 2;
+export function Sky({ moment }: { moment: Moment }) {
+  const look = lookOutside(moment), clear = (moment.weather?.code ?? 0) <= 2;
   return (
-    <svg className="sky" aria-hidden="true" data-look={look}>
+    <svg key={look} className="sky" aria-hidden="true" data-look={look}>
       {look === 'night' && SPECKS.slice(0, clear ? 80 : 45).map((s) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.05 + s.size ** 4 * 0.08}rem`} opacity={0.35 + s.size * 0.5} />)}
       {look === 'snow' && SPECKS.slice(0, 60).map((s) => <circle key={s.x} cx={`${s.x}%`} cy={`${s.y}%`} r={`${0.1 + s.size * 0.14}rem`} opacity={0.3 + s.size * 0.3} />)}
       {look === 'rain' && SPECKS.slice(0, 60).map((s) => <svg key={s.x} x={`${s.x}%`} y={`${s.y}%`} width="1rem" height="2rem" viewBox="0 0 16 32"><path d="M9 2L3 24" opacity={0.2 + s.size * 0.25} /></svg>)}
-      {(look === 'clear' || look === 'partly') && <Sun hour={localHour(state.now)} />}
+      {(look === 'clear' || look === 'partly') && <Sun hour={localHour(moment.now)} />}
       {(look === 'partly' || look === 'cloudy') && <Clouds />}
       {look === 'fog' && [6, 27, 48, 69, 90].map((y, i) => <rect key={y} x={i % 2 ? '-10%' : '22%'} y={`${y}%`} width="88%" height="2.75rem" rx="1.375rem" />)}
     </svg>

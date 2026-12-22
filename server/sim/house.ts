@@ -47,18 +47,18 @@ export function houseAt(hour: number, sky: { temperature: number; sun: number })
 }
 
 /** Example days, to see the screen in situations that are rare in real life. Prices are made up. */
-export interface ExampleDay { label: string; hour: number; temperature: number; code: number; sun: number; wind: number; prices: number[]; next: { sun: number; temperature: number; prices: number[] } }
+export interface ExampleDay { label: string; hour: number; temperature: number; code: number; sun: number; wind: number; prices: number[]; /** From which hour the weather code changes. */ turns?: [hour: number, code: number][]; next: { sun: number; temperature: number; code: number; prices: number[] } }
 
 const NORMAL = [0.27, 0.26, 0.25, 0.25, 0.26, 0.28, 0.33, 0.38, 0.37, 0.32, 0.27, 0.23, 0.21, 0.2, 0.22, 0.26, 0.32, 0.42, 0.45, 0.43, 0.37, 0.32, 0.29, 0.27];
 const DEAR = [0.38, 0.37, 0.36, 0.36, 0.38, 0.46, 0.62, 0.84, 0.88, 0.76, 0.68, 0.64, 0.62, 0.63, 0.69, 0.82, 1.02, 1.18, 1.15, 0.94, 0.72, 0.58, 0.49, 0.43];
 const SUNPRICE = [0.24, 0.23, 0.23, 0.23, 0.24, 0.26, 0.29, 0.28, 0.22, 0.16, 0.11, 0.09, 0.07, 0.06, 0.08, 0.12, 0.19, 0.27, 0.34, 0.36, 0.33, 0.29, 0.26, 0.25];
 
-const SUNNY_DAY: ExampleDay = { label: 'Veel zon', hour: 13, temperature: 17, code: 0, sun: 1, wind: 8, prices: SUNPRICE, next: { sun: 0.3, temperature: 11, prices: NORMAL } };
+const SUNNY_DAY: ExampleDay = { label: 'Veel zon', hour: 13, temperature: 17, code: 0, sun: 1, wind: 8, prices: SUNPRICE, turns: [[15, 2], [17, 3], [18, 61], [20, 3], [21, 0]], next: { sun: 0.3, temperature: 11, code: 3, prices: NORMAL } };
 
 export const EXAMPLES: Record<string, ExampleDay> = {
-  gewoon: { label: 'Gewone dag', hour: 8.5, temperature: 8, code: 3, sun: 0.25, wind: 18, prices: NORMAL, next: { sun: 0.9, temperature: 13, prices: SUNPRICE } },
-  mist: { label: 'Koud en mistig', hour: 17.5, temperature: 1, code: 45, sun: 0.04, wind: 3, prices: DEAR, next: { sun: 0.3, temperature: 6, prices: NORMAL } },
-  regen: { label: 'Regen', hour: 15, temperature: 9, code: 61, sun: 0.1, wind: 30, prices: NORMAL, next: { sun: 0.4, temperature: 9, prices: NORMAL } },
+  gewoon: { label: 'Gewone dag', hour: 8.5, temperature: 8, code: 3, sun: 0.25, wind: 18, prices: NORMAL, turns: [[11, 2], [14, 3]], next: { sun: 0.9, temperature: 13, code: 0, prices: SUNPRICE } },
+  mist: { label: 'Koud en mistig', hour: 17.5, temperature: 1, code: 45, sun: 0.04, wind: 3, prices: DEAR, next: { sun: 0.3, temperature: 6, code: 3, prices: NORMAL } },
+  regen: { label: 'Regen', hour: 15, temperature: 9, code: 61, sun: 0.1, wind: 30, prices: NORMAL, turns: [[17, 3]], next: { sun: 0.4, temperature: 9, code: 2, prices: NORMAL } },
   zon: SUNNY_DAY,
   nacht: { ...SUNNY_DAY, label: 'Nacht', hour: 23 }
 };
@@ -67,8 +67,8 @@ export const exampleSun = (day: ExampleDay, hour: number) => SUNNY[Math.floor(ho
 
 export function exampleWeather(day: ExampleDay, midnight: number): WeatherHour[] {
   return Array.from({ length: 48 }, (_, i) => {
-    const d = i < 24 ? day : { ...day, ...day.next }, h = i % 24;
-    return { start: midnight + i * HOUR, temperature: d.temperature, radiation: (SUNNY[h]! * d.sun * 1000) / (DEMO_KWP * PERFORMANCE), wind: day.wind, code: day.code, isDay: SUNNY[h]! > 0 };
+    const d = i < 24 ? day : { ...day, ...day.next }, h = i % 24, turn = i < 24 ? day.turns?.findLast(([from]) => h >= from) : undefined;
+    return { start: midnight + i * HOUR, temperature: d.temperature, radiation: (SUNNY[h]! * d.sun * 1000) / (DEMO_KWP * PERFORMANCE), wind: day.wind, code: turn?.[1] ?? d.code, isDay: SUNNY[h]! > 0 };
   });
 }
 
