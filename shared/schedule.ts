@@ -19,7 +19,13 @@ export interface Job {
   always?: boolean;
 }
 
-export interface Placed { id: string; start: number; cost: number }
+export interface Placed {
+  id: string;
+  start: number;
+  cost: number;
+  /** No moment met the rules. A person may still start it, WattF does not do so by itself. */
+  forced?: true;
+}
 
 /**
  * Gives every job the start that costs least, while the jobs see each other: they share the same sun and the same
@@ -27,7 +33,7 @@ export interface Placed { id: string; start: number; cost: number }
  * A job without any possible start is left out, unless it may always run: then it starts right away.
  */
 export function schedule(jobs: Job[], hours: Hour[], maxPower = Infinity): Placed[] {
-  const load = hours.map(() => 0), starts = new Map<string, number>(), byId = new Map(jobs.map((j) => [j.id, j]));
+  const load = hours.map(() => 0), starts = new Map<string, number>(), forced = new Set<string>(), byId = new Map(jobs.map((j) => [j.id, j]));
   const order = [...jobs].sort((a, b) => Number(!!b.always) - Number(!!a.always) || Number(!!a.after) - Number(!!b.after) || b.kwh - a.kwh);
   // a run that has to start right away may end after the last known price
   const last = (job: Job, start: number) => Math.min(start + job.hours, hours.length);
@@ -69,7 +75,8 @@ export function schedule(jobs: Job[], hours: Hour[], maxPower = Infinity): Place
         const c = cost(job, s);
         if (c < least - 1e-9) { least = c; pick = s; }
       }
-      if (pick == null && job.always && job.from < hours.length) pick = Math.max(0, job.from);
+      forced.delete(job.id);
+      if (pick == null && job.always && job.from < hours.length) { pick = Math.max(0, job.from); forced.add(job.id); }
       if (pick == null) continue;
       put(job, pick, 1); starts.set(job.id, pick);
       if (pick !== old) moved = true;
@@ -82,6 +89,6 @@ export function schedule(jobs: Job[], hours: Hour[], maxPower = Infinity): Place
     put(job, start, -1);
     const c = cost(job, start);
     put(job, start, 1);
-    return [{ id: job.id, start, cost: c }];
+    return [{ id: job.id, start, cost: c, ...(forced.has(job.id) && { forced: true as const }) }];
   });
 }

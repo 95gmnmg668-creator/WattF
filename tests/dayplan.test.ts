@@ -104,10 +104,14 @@ describe('a day', () => {
     expect(planDay({ ...input, worth: 0.05 }).steps[0]).toMatchObject({ start: at(0), saving: 0 });
     expect(planDay(input).steps[0]!.start).toBeGreaterThan(at(0));
   });
-  it('only proposes a later moment for the dishwasher', () => {
+  it('picks the cheapest moment for the dishwasher, which a person may always overrule', () => {
     const plan = planDay({ hours: make((h) => (h === 13 || h === 14 ? 0.1 : 0.4)), outside: cold, radiation: dark, operable: ['dishwasher'], jobs: [job('dishwasher', { always: true })] });
-    expect(plan.steps).toEqual([expect.objectContaining({ start: at(13), by: 'person', optional: true })]);
+    expect(plan.steps).toEqual([expect.objectContaining({ start: at(13), by: 'wattf', optional: true })]);
     expect(plan.steps[0]!.saving).toBeCloseTo(0.3);
+  });
+  it('leaves the dishwasher to a person when no moment meets the rules', () => {
+    const plan = planDay({ hours: make(() => 0.3), outside: cold, radiation: dark, operable: ['dishwasher'], jobs: [job('dishwasher', { always: true, allowed: () => false })] });
+    expect(plan.steps).toEqual([expect.objectContaining({ start: at(0), by: 'person', optional: true })]);
   });
   it('limits the panels only when feeding back costs money and there is something left', () => {
     const hours = make((h) => (h >= 12 && h < 15 ? 0.05 : 0.3), { sun: (h) => (h >= 10 && h < 16 ? 3 : 0), sell: (h) => (h >= 12 && h < 15 ? -0.08 : 0.17) });

@@ -74,7 +74,7 @@ Bedragen van voor commit c349f98 liggen € 13 of meer hoger, omdat warm water e
 
 Uit het onderzoek naar bediening (`docs/bedienen.md`, pull request #8):
 
-- **Vaatwasser moet altijd aankunnen.** Dat is een wens van de bewoner. Geef de vaatwasser daarom `always: true` mee: geen regel houdt hem tegen, andere apparaten maken ruimte, en een later moment is alleen een voorstel (`optional`). De bedragen hierboven gaan ervan uit dat het voorstel elke keer wordt gevolgd. Wie direct start, bespaart met de vaatwasser niets.
+- **Vaatwasser moet altijd aankunnen.** Dat is een wens van de bewoner. Geef de vaatwasser daarom `always: true` mee: geen regel houdt hem tegen, andere apparaten maken ruimte, en direct starten kan altijd (`optional`). Is hij ingeruimd maar niet gestart, dan mag WattF het goedkoopste moment kiezen. Voldoet geen enkel moment aan de regels, dan start WattF niets en is het aan de bewoner. Geef met `allowed` alleen de uren mee waarop iemand wakker is, tenzij de bewoner nachtstarts aanzet. De bedragen hierboven gaan ervan uit dat WattF elke keer het moment kiest. Wie direct start, bespaart met de vaatwasser niets.
 - **Vaatwasser, start op afstand.** Start op afstand vervalt meestal na 24 uur en als de deur opengaat. Van 20:00 tot 17:00 de volgende dag past daarin, een dag langer wachten niet.
 - **Boiler op een schema.** Dan is de temperatuur via Onecta waarschijnlijk niet te wijzigen. Geef `planDay` dan geen boiler mee, en zet het schema van de warmtepomp zelf op ongeveer 13:00.
 - **Daikin.** Elk kwartier lezen kost 96 van de 200 verzoeken per dag, het plan ongeveer 12. Opwarmen gaat via de gewenste temperatuur, niet via versneld opwarmen, want dat gebruikt het element.
