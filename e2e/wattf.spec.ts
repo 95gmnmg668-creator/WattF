@@ -33,6 +33,19 @@ test('moves through the day with the slider', async ({ page }) => {
   await expect(page.getByText('hebben het licht nog aan')).toHaveCount(0);
 });
 
+test('reads like an ordinary clock', async ({ page }) => {
+  await day(page, 'Koud en mistig');
+  await expect(page.locator('.dial .time')).toHaveText('17:30');
+  const middle = async (what: string) => { const b = (await page.locator('.dial').getByText(what, { exact: true }).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+  const [top, right, bottom, left] = [await middle('12'), await middle('3'), await middle('6'), await middle('9')];
+  expect(right[0]).toBeGreaterThan(top[0]);
+  expect(left[0]).toBeLessThan(top[0]);
+  expect(bottom[1]).toBeGreaterThan(top[1]);
+  expect(Math.abs(right[1] - left[1])).toBeLessThan(2);
+  // half past five: the hand points between 5 and 6
+  await expect(page.locator('.dial .hand')).toHaveAttribute('transform', /^rotate\(525 /);
+});
+
 test('names a room after a person', async ({ page }) => {
   await day(page, 'Gewone dag');
   await go(page, 'Apparaten');
