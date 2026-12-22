@@ -27,8 +27,8 @@ export const CONTRACTS: Contract[] = [
   { id: 'essent', name: 'Essent', markup: flat(0.02528), source: 'wve.nl' }
 ];
 
-/** Dutch energy tax on electricity per kWh including VAT, first bracket. */
-export const energyTax = (year: number) => (year < 2027 ? 0.11085 : 0.107);
+/** Dutch energy tax on electricity per kWh including VAT, first bracket. For 2027: 8.80 cents without VAT, adopted by the Senate on 15 December 2026. */
+export const energyTax = (year: number) => (year < 2027 ? 0.11085 : 0.10648);
 
 /** Until 2027 power fed back is netted against power used, energy tax included. */
 export const isNetting = (year: number) => year < 2027;

@@ -211,6 +211,19 @@ test('opens device details below the device on a phone', async ({ page }) => {
   await expect(page.locator('.detail')).toHaveCount(0);
 });
 
+test('keeps the choice of an example day readable on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto('/');
+  await go(page, 'Instellingen');
+  for (const name of ['Gewone dag', 'Koud en mistig', 'Regen', 'Veel zon', 'Nacht', 'Vandaag']) {
+    await day(page, name);
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('slider')).toHaveCount(name === 'Vandaag' ? 0 : 1);
+    const cramped = await page.locator('.settings button').evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent));
+    expect(cramped, name).toEqual([]);
+  }
+});
+
 test('can stand on the home screen of a phone', async ({ page, request }) => {
   await page.goto('/');
   const icon = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'), manifest = await (await request.get('/wattf.webmanifest')).json() as { icons: { src: string }[] };

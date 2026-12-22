@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
-import { CONTRACTS } from '../../shared/tariff.ts';
+import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import type { Settings, State } from '../../shared/types.ts';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
@@ -21,7 +21,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
           </select>
         </Row>
       )}
-      <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh.` : 'Elk uur dezelfde prijs.'}>
+      <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh in ${yearOf(state.now)}.` : 'Elk uur dezelfde prijs.'}>
         <select aria-label="Energiecontract" value={s.contract} onChange={(e) => change({ contract: e.target.value })}>
           {CONTRACTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           <option value="fixed">Vast tarief</option>
