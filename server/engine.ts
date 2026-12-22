@@ -34,6 +34,7 @@ export class Engine {
   private timer: NodeJS.Timeout | undefined;
   private tried = { prices: 0, weather: 0 };
   private clock: () => number;
+  private shownAt = 0;
 
   constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; sources: Sources; clock?: () => number }) {
     this.demo = options.demo ? { day: null, hour: null } : null;
@@ -100,9 +101,18 @@ export class Engine {
 
   private example() { return this.demo?.day ? EXAMPLES[this.demo.day] : undefined; }
 
+  /** Picks an example day and hour. From there the time runs on as usual. */
+  show(day: string | null, hour: number | null) {
+    if (!this.demo) return;
+    Object.assign(this.demo, { day, hour });
+    this.shownAt = this.clock();
+  }
+
   now(): number {
     const day = this.example();
-    return day ? exampleMidnight() + (this.demo?.hour ?? day.hour) * HOUR : this.clock();
+    if (!day) return this.clock();
+    const start = (this.demo?.hour ?? day.hour) * HOUR;
+    return exampleMidnight() + ((start + this.clock() - this.shownAt) % (24 * HOUR));
   }
 
   private skyAt(ms: number): WeatherHour | undefined { return this.weatherNow().find((w) => ms >= w.start && ms < w.start + HOUR); }

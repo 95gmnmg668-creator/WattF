@@ -50,7 +50,7 @@ export function createApp(engine: Engine, webDir: string): http.Server {
           const patch = demoPatch.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });
           if (!patch.success) return json(400, { error: z.prettifyError(patch.error) });
-          Object.assign(engine.demo, patch.data);
+          engine.show(patch.data.day, patch.data.hour);
           await engine.hub.poll(true);
         }
         return json(200, engine.state());

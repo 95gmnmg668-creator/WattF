@@ -6,6 +6,8 @@ import type { State } from '../../shared/types.ts';
 export interface Moment extends Pick<State, 'now' | 'weather'> {
   /** Height of the sun: 0 at its highest, -1 when it rises, 1 when it sets. */
   sun: number;
+  /** The same for the moon, which comes up when the sun is gone. */
+  moon: number;
   /** Just after sunrise or in the last two hours before sunset. */
   low: boolean;
 }
@@ -16,9 +18,10 @@ export function momentAt(state: State, seen: number | null): Moment {
   // the sun is highest at about 12:40, and an hour later on the clock in summer time
   const noon = localHour(Math.floor(now / (24 * HOUR)) * 24 * HOUR + 12 * HOUR) - 0.35;
   const night = state.outlook.find((w, i) => !w.isDay && state.outlook[i - 1]?.isDay), dusk = night ? localHour(night.start) : noon + 6;
-  const half = Math.max(3, dusk - noon);
+  const half = Math.min(9, Math.max(3, dusk - noon));
   // a later hour shows where the sun ends up in it, so in the last hour of the day it touches the hills
-  return { now, weather: later ?? state.weather, sun: (hour + (later ? 0.8 : 0) - noon) / half, low: hour > dusk - 2.1 || hour < noon - half + 1.1 };
+  const at = hour + (later ? 0.8 : 0), middle = noon + 12;
+  return { now, weather: later ?? state.weather, sun: (at - noon) / half, moon: ((at < noon ? at + 24 : at) - middle) / (12 - half), low: hour > dusk - 2.1 || hour < noon - half + 1.1 };
 }
 
 type Look = 'night' | 'clear' | 'partly' | 'low' | 'cloudy' | 'fog' | 'rain' | 'snow';

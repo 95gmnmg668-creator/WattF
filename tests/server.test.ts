@@ -67,6 +67,17 @@ describe('demo', () => {
     await app.put('/api/settings', { roomNames: { 'kamer-0': 'Robin' } });
     expect((await app.get()).lights!.names).toEqual(['Robin', 'Kamer B']);
   });
+  it('lets the time of an example day run on', async () => {
+    let ms = Date.now();
+    const { engine } = running = (await running!.stop(), await startWattf({ dir: folder(), sources, clock: () => ms }));
+    engine.show('zon', 18);
+    const start = engine.now();
+    ms += 90 * 60_000;
+    expect(engine.now() - start).toBe(1.5 * HOUR);
+    expect(engine.state().weather!.isDay).toBe(false);
+    engine.show('zon', 18);
+    expect(engine.now()).toBe(start);
+  });
   it('shows unknown instead of zero when the meter fails', async () => {
     running!.fake!.broken.add('p1');
     const far = Date.now() + HOUR;

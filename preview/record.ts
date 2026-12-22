@@ -12,7 +12,7 @@ const variants: Device[] = [], known = new Map<string, number>(), days: Record<s
 for (const day of Object.keys(EXAMPLES)) {
   days[day] = [];
   for (let hour = 0; hour < 24; hour++) {
-    Object.assign(engine.demo, { day, hour });
+    engine.show(day, hour);
     await engine.hub.poll(true);
     days[day].push(engine.hub.devices().map((d) => {
       // counters and times differ on every read and are not shown
