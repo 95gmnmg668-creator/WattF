@@ -1,4 +1,4 @@
-import { driftOf, fullTank, heatOf, heatPumpCop, houseStore, tankStore, type House, type Tank } from '../shared/heat.ts';
+import { driftOf, fullTank, heatOf, heatPumpCop, houseStore, steadyPower, tankStore, type House, type Tank } from '../shared/heat.ts';
 import { schedule, type Job } from '../shared/schedule.ts';
 import { extraCost, planStore, type Hour } from '../shared/store.ts';
 import { pricesOf, RULES_2027, type Row, type Rules } from './data.ts';
@@ -14,8 +14,8 @@ export interface Options {
   /** kWh of heat in the hot water used per day. */
   hotWater: number;
   house: House;
-  /** thermostat: whenever it cools down. night, noon: a timer. cheapest: the cheapest price of the day. twice: the cheapest moment of the night and of the day, own sun and outside air included. plan: looks ahead over all known prices. */
-  boiler: 'thermostat' | 'night' | 'noon' | 'cheapest' | 'twice' | 'plan';
+  /** thermostat: whenever it cools down. sun: when there is enough surplus right now, otherwise at 3:00.  night, noon: a timer. cheapest: the cheapest price of the day. twice: the cheapest moment of the night and of the day, own sun and outside air included. plan: looks ahead over all known prices. */
+  boiler: 'thermostat' | 'night' | 'noon' | 'cheapest' | 'twice' | 'sun' | 'plan';
   /** rule: half a degree warmer in the six cheapest hours, half a degree cooler in the six most expensive ones. */
   heating: 'steady' | 'setback' | 'rule' | 'plan';
   comfort: number;
@@ -33,6 +33,8 @@ export interface Options {
   error: number;
   /** Constant power that is switched off, in kW. */
   standby: number;
+  /** Extra price per kWh for the grid, by month (1-12) and hour. */
+  gridPrice?: (month: number, hour: number) => number;
 }
 
 export const DEFAULTS: Options = {
@@ -45,7 +47,7 @@ export const DEFAULTS: Options = {
 
 export interface Result {
   cost: number; bought: number; sold: number; sun: number;
-  boiler: { kwh: number; cost: number; starts: number; lowest: number };
+  boiler: { kwh: number; cost: number; starts: number; lowest: number; mean: number };
   heating: { kwh: number; cost: number; mean: number; lowest: number; highest: number; hours: number };
   cooling: { kwh: number; cost: number; hot: number };
   dishwasher: number; washer: number; dryer: number;
@@ -61,12 +63,12 @@ const COOL_POWER = 0.8, COOL_COP = 4.5;
 
 export function simulate(period: Row[], change: Partial<Options> = {}): Result {
   const o = { ...DEFAULTS, ...change }, n = period.length, rnd = random(7);
-  const price = period.map((r) => pricesOf(r, o.rules)), sun = period.map((r) => (o.kwp * 0.85 * r.radiation) / 1000);
+  const price = period.map((r) => { const p = pricesOf(r, o.rules); return o.gridPrice ? { ...p, buy: p.buy + o.gridPrice(Number(r.date.slice(5, 7)), r.hour) } : p; }), sun = period.map((r) => (o.kwp * 0.85 * r.radiation) / 1000);
   // one error per day: a cloudy day is cloudy for all plans
   const wrong = new Map<string, number>();
   for (const r of period) if (!wrong.has(r.date)) wrong.set(r.date, Math.exp(o.error * Math.sqrt(-2 * Math.log(rnd() || 0.5)) * Math.cos(6.283 * rnd())));
   const full = fullTank(o.tank), result: Result = {
-    cost: 0, bought: 0, sold: 0, sun: 0, boiler: { kwh: 0, cost: 0, starts: 0, lowest: full }, heating: { kwh: 0, cost: 0, mean: 0, lowest: 99, highest: 0, hours: 0 },
+    cost: 0, bought: 0, sold: 0, sun: 0, boiler: { kwh: 0, cost: 0, starts: 0, lowest: full, mean: 0 }, heating: { kwh: 0, cost: 0, mean: 0, lowest: 99, highest: 0, hours: 0 },
     cooling: { kwh: 0, cost: 0, hot: 0 }, dishwasher: 0, washer: 0, dryer: 0, peak: 0, months: {}, days: {}
   };
   let water = full * 0.8, inside = o.comfort, heatingWater = false, wasOn = false, moments: number[] = [];
@@ -104,7 +106,7 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
     const tooCold = water < store.floor(0) + draw[0]!;
     if (o.boiler === 'plan') { boilerPlan = planStore(store, seen).powers; boiler = boilerPlan[0]!; }
     else {
-      if (o.boiler === 'night') moments = [3];
+      if (o.boiler === 'night' || (o.boiler === 'sun' && water < 0.7 * full)) moments = [3]; else if (o.boiler === 'sun') moments = [];
       if (o.boiler === 'noon') moments = [13];
       if ((o.boiler === 'cheapest' || o.boiler === 'twice') && (row.hour === 0 || !moments.length)) {
         const cheapestIn = (from: number, to: number) => {
@@ -119,7 +121,7 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
         };
         moments = o.boiler === 'cheapest' ? [cheapestIn(0, 24)] : [cheapestIn(0, 7), cheapestIn(9, 18)];
       }
-      if (o.boiler === 'thermostat' ? water < 0.7 * full : moments.includes(row.hour) || tooCold) heatingWater = true;
+      if (o.boiler === 'thermostat' ? water < 0.7 * full : moments.includes(row.hour) || (o.boiler === 'sun' && real.sun - real.use > 0.8 * o.tank.power) || tooCold) heatingWater = true;
       if (heatingWater) boiler = Math.min(o.tank.power, Math.max(0, (full - water + draw[0]!) / heatPumpCop(row.outside, o.tank.target)));
       if (water + boiler * heatPumpCop(row.outside, o.tank.target) - draw[0]! >= full * 0.97) heatingWater = false;
     }
@@ -128,7 +130,7 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
     if (boiler > 0 && !wasOn) result.boiler.starts++;
     wasOn = boiler > 0;
     water = store.next(water, boiler, 0);
-    result.boiler.lowest = Math.min(result.boiler.lowest, water);
+    result.boiler.lowest = Math.min(result.boiler.lowest, water); result.boiler.mean += water / n;
     add(o.boiler === 'plan' ? boilerPlan : [boiler]);
 
     // heating
@@ -146,9 +148,7 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
       heat = Math.min(plan.powers[0]!, o.house.power * free[0]!);
       add([heat, ...plan.powers.slice(1)]);
     } else if (season) {
-      const need = floorAt(row.hour) - inside - driftOf(o.house, inside, row.outside, row.radiation);
-      const cop = heatPumpCop(row.outside, o.house.water), want = (need * o.house.mass) / cop, half = o.house.power / 2;
-      heat = Math.max(0, Math.min(o.house.power * free[0]!, want <= half ? want : half + (want - half) / 0.75));
+      heat = Math.min(o.house.power * free[0]!, steadyPower(o.house, inside, floorAt(row.hour), row.outside, row.radiation));
       add([heat]);
     }
     inside += driftOf(o.house, inside, row.outside, row.radiation) + heatOf(o.house, heat, row.outside) / o.house.mass;

@@ -64,3 +64,13 @@ export function planStore(store: Store, hours: Hour[]): StorePlan {
   }
   return plan;
 }
+
+/** Follows a fixed rule instead of a plan, to compare with. */
+export function runStore(store: Store, rule: (level: number, index: number) => number, hours: number): { powers: number[]; levels: number[] } {
+  const powers: number[] = [], levels = [store.level];
+  for (let i = 0; i < hours; i++) {
+    const power = Math.max(0, rule(levels[i]!, i));
+    powers.push(power); levels.push(store.next(levels[i]!, power, i));
+  }
+  return { powers, levels };
+}

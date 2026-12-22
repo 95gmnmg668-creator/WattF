@@ -56,6 +56,12 @@ export const heatOf = (house: House, power: number, outside: number) =>
 export const driftOf = (house: House, inside: number, outside: number, radiation: number) =>
   (house.gains + (house.windows * radiation) / 1000 - house.loss * (inside - outside)) / house.mass;
 
+/** Power that brings the house to `target` within the hour and keeps it there. */
+export function steadyPower(house: House, inside: number, target: number, outside: number, radiation: number): number {
+  const heat = (target - inside - driftOf(house, inside, outside, radiation)) * house.mass, want = heat / heatPumpCop(outside, house.water), half = house.power / 2;
+  return Math.max(0, Math.min(house.power, want <= half ? want : half + (want - half) / 0.75));
+}
+
 /** The house as a store, in degrees. `free` is the part of each hour the heat pump is not busy with hot water. */
 export function houseStore(house: House, level: number, band: { floor: (i: number) => number; ceiling: (i: number) => number }, sky: { outside: number[]; radiation: number[] }, free: number[], endValue: number): Store {
   return {
