@@ -7,6 +7,7 @@ Hoe zeker iets is:
 - **Fabrikant**: staat in documentatie van de fabrikant.
 - **Gebruikers**: volgt uit projecten of ervaringen van anderen, de fabrikant belooft het niet.
 - **Afgeleid**: onze eigen conclusie of berekening.
+- **Nagelezen in code**: letterlijk gezien in de broncode of in de meegeleverde testgegevens van een bestaand project. Onderaan staat per apparaat wat dat betreft.
 
 ## Overzicht
 
@@ -61,9 +62,11 @@ Hoe zeker iets is:
 ### Wat WattF moet bouwen
 
 - Rechtstreeks koppelen met de Onecta-cloud, zodat Home Assistant niet nodig is. [daikin-controller-cloud](https://github.com/Apollon77/daikin-controller-cloud) (MIT, Node) past bij WattF.
-- Eén lezing van alle Daikin-apparaten tegelijk, elke 10 minuten overdag en elke 30 minuten 's nachts. Dat zijn ongeveer 110 van de 200 verzoeken per dag *(afgeleid: 15 uur × 6 + 9 uur × 2 = 108)*.
+- Eén lezing van alle Daikin-apparaten tegelijk, elke 15 minuten. Dat raadt de maker van `daikin-controller-cloud` aan. Het zijn 96 van de 200 verzoeken per dag, zodat er ruim honderd overblijven voor opdrachten en controles *(afgeleid)*.
 - Het budget telt over een schuivende periode, het begint dus niet om middernacht opnieuw. Houd altijd een reserve voor opdrachten van mensen. Bij een blokkade wachten, want doorvragen verlengt hem.
-- Grenzen en stapgrootte van de boilertemperatuur staan in het antwoord van Onecta zelf. WattF leest die en verzint ze niet.
+- Grenzen en stapgrootte van de boilertemperatuur staan in het antwoord van Onecta zelf. WattF leest die en verzint ze niet. In zes van de acht bewaarde Altherma-antwoorden bij [homebridge-daikin-cloud](https://www.npmjs.com/package/homebridge-daikin-cloud) was dat 30 tot 60 °C in stappen van 1 °C *(nagelezen in code)*. De andere twee stonden op een schema.
+- **Eerst `heatupMode` lezen.** Bij `reheatOnly` was de boilertemperatuur in alle zes die antwoorden te wijzigen. Bij `reheatSchedule` was hij in beide antwoorden alleen te lezen, ook als het warme water aanstond. Die twee lijken van dezelfde installatie te komen, dus dit is een sterke aanwijzing en geen bewijs. De stand zelf is via Onecta niet te wijzigen, dat moet op de warmtepomp *(nagelezen in code)*.
+- De verwarming is te verschuiven van -10 tot +10 °C als de pomp op een weercurve draait. Bij een vaste watertemperatuur is er geen verschuiving, maar een gewone temperatuur *(nagelezen in code)*.
 - Per waarde kijken of Onecta hem op dat moment laat wijzigen. Gebruikers zagen waarden tijdelijk op "alleen lezen" springen, of een aan-uitknop verdwijnen tot de gateway opnieuw was gestart. WattF moet dan zeggen dat bedienen nu niet kan.
 - Na een opdracht een tot twee minuten wachten met controleren.
 
@@ -90,9 +93,10 @@ Hoe zeker iets is:
 - [Smart grid for Daikin](https://daikin.erikeng.se/en-nl/): webdienst die via Onecta verwarming en warm water naar goedkope uren schuift, ook in Nederland. Rekent zonder belasting en netkosten.
 - [daikin_onecta](https://github.com/jwillemsen/daikin_onecta) (GPL-3.0): de meest gebruikte koppeling met Home Assistant.
 - [ha-daikin-home-hub](https://github.com/julioromano/ha-daikin-home-hub) (MIT): voor de HomeHub. De maker meldt dat er nog niets op echte hardware is bevestigd.
+- De HomeHub neemt alleen veranderingen over, en Daikin raadt aan om de gewenste stand af en toe opnieuw te sturen. "Gedwongen uit" geldt bij airco's hooguit twee uur en is dan niet door bewoners te doorbreken. WattF gebruikt die stand dus niet.
 - Ervaring met de HomeHub in evcc: "aanbevolen aan" warmt de boiler niet altijd, en werkt volgens gebruikers niet als de pomp al verwarmt.
 
-**Nog onzeker:** welk model het is, welke temperaturen Onecta voor deze boiler toestaat, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. In een schema werken eigen temperaturen anders.
+**Nog onzeker:** welk model het is, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. Dat tweede kan WattF na het koppelen zelf uitlezen.
 
 **Bronnen:** [Daikin over de grenzen van de API](https://www.daikin.eu/en_us/product-group/control-systems/daikin-developer-portal.html), [welke modellen bij welke adapter horen](https://www.daikin.eu/en_us/product-group/control-systems/onecta/connectable-units.html), [handleiding HomeHub](https://www.daikin-ce.com/content/dam/document-library/Installer-reference-guide/heat/accessories/ekrhh/EKRHH_Installer%20reference%20guide_4PEN744838-1E_English.pdf), [handleiding LAN-adapter](https://www.daikin.hr/content/dam/document-library/Installer-reference-guide/ctrl/brp069a61/BRP069A61.BRP069A62_Installer%20reference%20guide_4PEN464229-1E_English.pdf), [lokale koppeling LAN-adapter](https://github.com/tadasdanielius/daikin_altherma) (MIT), [handleiding Altherma 3 R F](https://www.daikin.fr/content/dam/document-library/user%20reference%20guide/heat/Air%20to%20water%20heat%20pump%20low%20temperature/ebvz-d6v/EBVZ-D6V.EBVZ-D9W_User%20reference%20guide_4PEN643608-1B_English.pdf), [Daikin over legionella](https://www.daikin.eu/en_us/faq/how-does-the-anti-legionella-function-work.html), [Milieu Centraal](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/slim-verwarmen-met-een-warmtepomp/), [vergelijking van alle lokale wegen](https://blog.netk.nl/2025/daikin-altherma-3-local-control/), [ESPAltherma](https://github.com/raomin/ESPAltherma), [P1P2MQTT](https://github.com/Arnold-n/P1P2MQTT), [ervaringen in evcc](https://github.com/evcc-io/evcc/issues/20654), [waarde tijdelijk alleen lezen](https://github.com/jwillemsen/daikin_onecta/issues/616), [verdwenen aan-uitknop](https://github.com/jwillemsen/daikin_onecta/issues/873).
 
@@ -109,7 +113,7 @@ Welke weg kan, hangt af van het wifi-deel:
 | BRP069C4x met firmware 2.0 tot en met 2.6 | Nee, elk bekend adres geeft "niet gevonden" | Meerdere gebruikers, tot oktober 2026 |
 | Firmware 2.8 en hoger | Ja, de nieuwe lokale verbinding, bij bepaalde modellen | Gebruikers. Niemand in de gevonden meldingen kreeg 2.8 op een C4x |
 
-**Keuze:** lokaal als het lukt, anders Onecta. Dan telt de airco mee in het gedeelde dagbudget. Voor een airco is elke tien minuten lezen genoeg.
+**Keuze:** lokaal als het lukt, anders Onecta. Dan telt de airco mee in het gedeelde dagbudget. Voor een airco is elke vijftien minuten lezen genoeg.
 
 **Extra mogelijkheid:** [Faikout](https://codeberg.org/RevK/ESP32-Faikout) (GPL) is een klein los printje in de binnenunit dat de airco volledig lokaal bedient. Veel Perfera-modellen staan als werkend op de lijst. De unit moet er wel voor open, er zit gevaarlijke spanning in en dit kan gevolgen hebben voor de garantie *(afgeleid)*. Alleen overwegen als Onecta tegenvalt.
 
@@ -138,9 +142,11 @@ Welke weg kan, hangt af van het wifi-deel:
 
 ### Technisch, voor later
 
-- Kies de dynamische grens en niet `0xF001`: een gebruiker zag die oudere waarde heen en weer springen, terwijl `0xF322` bleef staan. De waarde teruglezen bewijst niets, controleer of de productie echt daalt.
+- **De bronnen spreken elkaar tegen.** [evcc](https://github.com/evcc-io/evcc) gebruikt voor de omvormer juist `0xF001` en legt elke wijziging vast met `0xF100` *(nagelezen in code)*. SolarEdge beschrijft `0xF322` als de waarde voor voortdurend bijsturen, die niet wordt bewaard. Voor een grens die elke paar seconden verandert past `0xF322` dus beter *(afgeleid)*. Een gebruiker zag die oudere waarde heen en weer springen, terwijl `0xF322` bleef staan. Controleer altijd of de productie echt daalt, teruglezen bewijst niets. De statuswaarde "begrensd" is volgens SolarEdge maar op bepaalde netten in Japan en Noord-Amerika ondersteund.
 - Dynamische grens: register `0xF322` (0 tot 100%), na inschakelen met `0xF300`. `0xF310` bepaalt na hoeveel seconden zonder opdracht de terugvalstand geldt, `0xF312` welke stand dat is. Zet die op 100%, dan komt de volle productie vanzelf terug als WattF uitvalt.
 - Vooraf eenmalig: geavanceerde regeling aan (`0xF142`) en vastleggen (`0xF100`). Dat verandert installateursinstellingen, dus alleen met toestemming en liefst samen met de installateur.
+- `0xF322` is een percentage van de grens in `0xF30C`, niet van het vermogen op de typeplaat. Lees die dus eerst.
+- De exportgrens staat op `0xE000` tot en met `0xE002` en werkt via de extra meter *(nagelezen in code van evcc)*.
 - De dynamische waarde wordt niet bewaard. Home Assistant waarschuwt dat andere instellingen in flashgeheugen staan en niet elke paar minuten geschreven mogen worden.
 - Rechtstreeks verbinden kan maar één programma tegelijk. SolarEdge ondersteunt dit alleen via de netwerkkabel, niet via wifi. Sommige gidsen beweren het tegendeel.
 - 's Nachts kan de verbinding weg zijn. Dat is geen storing.
@@ -190,11 +196,14 @@ Welke weg kan, hangt af van het wifi-deel:
 ### Grenzen
 
 - *Start op afstand* heeft twee standen. Bij **handmatig** druk je elke keer op de knop, en gaat hij uit zodra de deur opengaat. Bij **permanent** staat hij altijd aan. Handmatig is beter: het indrukken betekent "hij is vol en mag". Bij permanent kan een automatisme een lege of halfvolle machine starten.
-- Vijf starts per minuut, vijftig verzoeken per minuut. Tien fouten achter elkaar blokkeren tien minuten. WattF probeert dus nooit blind opnieuw.
+- *Start op afstand* vervalt meestal vanzelf na 24 uur, volgens de documentatie. WattF moet dus melden als de toestemming weg is, en niet aannemen dat gisteren nog geldt.
+- Een start wordt geweigerd als er al een programma actief is. WattF controleert ook of niemand op dat moment de machine bedient *(nagelezen in code)*.
+- De maximale wachttijd verschilt per machine. WattF vraagt die op en neemt 24 uur niet aan.
+- Vijf starts en vijf stops per minuut, vijftig verzoeken per minuut en gemiddeld tien per seconde. Tien fouten achter elkaar blokkeren tien minuten. WattF probeert dus nooit blind opnieuw.
 - WattF heeft nu alleen leesrechten. Voor starten is het extra recht `Dishwasher-Control` nodig en moet je opnieuw inloggen.
 - **'s Nachts:** dezelfde brandweerzone die bij de droger wordt genoemd, raadt ook af de vaatwasser 's nachts zonder toezicht te laten draaien. Nachtstarts zijn dus een keuze van de bewoner. WattF zet ze niet vanzelf aan.
 - Bosch raadt uitstel af bij vloeibaar afwasmiddel, omdat het kan weglekken.
-- Stand luisteren kan met een open verbinding. Berichten daarover tellen niet mee voor het dagbudget. Dat is beter dan elke vier minuten vragen, zoals WattF nu doet.
+- Stand luisteren kan met een open verbinding. Het openen telt als één verzoek, de berichten daarna tellen niet mee. Dat is beter dan elke vier minuten vragen, zoals WattF nu doet.
 
 **Wat een beurt gebruikt:** bij een vergelijkbaar model geeft Bosch 0,54 kWh voor Eco 50° (4:55 uur), 0,68 tot 1,30 voor Auto, 0,80 voor Stil en 1,05 voor Express 60°. Bij € 0,30 prijsverschil scheelt wachten met Eco dus ongeveer € 0,16 *(afgeleid)*. Van Express naar Eco gaan scheelt op elk uur ongeveer de helft.
 
@@ -227,7 +236,8 @@ Welke weg kan, hangt af van het wifi-deel:
 **App:** Hue. Volledig lokaal via de bridge, met dezelfde sleutel als voor het uitlezen.
 
 - Aan, uit, dimmen, kleur en scènes, per lamp of per kamer.
-- Philips [raadt aan](https://developers.meethue.com/support/): hooguit tien opdrachten per seconde naar lampen en één per seconde naar groepen. Schakel een kamer dus als groep.
+- Philips [raadt aan](https://developers.meethue.com/support/): hooguit tien opdrachten per seconde naar lampen en één per seconde naar groepen. Schakel een kamer dus als groep. Bij meer dan drie verzoeken tegelijk weigert de bridge, volgens de makers van [aiohue](https://pypi.org/project/aiohue/) *(nagelezen in code)*. WattF stuurt ze dus na elkaar.
+- Een groep heet al "aan" als er één lamp brandt *(nagelezen in code)*. Voor "alles uit" is dat goed, voor "de hele kamer staat aan" moet WattF per lamp kijken.
 - De bridge stuurt veranderingen vanzelf door, zodat WattF meteen ziet dat iemand zelf op de schakelaar drukte. Dan wint die persoon.
 - Hue-lampen en Hue-stekkers melden geen verbruik. WattF schat het uit type en helderheid.
 - Een Hue-stekker kan elk eenvoudig apparaat schakelen, zoals een sfeerlamp. Niet gebruiken voor zware apparaten.
@@ -336,7 +346,7 @@ Dit kan alleen in huis worden vastgesteld. Per punt staat waarom het ertoe doet.
 | Wat | Waar je het vindt | Waarom |
 |---|---|---|
 | Model van de warmtepomp en welke adapter erin zit | Typeplaatje op de binnen- en buitenunit | Bepaalt of het volledig lokaal kan |
-| Hoe de boiler is ingesteld: nawarmen of schema | Bedienpaneel, *Tank* | Bepaalt welke temperatuur WattF moet aanpassen |
+| Hoe de boiler is ingesteld: nawarmen of schema | Bedienpaneel, *Tank*, of na het koppelen via Onecta | Bij een schema kan WattF de temperatuur waarschijnlijk niet aanpassen |
 | Wifi-deel en firmware van de airco | Onecta, gegevens van de gateway | Bepaalt lokaal of cloud |
 | Firmware van de omvormer | mySolarEdge of het scherm | 4.25.15 past bij wegvallende verbindingen |
 | Of er een extra SolarEdge-meter zit | Meterkast | Nodig voor een exportgrens |
@@ -347,4 +357,18 @@ Dit kan alleen in huis worden vastgesteld. Per punt staat waarom het ertoe doet.
 
 - [Discussie 683](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/683) over slijtage van het geheugen in de omvormer was na meerdere pogingen niet te openen. Dat punt rust op de waarschuwing van Home Assistant.
 - Een [gids over alle manieren om SolarEdge uit te zetten](https://degroenenerds.nl/artikel/je-solaredge-omvormer-slim-uitzetten-via-modbus-of-een-app/) gaf bij de laatste controle een foutmelding. Er rust geen bewering meer op.
-- Veel pagina's zijn via een samenvatting gelezen, niet woord voor woord. Controleer registers en grenzen in de bron voordat er code komt die iets bedient.
+## Wat is nagelezen, en hoe
+
+Code van een ander project bewijst hoe dat project het doet, niet dat het op jouw apparaat werkt.
+
+| Apparaat | Nagelezen in broncode of testgegevens | Alleen via gerichte uittreksels van de bronpagina |
+|---|---|---|
+| Vaatwasser | `aiohomeconnect` 0.43 en de Homebridge-koppeling: adressen, startvoorwaarden, rechten. `homeconnect-websocket`: de lokale weg | Aantallen verzoeken, uitstel, vervallen na 24 uur |
+| Daikin via Onecta | `daikin-controller-cloud`: adressen, controle op alleen lezen, wachten bij blokkade. Acht bewaarde antwoorden van Altherma's en vijf van airco's | 200 verzoeken per dag, legionella, modellenlijst |
+| Daikin HomeHub | Sjablonen van evcc: slimme stand en vermogensgrens | Overige registers |
+| Hue en Sync Box | `aiohue` 4.9 en `aiohuesyncbox` 0.1: aan, uit, groepen, scènes, energiestand | Tien en één opdracht per seconde |
+| SolarEdge | Sjablonen van evcc: `0xF001`, `0xF100`, `0xE000` tot en met `0xE002` | `0xF142`, `0xF300` tot en met `0xF322`, één verbinding, twee minuten |
+| HomeWizard | `python-homewizard-energy` 10.5: versie 2, schakelen en vergrendelen | Einde van versie 1, sleutel binnen 30 seconden |
+| LG, PS5, Apple TV | `lgtv2` 2.1, `playactor`, `pyatv`: uitzetten en wekken | Verbruik in stand-by |
+
+De bronpagina's zelf zijn vanuit deze omgeving niet woordelijk op te halen. Vergelijk de waarden in de laatste kolom daarom nog één keer met de bron voordat er code komt die iets bedient.
