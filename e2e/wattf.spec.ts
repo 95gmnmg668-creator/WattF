@@ -46,6 +46,14 @@ test('reads like an ordinary clock', async ({ page }) => {
   await expect(page.locator('.dial .hand')).toHaveAttribute('transform', /^rotate\(525 /);
 });
 
+test('shows stars only while it is dark', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  await page.getByRole('slider').fill('23');
+  await expect(page.locator('.stars')).toBeVisible();
+  await page.getByRole('slider').fill('12');
+  await expect(page.locator('.stars')).toHaveCount(0);
+});
+
 test('names a room after a person', async ({ page }) => {
   await day(page, 'Gewone dag');
   await go(page, 'Apparaten');

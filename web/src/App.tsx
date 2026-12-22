@@ -5,6 +5,7 @@ import { Devices } from './Devices.tsx';
 import { Now } from './Now.tsx';
 import { Prices } from './Prices.tsx';
 import { SettingsScreen } from './Settings.tsx';
+import { Stars } from './Stars.tsx';
 
 const SCREENS = [
   { id: 'nu', label: 'Nu', icon: 'M13 2 4 14h7l-1 8 9-12h-7z' },
@@ -20,6 +21,7 @@ export function App() {
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
       <main className={screen === 'nu' ? 'tablet dark' : 'tablet'}>
+        {state && screen === 'nu' && <Stars state={state} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
             <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => setScreen(s.id)}>
