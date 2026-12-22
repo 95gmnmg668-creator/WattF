@@ -132,6 +132,57 @@
   "een weekend in januari": 1.3,
   "een week in mei": 5.1
  },
+ "standen": {
+  "boiler": {
+   "bij gelijke temperatuur": 136.7,
+   "inclusief kouder huis": 136.7
+  },
+  "+ vaatwasser voor 07:00, was als je thuis bent": {
+   "bij gelijke temperatuur": 165.1,
+   "inclusief kouder huis": 165.1
+  },
+  "+ halve graad speling": {
+   "bij gelijke temperatuur": 219.9,
+   "inclusief kouder huis": 236.1
+  },
+  "+ vaatwasser tot 17:00, was op timer": {
+   "bij gelijke temperatuur": 274.9,
+   "inclusief kouder huis": 291.4
+  },
+  "+ omvormer begrenzen": {
+   "bij gelijke temperatuur": 295.1,
+   "inclusief kouder huis": 311.5
+  }
+ },
+ "voorzichtig": {
+  "2024": {
+   "kosten": 1012.3,
+   "samen": 166.2,
+   "boiler niet verstelbaar": 94.5,
+   "boiler op vaste tijd 13:00": 152.4,
+   "alleen boiler en vaatwasser": 96.2,
+   "salderen": 119.5,
+   "zonder panelen": 112.7
+  },
+  "2025": {
+   "kosten": 1102.7,
+   "samen": 177.5,
+   "boiler niet verstelbaar": 98.1,
+   "boiler op vaste tijd 13:00": 162.4,
+   "alleen boiler en vaatwasser": 106.1,
+   "salderen": 132.1,
+   "zonder panelen": 125.3
+  },
+  "laatste jaar": {
+   "kosten": 1305.3,
+   "samen": 206.7,
+   "boiler niet verstelbaar": 113.8,
+   "boiler op vaste tijd 13:00": 192.9,
+   "alleen boiler en vaatwasser": 123.2,
+   "salderen": 160.7,
+   "zonder panelen": 153.7
+  }
+ },
  "legionella": {
   "warmtepomp": {
    "maandag 02:00": 13.8,
@@ -561,6 +612,33 @@
    "laundry": 30.8,
    "inverter": 22.5,
    "samen": 291.2
+  },
+  "boiler 150 liter": {
+   "kosten": 1321.1,
+   "boiler": 90,
+   "heating": 59.1,
+   "dishwasher": 60.9,
+   "laundry": 30.9,
+   "inverter": 22.4,
+   "samen": 251.9
+  },
+  "vaker thuis": {
+   "kosten": 1376,
+   "boiler": 133.8,
+   "heating": 56.6,
+   "dishwasher": 60.1,
+   "laundry": 14.7,
+   "inverter": 21.6,
+   "samen": 270
+  },
+  "vaatwasser op eco": {
+   "kosten": 1305.3,
+   "boiler": 136.7,
+   "heating": 59.2,
+   "dishwasher": 27.7,
+   "laundry": 31.2,
+   "inverter": 22.5,
+   "samen": 265.3
   },
   "jaar 2024": {
    "kosten": 1045.8,

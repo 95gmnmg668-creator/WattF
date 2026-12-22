@@ -21,6 +21,9 @@ export interface Options {
   comfort: number;
   band: number;
   dishwasher: 'now' | 'timer' | 'morning' | 'evening' | 'off';
+  dish: { kwh: number; hours: number };
+  /** Someone is home every day, which also uses more power in the daytime. */
+  home: boolean;
   /** plan: only while someone is home. timer: the washing machine may also run while everyone is out. */
   laundry: 'now' | 'plan' | 'timer' | 'off';
   /** limit: never more than the house uses when feeding back costs money. pause: off when feeding back costs money. rare: off only when buying brings in money. */
@@ -44,7 +47,7 @@ export const DEFAULTS: Options = {
   tank: { litres: 200, target: 50, reserve: 0.4, power: 1.8, tau: 110 },
   house: { loss: 0.16, mass: 10, gains: 0.35, windows: 3, water: 35, power: 2.4 },
   boiler: 'thermostat', heating: 'steady', comfort: 20, band: 0.5, dishwasher: 'now', laundry: 'now', inverter: 'full', cooling: 'none',
-  maxPower: 17, blind: false, error: 0.3, standby: 0
+  dish: { kwh: 1, hours: 2 }, home: false, maxPower: 17, blind: false, error: 0.3, standby: 0
 };
 
 export interface Result {
@@ -65,6 +68,7 @@ const COOL_POWER = 0.8, COOL_COP = 4.5;
 
 export function simulate(period: Row[], change: Partial<Options> = {}): Result {
   const o = { ...DEFAULTS, ...change }, n = period.length, rnd = random(7);
+  const base = BASE.map((p, h) => (o.home && h >= 9 && h < 17 ? p + 0.15 : p));
   const price = period.map((r) => { const p = pricesOf(r, o.rules); return o.gridPrice ? { ...p, buy: p.buy + o.gridPrice(Number(r.date.slice(5, 7)), r.hour) } : p; }), sun = period.map((r) => (o.kwp * 0.85 * r.radiation) / 1000);
   // one error per day: a cloudy day is cloudy for all plans
   const wrong = new Map<string, number>();
@@ -92,9 +96,9 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
     const size = end - i, at = Array.from({ length: size }, (_, k) => i + k);
     const seen: Hour[] = at.map((j) => ({
       start: period[j]!.start, buy: price[j]!.buy, sell: price[j]!.sell,
-      use: BASE[period[j]!.hour]!, sun: j === i ? sun[j]! : sun[j]! * wrong.get(period[j]!.date)!
+      use: base[period[j]!.hour]!, sun: j === i ? sun[j]! : sun[j]! * wrong.get(period[j]!.date)!
     })).map((h) => (o.inverter === 'limit' ? steered(h) : h));
-    const real: Hour = { start: row.start, buy: now.buy, sell: now.sell, use: BASE[row.hour]! - o.standby, sun: sun[i]! };
+    const real: Hour = { start: row.start, buy: now.buy, sell: now.sell, use: base[row.hour]! - o.standby, sun: sun[i]! };
     const add = (powers: number[]) => { if (!o.blind) powers.forEach((p, k) => { if (seen[k]) seen[k]!.use += p; }); };
     for (const r of running) add(Array.from({ length: r.left }, () => r.power));
     const outside = at.map((j) => period[j]!.outside), radiation = at.map((j) => period[j]!.radiation);
@@ -175,11 +179,11 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
 
     // appliances
     if (o.dishwasher !== 'off' && row.hour === 20 && row.weekday !== 0 && row.weekday !== 3) {
-      const start = o.dishwasher === 'timer' ? 27 : 20, last = o.dishwasher === 'morning' ? 31 : o.dishwasher === 'evening' ? 41 : start + 2;
-      pending.push({ day: i - 20, job: { id: 'dishwasher', kwh: 1, hours: 2, from: start, to: last } });
+      const start = o.dishwasher === 'timer' ? 27 : 20, last = o.dishwasher === 'morning' ? 31 : o.dishwasher === 'evening' ? 41 : start + o.dish.hours;
+      pending.push({ day: i - 20, job: { id: 'dishwasher', ...o.dish, from: start, to: last } });
     }
     if (o.laundry !== 'off' && row.hour === 9 && [0, 2, 4, 6].includes(row.weekday)) {
-      const work = row.weekday === 2 || row.weekday === 4, home = work ? 18 : 9, first = o.laundry === 'timer' ? 9 : home;
+      const work = row.weekday === 2 || row.weekday === 4, home = work && !o.home ? 18 : 9, first = o.laundry === 'timer' ? 9 : home;
       const fixed = o.laundry === 'now';
       // loaded in the morning on work days when WattF may choose, dryer only while someone is home and awake
       pending.push({ day: i - 9, job: { id: 'washer', kwh: 0.8, hours: 2, from: first, to: fixed ? first + 2 : 21 } });

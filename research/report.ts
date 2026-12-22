@@ -1,5 +1,5 @@
-// Works out what every automation saves in a made-up house, on real prices and real weather. Run: npm run research
-import { writeFileSync } from 'node:fs';
+// Works out what every automation saves in a made-up house, on real prices and real weather. Run: npm run research, or only some parts: npm run research voorzichtig
+import { readFileSync, writeFileSync } from 'node:fs';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { bestHours } from './hours.ts';
 import { period, RULES_2026, RULES_2027 } from './data.ts';
@@ -32,6 +32,13 @@ function saving(change: Change, base: Change = {}, rows = year, key = '') {
 const names = Object.keys(MEASURES), round = (v: number) => Math.round(v * 10) / 10;
 type Out = Record<string, unknown>;
 
+/** Eco of a comparable dishwasher, see docs/bedienen.md. */
+const ECO = { kwh: 0.54, hours: 5 };
+/** What can be controlled with the least assumptions: hot water never below 60%, eco, a poor solar forecast, and no control of the panels. */
+const CAREFUL: Change = { tank: { ...DEFAULTS.tank, reserve: 0.6 }, dish: ECO, error: 0.6 };
+const STEERED: Change = { boiler: 'plan', heating: 'plan', dishwasher: 'evening', laundry: 'timer' };
+const YEARS: [string, number?][] = [['laatste jaar'], ['2025', 2025], ['2024', 2024]];
+
 const settings: Record<string, [Change, number?]> = {
   'voorbeeldhuis': [{}], 'geen zonnepanelen': [{ kwp: 0 }], '3 kWp': [{ kwp: 3 }], '7 kWp': [{ kwp: 7 }], 'boiler 300 liter': [{ tank: { ...DEFAULTS.tank, litres: 300 } }],
   'boiler op 60 graden': [{ tank: { ...DEFAULTS.tank, target: 60 } }], 'veel warm water': [{ hotWater: 10 }], 'altijd 60% warm water over': [{ tank: { ...DEFAULTS.tank, reserve: 0.6 } }],
@@ -40,7 +47,9 @@ const settings: Record<string, [Change, number?]> = {
   'verwarming mag 1 graad schuiven': [{ band: 1 }], 'verwarming mag 0,25 graad schuiven': [{ band: 0.25 }],
   'salderen, regels van 2026': [{ rules: RULES_2026 }], 'teruglevering zonder btw': [{ rules: { ...RULES_2027, sellVat: false } }],
   'vast contract 0,25 en 0,06': [{ rules: { ...RULES_2027, fixed: { buy: 0.25, sell: 0.06 } } }], 'nettarief per uur zoals 2029': [{ gridPrice: grid2029 }],
-  'perfecte zonvoorspelling': [{ error: 0 }], 'slechte zonvoorspelling': [{ error: 0.6 }], 'jaar 2024': [{}, 2024], 'jaar 2025': [{}, 2025]
+  'perfecte zonvoorspelling': [{ error: 0 }], 'slechte zonvoorspelling': [{ error: 0.6 }], 
+  'boiler 150 liter': [{ tank: { ...DEFAULTS.tank, litres: 150 } }], 'vaker thuis': [{ home: true }], 'vaatwasser op eco': [{ dish: ECO }],
+   'jaar 2024': [{}, 2024], 'jaar 2025': [{}, 2025]
 };
 /** Rough: only the most expensive and the free hours are known from the draft decision, the rest is set to half. */
 function grid2029(month: number, hour: number) {
@@ -69,6 +78,15 @@ const parts: Record<string, () => Out> = {
     return { verdeling: measured({ totaal: sum(gains), 'beste 10 dagen': sum(gains.slice(0, 10)), 'beste 30 dagen': sum(gains.slice(0, 30)), 'dagen boven 1 euro': gains.filter((g) => g.gain > 1).length, 'dagen onder 10 cent': gains.filter((g) => g.gain < 0.1).length }), 'beste dagen': gains.slice(0, 8).map((g) => `${g.d}: ${g.gain.toFixed(2)}`), maanden: measured(Object.fromEntries(Object.keys(plain.months).map((m) => [m, plain.months[m]! - smart.months[m]!]))) };
   },
   weg: () => ({ weg: measured(Object.fromEntries([['een week in januari', '2026-01-10', '2026-01-16'], ['een weekend in januari', '2026-01-10', '2026-01-11'], ['een week in mei', '2026-05-09', '2026-05-15']].map(([n, from, to]) => [n, run({ away: { from: from!, to: to!, lower: false } }).cost - run({ away: { from: from!, to: to!, lower: true } }).cost]))) }),
+  standen: () => {
+    const levels: [string, Change][] = [['boiler', { boiler: 'plan' }], ['+ vaatwasser voor 07:00, was als je thuis bent', { dishwasher: 'morning', laundry: 'plan' }], ['+ halve graad speling', { heating: 'plan' }], ['+ vaatwasser tot 17:00, was op timer', { dishwasher: 'evening', laundry: 'timer' }], ['+ omvormer begrenzen', { inverter: 'limit' }]];
+    let change: Change = {};
+    return { standen: Object.fromEntries(levels.map(([name, extra]) => { change = { ...change, ...extra }; return [name, measured({ 'bij gelijke temperatuur': saving(change), 'inclusief kouder huis': run().cost - run(change).cost })]; })) };
+  },
+  voorzichtig: () => ({ voorzichtig: Object.fromEntries(YEARS.map(([name, y]) => {
+    const rows = y ? period(y) : year, key = y ? String(y) : '', of = (change: Change, base: Change) => saving(change, base, rows, key);
+    return [name, measured({ kosten: run(CAREFUL, rows, key).cost, samen: of(STEERED, CAREFUL), 'boiler niet verstelbaar': of({ ...STEERED, boiler: 'thermostat' }, CAREFUL), 'boiler op vaste tijd 13:00': of({ ...STEERED, boiler: 'noon' }, CAREFUL), 'alleen boiler en vaatwasser': of({ boiler: 'plan', dishwasher: 'evening' }, CAREFUL), salderen: of(STEERED, { ...CAREFUL, rules: RULES_2026 }), 'zonder panelen': of(STEERED, { ...CAREFUL, kwp: 0 }) })];
+  })) }),
   legionella: () => ({ legionella: { warmtepomp: measured(hotCycle(year, false)), 'met elektrisch element': measured(hotCycle(year, true)) } }),
   'een kWh': () => ({ 'een kWh': Object.fromEntries(Object.entries(priceOfOne(year)).map(([k, v]) => [k, Math.round(v * 100) / 100])) }),
   tijden: () => {
@@ -82,7 +100,8 @@ const parts: Record<string, () => Out> = {
 };
 
 if (isMainThread) {
-  const queue = [...Object.keys(parts).map((p) => ['part', p]), ...Object.keys(settings).map((p) => ['setting', p])], found = new Map<string, Out>();
+  const only = process.argv.slice(2), file = new URL('results.json', import.meta.url);
+  const queue = [...Object.keys(parts).map((p) => ['part', p]), ...Object.keys(settings).map((p) => ['setting', p])].filter((q) => !only.length || only.includes(q[1]!)), found = new Map<string, Out>();
   const order = queue.map((q) => q.join());
   const work = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
@@ -94,10 +113,11 @@ if (isMainThread) {
     }
   };
   await Promise.all(Array.from({ length: 4 }, work));
-  const out: Out = {}, homes: Out = {};
+  const out = (only.length ? JSON.parse(readFileSync(file, 'utf8')) : {}) as Out, homes = (out.huizen ?? {}) as Out;
   for (const id of order) Object.assign(id.startsWith('part') ? out : homes, found.get(id));
+  delete out.huizen;
   out.huizen = homes;
-  writeFileSync(new URL('results.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');
+  writeFileSync(file, JSON.stringify(out, null, 1) + '\n');
   console.log(JSON.stringify(out, null, 1));
 } else {
   const [kind, name] = workerData as [string, string];
