@@ -33,6 +33,7 @@ async function open(options: Parameters<typeof startWattf>[0]) {
   close = () => { server.closeAllConnections(); server.close(); };
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
+    base,
     get: async () => (await fetch(`${base}/api/state`)).json() as Promise<State>,
     put: (path: string, body: unknown, headers = {}) => fetch(base + path, { method: 'PUT', body: JSON.stringify(body), headers })
   };
@@ -48,6 +49,13 @@ describe('demo', () => {
     expect(demo).not.toBeNull();
     expect(devices).toHaveLength(20);
     expect(devices.every((d) => d.simulated)).toBe(true);
+  });
+  it('answers a question over the network without changing anything', async () => {
+    await example('mist', 17.5);
+    const post = (body: unknown, headers = {}) => fetch(`${app.base}/api/ask`, { method: 'POST', body: JSON.stringify(body), headers });
+    expect(await (await post({ text: 'kan de vaatwasser aan?' })).json()).toMatchObject({ intent: 'when', say: expect.stringContaining('vannacht') });
+    expect((await post({ text: '' })).status).toBe(400);
+    expect((await post({ text: 'hoi' }, { origin: 'http://ergens.nl' })).status).toBe(403);
   });
   it('warns during a cold and foggy evening', async () => {
     const s = await example('mist', 17.5);

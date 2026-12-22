@@ -3,7 +3,7 @@ import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketS
 import { estimatePrices } from '../shared/estimate.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Device, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
-import { answer, type Reply } from '../shared/voice/answer.ts';
+import { answer, type Context, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Hub } from './hub.ts';
@@ -171,7 +171,7 @@ export class Engine {
   }
 
   /** Answers a spoken or typed sentence. Only looks things up: nothing in the house changes. */
-  ask(text: string, previous: Reply | null = null, control = false): Reply { return answer(text, this.state(), this.weatherNow(), { previous, control }); }
+  ask(text: string, context: Context = {}): Reply { return answer(text, this.state(), this.weatherNow(), context); }
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();

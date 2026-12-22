@@ -13,7 +13,7 @@ export type Meaning =
   | { intent: 'today' | 'setup' | 'status' | 'why' | 'yes' | 'no' | 'help' }
   | { intent: 'unsure'; reason: 'negation' | 'unknown' };
 
-const DEVICES: [Kind, RegExp][] = [
+export const DEVICES: [Kind, RegExp][] = [
   ['lights', /\b(licht(en|je|jes)?|lamp(en|je|jes)?|verlichting)\b/],
   ['dishwasher', /\b(vaatwasser|afwasmachine|vaatwasmachine|afwas|vaat)\b/],
   ['dryer', /\b(droger|wasdroger|droogtrommel|drogen)\b/],

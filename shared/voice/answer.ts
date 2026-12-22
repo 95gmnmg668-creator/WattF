@@ -33,16 +33,23 @@ const REFUSED: Partial<Record<Kind, { on: boolean; say: string }>> = {
 const reply = (intent: Reply['intent'], say: string, rest: Partial<Omit<Reply, 'say' | 'intent'>> = {}): Reply => ({ say, steps: [], asks: false, why: null, ...rest, intent });
 
 /** `control` lets the trial sound as if WattF can already control devices. The app itself leaves it off. */
-export interface Context { previous?: Reply | null; control?: boolean }
-
-export function answer(text: string, state: State, weather: WeatherHour[], { previous = null, control = false }: Context = {}): Reply {
-  const r = respond(text, state, weather, previous, control);
-  // never offer what WattF cannot do
-  return r.asks && !control ? { ...r, asks: false } : r.asks ? { ...r, say: `${r.say} Zal ik dat zo doen?` } : r;
+export interface Context {
+  previous?: Reply | null;
+  control?: boolean;
+  /** A meaning that a language model chose, for a sentence the fixed rules do not know. */
+  guess?: Meaning | null;
 }
 
-function respond(text: string, state: State, weather: WeatherHour[], previous: Reply | null, control: boolean): Reply {
-  const rooms = state.devices.flatMap((d) => d.report.rooms ?? []), m = understand(text, rooms.map((r) => r.name));
+export function answer(text: string, state: State, weather: WeatherHour[], { previous = null, control = false, guess = null }: Context = {}): Reply {
+  const rooms = state.devices.flatMap((d) => d.report.rooms ?? []).map((x) => x.name), heard = understand(text, rooms), unknown = heard.intent === 'unsure' && heard.reason === 'unknown';
+  let r = respond(unknown && guess ? guess : heard, state, weather, previous, control);
+  // an order that was guessed is asked back before anything happens
+  if (unknown && guess?.intent === 'switch' && r.steps.length && control) r = { ...r, say: `Bedoel je dat ik ${naming(r.steps)} ${guess.on ? 'aan' : 'uit'}zet?`, asks: true };
+  // never offer what WattF cannot do
+  return r.asks && !control ? { ...r, asks: false } : r.asks && !r.say.endsWith('?') ? { ...r, say: `${r.say} Zal ik dat zo doen?` } : r;
+}
+
+function respond(m: Meaning, state: State, weather: WeatherHour[], previous: Reply | null, control: boolean): Reply {
   switch (m.intent) {
     case 'switch': return switching(m, state, control);
     case 'level': return leveling(m.level, state);
@@ -63,7 +70,7 @@ function respond(text: string, state: State, weather: WeatherHour[], previous: R
 /** Says apart what WattF takes care of and what someone still has to do. */
 function agreed(steps: Step[]): string {
   const mine = steps.filter((s) => s.by === 'wattf'), yours = steps.filter((s) => s.by === 'person');
-  const done = mine.length ? `Goed, ik regel ${list(mine.map(lower))}.` : 'Goed.';
+  const done = mine.length ? `Goed, ik regel ${naming(mine)}.` : 'Goed.';
   return yours.length ? `${done} ${capital(list(yours.map(lower)))} zet je zelf aan. Ik herinner je eraan.` : done;
 }
 
@@ -95,7 +102,7 @@ function switching(m: Extract<Meaning, { intent: 'switch' }>, state: State, cont
     }
   }
   if (!steps.length) return reply('switch', missing.length ? `Ik kan ${list(missing)} niet bereiken.` : already ? `Alles ${m.on ? 'staat al aan' : 'is al uit'}.` : 'Die ken ik niet.');
-  const what = steps.every((s) => s.kind === 'lights') ? `het licht in ${list(steps.map((s) => s.name.replace('Licht in ', '')))}` : list(steps.map((s) => (s.kind === 'lights' ? s.name.replace('Licht', 'het licht') : s.name)));
+  const what = naming(steps);
   const when = m.delay == null ? '' : m.delay % 60 ? ` over ${m.delay} minuten` : ` over ${m.delay / 60} uur`;
   const lost = missing.length ? ` ${capital(list(missing))} kan ik niet bereiken.` : '';
   return reply('switch', control ? `${m.delay == null ? 'Goed' : `Goed,${when}`}. Ik zet ${what} ${to}.${lost}` : `Ik zou${when} ${what} ${to}zetten.${lost} ${NOT_YET}`, {
@@ -186,6 +193,11 @@ function status(state: State): Reply {
 }
 
 const listNames = (steps: Step[]) => list(steps.map(lower));
+/** The same, with all lit rooms said in one go. */
+const naming = (steps: Step[]) => {
+  const rooms = steps.filter((s) => s.kind === 'lights').map((s) => s.name.replace('Licht in ', ''));
+  return list([...(rooms.length ? [`het licht in ${list(rooms)}`] : []), ...steps.filter((s) => s.kind !== 'lights').map(lower)]);
+};
 const lower = (s: Step) => NAMES[s.kind] ?? `${s.kind === 'lights' ? 'het' : 'de'} ${s.name.replace('Licht', 'licht').replace(/^[A-Z]/, (c) => c.toLowerCase())}`;
 const reasonPrice = (price: number | undefined) => (price == null ? 'Ik heb nu geen prijs.' : `Stroom kost nu ${sayEuro(price)} per kilowattuur. Dat is ${{ laag: 'laag', klein: 'iets duurder', duur: 'duur', 'zeer-duur': 'heel duur' }[bandOf(price).name]}.`);
 

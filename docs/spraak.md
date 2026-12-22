@@ -1,33 +1,81 @@
 # Spraak voor WattF
 
-Tussenstand van 22 december 2026, nog niet af. Alles draait op de voorbeeldwoning. Er is niets met echt geluid getest en geen echt apparaat benaderd.
+Stand van 22 december 2026. Alles draait op de voorbeeldwoning. Er is niets met echt geluid getest, geen taalmodel gemeten en geen echt apparaat benaderd.
 
 ## Wat er is
 
-- `shared/voice/`: zinnen begrijpen met vaste regels, vooruitzicht, programma's en gesproken antwoorden. `Engine.ask()` geeft het antwoord. Er is nog geen scherm en geen microfoon.
-- Vage woorden komen op één schaal: comfort, balans, zuinig, zo zuinig mogelijk. Dat is een voorstel, nog niet besproken.
-- De droger krijgt nooit een advies voor de nacht (`Load.awake` in `shared/plan.ts`).
+- `shared/voice/`: zinnen begrijpen met vaste regels, vooruitzicht, programma's en gesproken antwoorden.
+- `POST /api/ask` met `{"text": "kan de was nu aan?"}` geeft `say`, `why`, `intent` en `steps`. Voor een Siri-opdracht of Home Assistant. Alleen vanaf het thuisnetwerk, en het bedient niets.
+- Proefpagina: `npm run preview:voice` bouwt `dist-voice/`. Op claude.ai kan die pagina ook luisteren, voorlezen en Claude vragen wat een onbekende zin betekent. Daar praat WattF alsof hij al kan bedienen. In de app zelf zegt hij dat hij dat nog niet kan.
 
-## Gemeten: vaste regels zijn niet genoeg
+## Hoe het werkt
 
-Zinnen die de regels nog niet kenden, in één keer goed: 61 van 92, 44 van 73 en 27 van 46. Ongeveer 6 op de 10 dus, en na bijschaven werd dat bij nieuwe zinnen niet beter. De zinnen zijn door Claude bedacht, niet door bewoners uitgesproken. De Nederlandse zinnen van Home Assistant (home-assistant-intents 2026.12.1) kennen "alle lichten uit", maar geen van de vage wensen of kostenvragen uit de eerste 92.
+1. Vaste regels zoeken de betekenis: schakelen, zuinigheid, tijdstip, kosten, voorspelling, vandaag, instellen of stand.
+2. Kennen de regels de zin niet, dan mag een taalmodel een van diezelfde betekenissen kiezen (`shared/voice/meaning.ts`). Alles daarbuiten telt als niet begrepen.
+3. WattF rekent zelf bedragen en tijden uit. Een taalmodel verzint dus geen cijfers.
+4. Een opdracht die het taalmodel heeft geraden, vraagt WattF eerst terug.
 
-Voorlopige conclusie: vaste regels voor opdrachten, een taalmodel voor vrije vragen, dat alleen uit dezelfde vaste betekenissen mag kiezen.
+Vaste grenzen, hoe iemand het ook vraagt: airfryer nooit op afstand aan, boiler nooit uit, computer nooit uit, zonnepanelen met rust. "Niet uit" wordt nooit "uit". De droger krijgt geen advies voor de nacht (`Load.awake`).
 
-## Gevonden
+Wat zinnen nu doen, als voorstel:
 
-- De nieuwe Siri AI werkt niet in de EU en niet in het Nederlands ([tink](https://www.tink.nl/blog/ios-27-3-is-uit-alles-wat-nieuw-is/)), en op HomePod alleen op de mini 2 ([Appdook](https://appdook.com/news/homepod-software-27-3-siri-ai)).
-- Gewone Siri kan op een HomePod wel een opdracht uit de app Opdrachten uitvoeren en het resultaat voorlezen ([Apple](https://support.apple.com/nl-nl/guide/shortcuts-mac/apd07c25bb38/mac)). Hue-lampen bedient Siri al in het Nederlands ([Hue](https://www.philips-hue.com/nl-nl/explore-hue/works-with/apple-homekit/siri-commands-for-hue-lights)).
-- Zelf laten praten via AirPlay ging na OS 27 bij een deel van de HomePods stuk ([melding](https://github.com/music-assistant/support/issues/6469)). Voor de mini 2 is er een reparatie gemeld.
-- Nederlands verstaan met open modellen: 8 tot 12% foute woorden gemiddeld ([test](https://github.com/The-AI-Factory/murmel-flash-dutch-stt-eval), gemaakt door een partij met een eigen model erin).
-- Een eigen wekwoord trainen ondersteunt Home Assistant alleen in het Engels ([uitleg](https://www.home-assistant.io/voice_control/create_wake_word/)).
-- Nederlandse Piper-stemmen: gebruikers noemen Pim de bruikbaarste, maar robotachtig ([forum](https://community.home-assistant.io/t/piper-dutch-language-whats-the-most-normal-one/630924)).
+| Zin | Antwoord |
+|---|---|
+| Alle lichten uit | Doet het meteen |
+| Een beetje zuinig | Noemt de grootste besparing en of het koeler wordt, en vraagt of het mag |
+| Balans in huis | Hetzelfde, maar zonder dat het kouder wordt |
+| Wat moet ik doen vandaag? | Alleen wat je zelf moet doen, met één moment en één bedrag |
+| Hoe zien de voorspellingen eruit? | Weer, duurste en goedkoopste moment |
+| Wat is handig om in te stellen? | Eén programma dat bij de dag past |
+
+De programma's zijn: piek ontwijken, zon benutten, nacht benutten, vooruit warmen en niets doen. Bedragen komen nu uit de eenvoudige planner van de app. De planner uit het onderzoek naar automatismes (`shared/dayplan.ts`) rekent warmte beter door, maar is nog niet aangesloten.
+
+## Gemeten
+
+Zinnen die de regels nog niet kenden, in één keer goed: 61 van 92, 44 van 73 en 27 van 46. Ongeveer 6 op de 10, en bijschaven hielp niet bij nieuwe zinnen. De zinnen zijn door Claude bedacht, niet door bewoners uitgesproken. De Nederlandse zinnen van Home Assistant (home-assistant-intents 2026.12.1) kennen "alle lichten uit", maar geen van de vage wensen of kostenvragen uit de eerste 92.
+
+Hoeveel een taalmodel daaraan toevoegt, is nog niet gemeten.
+
+## Via welk apparaat
+
+| | HomePod mini met Siri | Microfoon op de wandtablet | Home Assistant Voice |
+|---|---|---|---|
+| Extra kosten | Geen, als je ze al hebt | Geen, als de tablet er al hangt | € 58,95 per stuk, levering pas in 2027 (robbshop.nl) |
+| Vaste zinnen | Ja, per zin een opdracht of schakelaar | Ja | Ja |
+| Vrije vragen | Omslachtig: eerst een opdracht noemen. Of doorvragen op een HomePod werkt, is niet nagegaan | Ja | Ja |
+| WattF praat terug | Ja, via Opdrachten. Vraagt een iPhone op hetzelfde wifi | Ja | Ja |
+| Audio blijft thuis | Nee, niet gegarandeerd | Ja, met een lokaal model | Ja, met een lokaal model |
+| Wekwoord | Hé Siri | Bestaand Engels wekwoord, of een knop | Bestaand Engels wekwoord |
+| Extra nodig | HomeKit-koppeling voor schakelaars | HTTPS of een Android-app voor de microfoon | Home Assistant |
+
+Aanbeveling: de tablet voor vragen, Siri voor vaste opdrachten zoals "alle lichten uit" en "zet Zuinig aan".
+
+- Siri: Hue-lampen luisteren al in het Nederlands ([Hue](https://www.philips-hue.com/nl-nl/explore-hue/works-with/apple-homekit/siri-commands-for-hue-lights)). Een HomePod kan een opdracht uitvoeren en het resultaat voorlezen ([Apple](https://support.apple.com/nl-nl/guide/shortcuts-mac/apd07c25bb38/mac), [iCulture](https://www.iculture.nl/tips/homepod-persoonlijke-verzoeken/)). De nieuwe Siri AI werkt niet in de EU en niet in het Nederlands ([tink](https://www.tink.nl/blog/ios-27-3-is-uit-alles-wat-nieuw-is/)).
+- WattF kan zich als HomeKit-apparaat voordoen met [hap-nodejs](https://github.com/homebridge/HAP-NodeJS) (Apache-2.0). Een programma wordt dan een schakelaar. Siri zegt daarbij niet het antwoord van WattF.
+- Zelf op een HomePod praten via AirPlay ging na OS 27 bij een deel stuk ([melding](https://github.com/music-assistant/support/issues/6469)). Voor OS 27.2 is een reparatie gemeld.
+- Tablet: [Voice Satellite](https://github.com/jxlarrea/voice-satellite-card-integration) (AGPL-3.0) laat zien dat een browser met wekwoord werkt, maar vraagt Home Assistant. Spraakherkenning van de browser zelf stuurt audio standaard naar Google of Apple ([uitleg](https://micdrop.dev/blog/web-speech-api)).
+- Een eigen wekwoord trainen ondersteunt Home Assistant alleen in het Engels ([uitleg](https://www.home-assistant.io/voice_control/create_wake_word/)). "WattF" werd in een echt gedicteerde zin "wat F". De naam is dus lastig als wekwoord.
+
+## Verstaan en praten zonder cloud
+
+- [Fluid Speech Pro](https://huggingface.co/rhasspy/fluid-speech-pro-onnx-int8) (CC BY 4.0) is sinds december 2026 de standaard in Home Assistant ([tink](https://www.tink.nl/blog/home-assistant-whisper-fluid-speech-pro)). De makers noemen 5,5 tot 6,8% foute woorden in het Nederlands, en 0,4 seconde voor een opdracht van 3 seconden op een Raspberry Pi 5. Met veel lawaai gaat het fout bij ongeveer 12%.
+- Voorlezen kan met Piper (GPL-3.0). Gebruikers noemen de stem Pim het bruikbaarst, maar robotachtig ([forum](https://community.home-assistant.io/t/piper-dutch-language-whats-the-most-normal-one/630924)).
+
+## Taalmodel voor vrije vragen
+
+| | Lokaal | Cloud |
+|---|---|---|
+| Nodig | Videokaart met minstens 8 GB, gebruikers melden 3 tot 4 seconden. Voor een zuinige kleine pc vond ik geen cijfers | Internet en een sleutel op de server |
+| Kosten | Stroom en de kaart, die dag en nacht aan moet | Schatting: € 0,001 tot € 0,02 per vraag, afhankelijk van het model |
+| Privacy | Alles blijft thuis | Alleen de tekst van een onbekende zin en de kamernamen gaan weg, geen audio en geen verbruik |
+
+Aanbeveling: beginnen met alleen de regels. Daarna een klein cloudmodel als keuze die standaard uit staat. Een videokaart die altijd aan staat past niet bij besparen.
+
+Een proef met vage wensen zoals "help mijn stroomrekening omlaag" liet zien dat mensen ze waarderen, maar het hard afkeuren als het verkeerde apparaat reageert ([Sasha](https://arxiv.org/abs/2305.09802)). Vandaar het terugvragen.
 
 ## Nog te doen
 
-1. Proefpagina waarop je zinnen kunt proberen, met de voorbeelddagen.
-2. `POST /api/ask`, zodat een Siri-opdracht of Home Assistant een vraag kan stellen.
-3. Routes vergelijken: HomePod met Opdrachten, microfoon op de tablet, Home Assistant Voice. Met kosten, privacy en wat lokaal blijft.
-4. Taalmodel voor vrije vragen uitwerken: lokaal of cloud.
-5. Aansluiten op de regels uit het onderzoek naar automatismes, zodra die er staan.
-6. Voorleggen: wat "balans" betekent en via welk apparaat je praat.
+1. Beslissen wat "balans" betekent en via welk apparaat je praat.
+2. Meten met echte stemmen, en met een taalmodel.
+3. `shared/dayplan.ts` aansluiten zodra die in de app zit.
+4. Bedienen pas na ADR 0005: "alle lichten uit" is pas gelukt als de lampen dat zelf melden.

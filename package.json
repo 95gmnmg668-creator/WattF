@@ -12,6 +12,7 @@
     "dev": "node server/dev.ts",
     "connect": "node server/connect.ts",
     "preview": "node preview/record.ts && vite build --config preview/vite.config.ts --logLevel warn",
+    "preview:voice": "node preview/record.ts && vite build --config preview/voice.config.ts --logLevel warn",
     "backtest": "node server/backtest.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

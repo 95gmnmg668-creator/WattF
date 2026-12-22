@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startWattf, type Running } from '../server/setup.ts';
 import type { Reply } from '../shared/voice/answer.ts';
+import { parseMeaning, question } from '../shared/voice/meaning.ts';
 import { outlook } from '../shared/voice/outlook.ts';
 import { sayAbout, sayDegrees, sayEuro, sayTime } from '../shared/voice/speak.ts';
 import { clean, understand } from '../shared/voice/understand.ts';
@@ -55,6 +56,14 @@ describe('understanding', () => {
   });
 });
 
+describe('a meaning chosen by a language model', () => {
+  it('is only accepted in the known forms', () => {
+    for (const bad of [null, 'switch', {}, { intent: 'unknown' }, { intent: 'yes' }, { intent: 'level', level: 'max' }, { intent: 'switch', on: false, kinds: ['oven'] }, { intent: 'switch', on: false, kinds: ['lights'], rooms: ['Zolder'] }, { intent: 'switch', kinds: ['lights'] }]) expect(parseMeaning(bad, ROOMS)).toBeNull();
+    expect(parseMeaning({ intent: 'forecast', day: 'tomorrow', about: 'price' }, ROOMS)).toEqual({ intent: 'forecast', day: 'tomorrow', about: 'price' });
+  });
+  it('gets the sentence as quoted text', () => { expect(question('zeg "hoi"\nnu', ROOMS)).toContain('"zeg \\"hoi\\"\\nnu"'); });
+});
+
 describe('speaking', () => {
   it('says amounts, degrees and times the way people do', () => {
     expect([0.28, 1, 1.18, 3.02, 0.001].map(sayEuro)).toEqual(['28 cent', '1 euro', '1 euro 18', '3 euro en 2 cent', 'niets']);
@@ -83,7 +92,7 @@ describe('answers in the imitated home', () => {
   beforeAll(async () => { app = await startWattf({ dir: mkdtempSync(join(tmpdir(), 'wattf-')), sources: none }); });
   afterAll(() => app.stop());
   const on = async (day: string | null, hour: number | null) => { Object.assign(app.engine.demo!, { day, hour }); await app.engine.hub.poll(true); };
-  const ask = (s: string, previous: Reply | null = null, control = false) => app.engine.ask(s, previous, control);
+  const ask = (s: string, previous: Reply | null = null, control = false) => app.engine.ask(s, { previous, control });
 
   it('names what to wait with, until when and what it saves', async () => {
     await on('mist', 17.5);
@@ -132,6 +141,14 @@ describe('answers in the imitated home', () => {
         expect(say, s).not.toMatch(/undefined|NaN|null|€|−|°|\d,\d/);
       }
     }
+  });
+  it('asks back an order that a language model guessed', async () => {
+    await on('mist', 17.5);
+    const guess = parseMeaning({ intent: 'switch', on: false, kinds: ['lights'], rooms: ['Woonkamer'], except: [] }, ROOMS)!;
+    expect(app.engine.ask('in de woonkamer kan de zon wel onder', { guess, control: true })).toMatchObject({ asks: true, say: 'Bedoel je dat ik het licht in Woonkamer uitzet?' });
+    // the fixed rules and their refusals always come first
+    expect(app.engine.ask('zet de tv nooit uit', { guess, control: true }).steps).toEqual([]);
+    expect(app.engine.ask('iets met heet water', { guess: parseMeaning({ intent: 'switch', on: false, kinds: ['boiler'] }, ROOMS), control: true }).say).toContain('legionella');
   });
   it('has an answer without prices and weather', async () => {
     await on(null, null);

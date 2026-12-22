@@ -4,6 +4,7 @@ import type { Config } from '../server/config.ts';
 import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
 import { localHour } from '../shared/time.ts';
+import type { Context } from '../shared/voice/answer.ts';
 import type { Device, Settings, State } from '../shared/types.ts';
 import recorded from './devices.json';
 
@@ -13,6 +14,9 @@ const engine = new Engine({ demo: true, settings: new SettingsStore(null), histo
 const demo = engine.demo!;
 demo.day = 'mist';
 engine.attach(config, { devices: () => days[demo.day!]![Math.floor(localHour(engine.now()))]!.map((i) => variants[i]!) } as unknown as Hub);
+
+/** For the voice trial, which talks as if WattF can already control devices. */
+export const ask = (text: string, context: Context) => engine.ask(text, { ...context, control: true });
 
 export async function request(path: string, body?: unknown): Promise<State> {
   if (path === '/api/settings') engine.settings.update(body as Partial<Settings>);
