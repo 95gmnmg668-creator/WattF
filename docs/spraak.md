@@ -34,17 +34,17 @@ De programma's zijn: piek ontwijken, zon benutten, nacht benutten, vooruit warme
 
 "Op dure dagen altijd zo zuinig mogelijk" onthoudt een stand voor dure, zonnige of gewone dagen. Bij "wat is handig om in te stellen?" stelt WattF die stand dan voor. De proefpagina onthoudt dat tot je hem sluit. De app onthoudt nog niets en zegt dat ook.
 
-Berekend met `node research/levels.ts` (een minuut): echte uurprijzen en echt weer, regels van 2027, het verzonnen huis uit [research/README.md](../research/README.md). Besparing per jaar ten opzichte van niets doen:
+Berekend met `node research/levels.ts` (ruim een minuut): echte uurprijzen en echt weer, regels van 2027, het verzonnen huis uit [research/README.md](../research/README.md). Geschatte besparing per jaar ten opzichte van niets doen, bij een huis dat gemiddeld even warm is:
 
 | Stand | Wat verandert | 17 dec 2025 t/m 16 dec 2026 | 2025 | 2024 | Zonder panelen, laatste jaar |
 |---|---|---|---|---|---|
 | Comfort | Alleen de boiler schuift | € 137 | € 118 | € 108 | € 97 |
 | Balans | Ook vaatwasser, was en droger wachten | € 165 | € 140 | € 130 | € 127 |
-| Zuinig | Ook een halve graad speling in huis | € 236 | € 202 | € 190 | € 189 |
-| Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 347 | € 295 | € 267 | € 264 |
+| Zuinig | Ook een halve graad speling in huis | € 220 | € 189 | € 178 | € 172 |
+| Zo zuinig mogelijk | Een graad speling, apparaten wachten langer | € 313 | € 266 | € 242 | € 225 |
 
 - De boiler levert zonder dat iemand het merkt al veel op. Hij schuift daarom in elke stand, en wordt nooit minder heet.
-- Wachten met apparaten voegt € 22 tot € 30 per jaar toe. Warmte weegt zwaarder: "zuinig" is gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Een deel van die besparing is dus gewoon minder stoken: bij gelijke gemiddelde temperatuur is "zuinig" € 220 in plaats van € 236. In research/README.md telt kouder wonen niet mee, daarom zijn de bedragen daar lager.
+- Wachten met apparaten voegt € 22 tot € 30 per jaar toe. Warmte weegt zwaarder: "zuinig" is gemiddeld 0,2 graad koeler, met 19 graden als laagste uur. "Zo zuinig mogelijk" is gemiddeld bijna een halve graad koeler, met 18,5 als laagste. Het minder stoken zelf telt niet mee in de tabel. Dat scheelt in het laatste jaar nog eens € 16 bij "zuinig" en € 34 bij "zo zuinig mogelijk".
 - Een echt huis valt waarschijnlijk lager uit. Alle automatismes samen, ook die buiten deze standen, leveren met voorzichtige aannames € 166 tot € 207 op in plaats van € 295. Dat is berekend in het onderzoek naar automatismes.
 - In het laatste jaar waren er 107 dagen met een piek vanaf € 0,40, in 2025 waren het er 33 en in 2024 19. Een voorkeur voor dure dagen wordt dus het ene jaar veel vaker gebruikt dan het andere.
 - In de voorbeeldwoning rekent WattF boiler en verwarming nu door met `shared/dayplan.ts`. Die weet hoeveel warm water er nog is. Op de koude dag om 17:30 scheelt de boiler daardoor 56 cent, waar de proef eerst € 3 noemde. Voor een echt huis moet eerst gemeten worden hoe goed huis en boiler warmte vasthouden. Tot dan geeft WattF daar de eenvoudige schatting.
