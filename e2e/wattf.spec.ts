@@ -130,6 +130,16 @@ test('names the origin of the tariffs and shows the hour under the finger', asyn
   await expect(page.locator('output').first()).toHaveText(/^18:00 €\d,\d\d$/);
 });
 
+test('shows the tariff of now and of the hour under the finger on the first screen', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  await go(page, 'Nu');
+  const rate = page.locator('.dial .rate'), now = await rate.textContent();
+  expect(now).toMatch(/^€\d,\d\d per kWh$/);
+  await page.getByRole('slider', { name: 'Bekijk een later uur' }).focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+  await expect(rate).not.toHaveText(now!);
+});
+
 test('says so when WattF stops answering', async ({ page }) => {
   await page.route('**/api/state', (r) => r.abort());
   await expect(page.getByRole('alert')).toHaveText('WattF antwoordt niet. Dit zijn oude gegevens.', { timeout: 8000 });

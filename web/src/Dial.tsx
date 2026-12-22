@@ -105,10 +105,12 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const [nowX, nowY] = point(hour, 246).split(' ');
   const cost = later ? later.cost : money.perHour, label = later ? caption(later.cost, later.exporting, 'dan') : cost == null ? 'Kosten nu' : caption(cost, money.exporting, 'nu');
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
+  const at = later ? later.start : now, tariff = state.prices.find((p) => at >= p.start && at < p.end);
+  const rate = tariff && `${tariff.known ? '' : 'rond '}${euro(tariff.buy)} per kWh`;
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} />
-      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
+      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
         {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
         <text x={!weather ? 270 : later ? 294 : 306} y="191" className="time">{time}</text>
         {turn.map((s) => {
@@ -128,6 +130,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         <text x="270" y="232">{label}</text>
         <text x="270" y={cost == null ? 282 : 294} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
         {cost != null && <text x="270" y="323">{later ? 'per uur, geschat' : 'per uur'}</text>}
+        {rate && <text x="270" y="364" className="rate">{rate}</text>}
       </svg>
       {turn.length > 1 && (
         <>

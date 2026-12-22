@@ -74,6 +74,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dial .hand text { fill: #14161b; font-size: 21px; font-weight: 700; }
 .dial .time { font-size: 23px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
+.dial .rate { font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dial .unknown { font-size: 44px; }
 .advice { flex: 1; min-width: 0; max-width: 24rem; display: flex; flex-direction: column; gap: 1.25rem; }
 .advice h1 { font-size: 2.125rem; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
