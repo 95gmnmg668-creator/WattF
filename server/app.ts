@@ -11,6 +11,7 @@ import { EXAMPLES } from './sim/house.ts';
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
 const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...string[]]).nullable(), hour: z.number().min(0).max(23.99).nullable() }).strict();
 
+const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -43,6 +44,15 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
       if (!isHome((req.socket.remoteAddress ?? '.').replace(/^::ffff:/, ''))) return json(403, { error: 'Alleen vanaf je eigen netwerk' });
       if (!isLocalName(req.headers.host)) return json(403, { error: 'Onbekend adres' });
       if (path === '/api/state' && req.method === 'GET') { asked?.(); return json(200, engine.state()); }
+      if (path === '/api/ask' && req.method === 'POST') {
+        const origin = req.headers.origin;
+        if (origin && new URL(origin).host !== req.headers.host) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const question = askBody.safeParse(body);
+        if (!question.success) return json(400, { error: z.prettifyError(question.error) });
+        return json(200, engine.ask(question.data.text, question.data.previous));
+      }
       if (['/api/settings', '/api/demo', '/api/heating'].includes(path) && req.method === 'PUT') {
         const origin = req.headers.origin;
         if (origin && new URL(origin).host !== req.headers.host) return json(403, { error: 'Niet toegestaan' });

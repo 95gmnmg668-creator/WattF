@@ -5,6 +5,7 @@ import { boilerLoad } from '../shared/boiler.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Device, HeatingTip, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Hub } from './hub.ts';
@@ -17,6 +18,8 @@ const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
   washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }
 };
 const LIGHTS_TOO_LONG = 6;
+/** Assumed for a room that is switched on in the imagined household. */
+const LAMP_WATTS = 36;
 /** Hours that stay visible after they have passed. */
 const LOOK_BACK = 3;
 
@@ -41,6 +44,8 @@ export class Engine {
   private shownAt = 0;
   /** What someone said to the question about the heating, and until when that holds. Forgotten when WattF restarts. */
   private answer: { tip: HeatingTip; yes: boolean; from: number; until: number } | null = null;
+  /** What someone switched in the imagined household, until the next morning. */
+  private orders: (Order & { from: number; until: number })[] = [];
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
   constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; sources: Sources; clock?: () => number }) {
@@ -114,6 +119,7 @@ export class Engine {
     Object.assign(this.demo, { day, hour });
     this.shownAt = this.clock();
     this.answer = null;
+    this.orders = [];
   }
 
   /**
@@ -125,6 +131,32 @@ export class Engine {
     if (!tip?.asks || tip.id !== id) return false;
     this.answer = { tip: { ...tip, answer: yes ? 'yes' : null }, yes, from: now, until: yes ? endOf(tip) : Math.max(endOf(tip), nextLocalHour(now, 7)) };
     return true;
+  }
+
+  /** Answers a question in ordinary words. Orders reach the imagined household only, never a real device. */
+  ask(text: string, previous: Previous = {}): Reply {
+    const reply = answer(text, this.state(), this.weatherNow(), !!this.demo, previous), now = this.now();
+    if (reply.consent != null && !this.answerHeating(reply.heating!, reply.consent)) return { ...reply, say: 'Die vraag geldt niet meer. De verwarming blijft zoals hij is.', heating: null };
+    if (this.demo) for (const o of reply.orders) {
+      const from = now + o.delay * 60_000;
+      this.orders = [...this.orders.filter((x) => x.device !== o.device || x.room !== o.room), { ...o, from, until: o.kind === 'dishwasher' ? from + 2 * HOUR : nextLocalHour(from, 7) }];
+    }
+    return reply;
+  }
+
+  /** The imagined device after what someone switched. */
+  private switched(d: Device, now: number): Device {
+    const orders = this.orders.filter((o) => o.device === d.id && now >= o.from && now < o.until);
+    if (!orders.length) return d;
+    if (d.kind !== 'lights') {
+      const on = orders.at(-1)!.on;
+      return { ...d, report: { ...d.report, activity: d.kind === 'dishwasher' ? 'running' : on ? 'on' : 'off', power: undefined } };
+    }
+    const rooms = d.report.rooms?.map((r) => {
+      const o = orders.find((x) => x.room === r.id);
+      return !o || o.on === r.on ? r : { ...r, on: o.on, watts: o.on ? LAMP_WATTS : 0, since: o.on ? o.from : null };
+    }) ?? [];
+    return { ...d, report: { ...d.report, activity: rooms.some((r) => r.on) ? 'on' : 'off', rooms, power: { value: rooms.reduce((n, r) => n + r.watts, 0), quality: 'estimated' } } };
   }
 
   private answered(now: number) {
@@ -217,7 +249,7 @@ export class Engine {
 
     const runs = new Map(this.config.devices.map((d) => [d.id, d.run])), litres = new Map(this.config.devices.map((d) => [d.id, d.litres]));
     const order = [...Object.keys(RUNS), 'boiler'], rank = (d: Device) => (order.indexOf(d.kind) + 1 || 99);
-    const loads: Load[] = [...devices].sort((a, b) => rank(a) - rank(b)).flatMap((d) => {
+    const loads: Load[] = [...devices].sort((a, b) => rank(a) - rank(b)).flatMap((d): Load[] => {
       if (d.kind === 'boiler') {
         const { temperature, target, activity } = d.report;
         // without a fresh temperature nobody knows how long the hot water lasts, so there is no advice
@@ -226,7 +258,7 @@ export class Engine {
         return heat ? [{ id: 'boiler', name: d.name.toLowerCase(), ...heat, ready: true }] : [];
       }
       const run = runs.get(d.id) ?? RUNS[d.kind];
-      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
+      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, awake: d.kind === 'dryer', ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
     });
 
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
@@ -253,10 +285,10 @@ export class Engine {
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));
-    return devices.map((d) => ({ ...d, seen: d.seen && now, report: { ...d.report, ...(d.kind === 'heatpump' && d.report.target != null && { target: d.report.target + shift }), rooms: d.report.rooms?.map((r) => {
+    return devices.map((d) => this.switched({ ...d, seen: d.seen && now, report: { ...d.report, ...(d.kind === 'heatpump' && d.report.target != null && { target: d.report.target + shift }), rooms: d.report.rooms?.map((r) => {
       const hour = since.get(r.name);
       return { ...r, since: r.on && hour != null ? startOfDay(now) + hour * HOUR : null };
-    }) } }));
+    }) } }, now));
   }
 
   private money(now: number, prices: PriceSlot[], forecast: Forecast, perHour: number | null, exporting: boolean): Money {

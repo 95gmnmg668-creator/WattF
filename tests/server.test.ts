@@ -33,6 +33,7 @@ async function open(options: Parameters<typeof startWattf>[0]) {
   close = () => { server.closeAllConnections(); server.close(); };
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
+    base,
     get: async () => (await fetch(`${base}/api/state`)).json() as Promise<State>,
     put: (path: string, body: unknown, headers = {}) => fetch(base + path, { method: 'PUT', body: JSON.stringify(body), headers })
   };
@@ -77,6 +78,13 @@ describe('demo', () => {
     expect(engine.state().weather!.isDay).toBe(false);
     engine.show('zon', 18);
     expect(engine.now()).toBe(start);
+  });
+  it('answers a question over the network', async () => {
+    await example('mist', 17.5);
+    const post = (body: unknown, headers = {}) => fetch(`${app.base}/api/ask`, { method: 'POST', body: JSON.stringify(body), headers });
+    expect(await (await post({ text: 'kan de was aan?' })).json()).toMatchObject({ intent: 'when', say: expect.stringContaining('Liever') });
+    expect((await post({ text: '' })).status).toBe(400);
+    expect((await post({ text: 'hoi' }, { origin: 'http://ergens.nl' })).status).toBe(403);
   });
   it('keeps the last three hours, also just after midnight', async () => {
     for (const day of ['gewoon', null]) for (const hour of [0, 1.5, 13]) {

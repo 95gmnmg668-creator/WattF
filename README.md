@@ -35,6 +35,7 @@ Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/me
 | Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten, nog nooit met echte |
 | Hoeveel warm water er nog in de boiler zit | Geschat uit de gemeten temperatuur, 200 liter en een gemiddeld gebruik. Zet `litres` bij de boiler in `data/config.json` als die groter of kleiner is |
 | Besparing op de verwarming | Geschat voor een gemiddeld, goed geïsoleerd huis. WattF vraagt eerst of het een halve graad warmer of koeler mag. In de voorbeeldwoning doet een ja iets met de nagebootste verwarming, met echte apparaten is het alleen advies |
+| Vragen stellen | Typen of dicteren met het toetsenbord, vaste regels, geen taalmodel. Antwoorden komen uit dezelfde berekening als het scherm. Uitleg in [docs/spraak.md](docs/spraak.md) |
 | Apparaten bedienen | Zit er niet in. [docs/devices.md](docs/devices.md) beschrijft hoe het zou kunnen |
 
 ## Ontwikkelen

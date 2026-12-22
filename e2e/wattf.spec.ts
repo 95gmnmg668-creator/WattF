@@ -15,7 +15,7 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
   await day(page, 'Koud en mistig');
   await expect(page.getByText('Zeer dure piek tot 00:00')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Wacht met je / })).toBeVisible();
-  await expect(page.locator('.versus').first()).toContainText('€1,99');
+  await expect(page.locator('.versus').first()).toContainText('€2,98');
   await expect(page.locator('[data-band="zeer-duur"]').first()).toBeAttached();
 });
 
@@ -177,6 +177,27 @@ test('asks before the heating changes, and takes no for an answer', async ({ pag
   await expect(heading).toHaveText(/^Het wordt van \d\d:00 tot \d\d:00 een halve graad warmer\.$/);
   await page.getByRole('button', { name: 'Toch niet' }).click();
   await expect(heading).not.toContainText('halve graad');
+});
+
+test('answers a typed question, and asks before the heating changes', async ({ page }) => {
+  await day(page, 'Koud en mistig');
+  await page.getByRole('button', { name: 'Vraag iets' }).click();
+  const heading = page.locator('.advice').getByRole('heading');
+  await page.getByRole('textbox', { name: 'Je vraag' }).fill('kan de was nu aan');
+  await page.keyboard.press('Enter');
+  await expect(heading).toHaveText(/^Liever .* De was kost nu /);
+  await page.getByRole('button', { name: 'Waarom?' }).click();
+  await expect(heading).toContainText('per kilowattuur');
+  const say = async (text: string) => { await page.getByRole('textbox', { name: 'Je vraag' }).fill(text); await page.getByRole('button', { name: 'Vraag', exact: true }).click(); };
+  await say('kan het wat zuiniger');
+  await expect(heading).toHaveText(/Mag het .* een halve graad koeler\?$/);
+  await page.getByRole('button', { name: 'Ja', exact: true }).click();
+  await expect(heading).toHaveText(/^Goed, zo doe ik het/);
+  await expect(page.getByRole('button', { name: 'Ja', exact: true })).toHaveCount(0);
+  await say('alle lichten uit');
+  await expect(page.locator('.window.lit')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(heading).toHaveText(/^Wacht met je /);
 });
 
 test('says so when WattF stops answering', async ({ page }) => {

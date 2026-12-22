@@ -3,6 +3,7 @@ import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { at, capital, clock, euro, list, moment, period } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { HeatingTip, Plan, State } from '../../shared/types.ts';
+import { Ask } from './Ask.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
@@ -56,7 +57,8 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
   };
 }
 
-export function Now({ state, seen, see, answer }: { state: State; answer: (id: string, yes: boolean) => void } & Seen) {
+export function Now({ state, seen, see, answer, refresh }: { state: State; answer: (id: string, yes: boolean) => void; refresh: () => void } & Seen) {
+  const [asking, setAsking] = useState(false);
   const { plan, heating, now, lights, money } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState<string | null>(storage.read);
   const close = () => { storage.write(today); setClosed(today); };
@@ -78,6 +80,8 @@ export function Now({ state, seen, see, answer }: { state: State; answer: (id: s
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
+      <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <section className="advice">
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
@@ -105,7 +109,7 @@ export function Now({ state, seen, see, answer }: { state: State; answer: (id: s
             <button type="button" onClick={close}>{plan.mood === 'use' ? 'Mooi' : 'Regel ik'}</button>
           </div>
         )}
-      </section>
+      </section></>}
       <p className="source">{source(state)}</p>
     </div>
   );

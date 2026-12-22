@@ -95,6 +95,8 @@ export interface Load {
   hours: number;
   /** Stands ready to be started. */
   ready?: boolean;
+  /** Only while someone is awake to notice trouble: it has to run between 07:00 and 23:00. */
+  awake?: boolean;
   /** Last moment at which it may start. */
   latest?: number;
   /** Energy it takes when started at another moment, compared with now. */

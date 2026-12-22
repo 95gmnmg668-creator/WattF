@@ -36,6 +36,7 @@ export function useWattf() {
     state, lost,
     change: (patch: Partial<Settings>) => void run('/api/settings', patch),
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
+    refresh: () => void run('/api/state'),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }

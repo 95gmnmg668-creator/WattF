@@ -110,6 +110,19 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .answer { display: flex; gap: 0.625rem; }
 .answer button { flex: 1; height: 3rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.16); font-weight: 600; }
 .answer button:first-child:not(:last-child) { background: #eceef2; color: #16181d; }
+.asker { position: absolute; z-index: 1; top: 0.75rem; right: 0.75rem; width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.75); background: rgb(255 255 255 / 0.09); }
+.asker svg, .ask .close svg { width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ask header { display: flex; align-items: center; justify-content: space-between; font-size: 1.125rem; font-weight: 600; }
+.ask .close { flex: none; width: 2.75rem; height: 2.75rem; margin-right: -0.625rem; display: grid; place-items: center; }
+.ask h1.long { font-size: 1.5rem; line-height: 1.2; }
+.ask .said { margin-bottom: -0.75rem; color: rgb(255 255 255 / 0.75); }
+.ask form { display: flex; gap: 0.5rem; }
+/* below 16 px an iPhone zooms in on the field */
+.ask input { flex: 1; min-width: 0; height: 3rem; padding: 0 0.875rem; border: 0; border-radius: 0.625rem; background: rgb(255 255 255 / 0.16); color: #fff; font-size: max(16px, 1rem); }
+.ask input::placeholder { color: rgb(255 255 255 / 0.65); }
+.ask form button { height: 3rem; padding: 0 1rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-weight: 600; }
+.ask .tries { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ask .tries button { min-height: 2.75rem; padding: 0 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.09); }
 .source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
 
 .devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }

@@ -6,6 +6,7 @@ import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
 import { HOUR, localHour } from '../shared/time.ts';
 import type { Device, Settings, State, WeatherHour } from '../shared/types.ts';
+import type { Previous, Reply } from '../shared/voice/answer.ts';
 import recorded from './devices.json';
 
 interface Live { made: number; litres?: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
@@ -57,6 +58,8 @@ export const places = {
     engine = start(null, null);
   }
 };
+
+export const ask = async (text: string, previous: Previous): Promise<Reply> => (await engine).ask(text, previous);
 
 export async function request(path: string, body?: unknown): Promise<State> {
   let e = await engine;
