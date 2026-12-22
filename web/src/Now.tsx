@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
-import { at, capital, clock, euro, list, moment } from '../../shared/format.ts';
+import { at, capital, clock, euro, list, moment, period } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
-import type { Plan, State } from '../../shared/types.ts';
+import type { HeatingTip, Plan, State } from '../../shared/types.ts';
 import { Dial, type Seen } from './Dial.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
@@ -47,8 +47,17 @@ const storage = {
   write: (day: string) => { try { localStorage.setItem('wattf-licht', day); } catch { /* not kept */ } }
 };
 
-export function Now({ state, seen, see }: { state: State } & Seen) {
-  const { plan, now, lights, money } = state, { group } = plan, today = localDate(now);
+/** The question about the heating, or what was agreed. `then` is about the cooler hours after the warmer ones. */
+function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { title: string; then: string } {
+  const first = warm ?? rest!, how = `${period(first, now)} een halve graad ${warm ? 'warmer' : 'koeler'}`;
+  return {
+    title: answer ? `Het wordt ${how}.` : asks ? `Mag het ${how}?` : `Zet de verwarming ${how}.`,
+    then: warm && rest ? `${capital(period(rest, now))} een halve graad koeler. ` : ''
+  };
+}
+
+export function Now({ state, seen, see, answer }: { state: State; answer: (id: string, yes: boolean) => void } & Seen) {
+  const { plan, heating, now, lights, money } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState<string | null>(storage.read);
   const close = () => { storage.write(today); setClosed(today); };
 
@@ -56,10 +65,13 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
   const note = lights && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
   const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
-  const tips = plan.peak?.active && plan.mood === 'wait' ? [...general, ...plan.tips] : [...plan.tips, ...general];
-  const [turned, turn] = useState(0), tip = tips[turned % tips.length] ?? null;
+  const own = [...plan.tips, ...(heating ? ['heating' as const] : [])];
+  const tips = !plan.tips.length || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
+  const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
+  const tip = shown === 'heating' ? null : shown, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now);
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
-  const rows = later == null || laterAt == null || price == null ? []
+  const rows = warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+    : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
@@ -70,8 +82,15 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>
-        <h1>{!tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
+        <h1>{words ? words.title : !tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
         {tip && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. {tip.id === 'boiler' ? 'Tot dan heb je naar schatting genoeg warm water.' : 'Nu mag ook.'}</p>}
+        {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.answer ? 'Je hebt ja gezegd.' : warmth.asks && 'Zonder ja verandert er niets.'}</p>}
+        {warmth?.asks && (
+          <div className="answer">
+            {!warmth.answer && <button type="button" onClick={() => answer(warmth.id, true)}>Ja</button>}
+            <button type="button" onClick={() => answer(warmth.id, false)}>{warmth.answer ? 'Toch niet' : 'Nee'}</button>
+          </div>
+        )}
         {money.perHour == null && <p>De meter is niet bereikbaar, dus wat het nu kost weet ik niet.</p>}
         {rows.map((r) => (
           <div key={r.label} className="versus">
@@ -79,7 +98,7 @@ export function Now({ state, seen, see }: { state: State } & Seen) {
             <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
-        {note && !tip && (
+        {note && !shown && (
           <div className="note">
             <strong>{list(note.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>
             <p>{plan.mood === 'use' ? 'Vandaag mag het. De zon betaalt.' : `Al ${note.hours} uur. ${JOKES[note.hours % JOKES.length]}`}</p>

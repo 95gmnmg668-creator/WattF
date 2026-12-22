@@ -104,6 +104,27 @@ export interface Load {
 /** The cheapest moment for a device that has something to do. Starting right away always remains possible. */
 export interface Tip { id: string; name: string; now: number; later: number; at: number; price: number; gain: number }
 
+/**
+ * A question about the heating: a little warmer in one period, a little cooler in a later one. Nothing changes until
+ * someone says yes, and a yes only holds for exactly these hours.
+ */
+export interface HeatingTip {
+  id: string;
+  /** Temperature the thermostat is set to. */
+  target: number;
+  warm: { start: number; end: number } | null;
+  rest: { start: number; end: number } | null;
+  /** Expected cost of heating until the last known price, as usual and with this plan. */
+  usual: number;
+  cost: number;
+  gain: number;
+  /** Average price per kWh of heating as usual. */
+  price: number;
+  /** false when WattF cannot operate the heating, so that it is only advice. */
+  asks: boolean;
+  answer: 'yes' | null;
+}
+
 export interface Advice {
   id: string;
   name: string;
@@ -169,6 +190,7 @@ export interface State {
   outlook: WeatherHour[];
   money: Money;
   plan: Plan;
+  heating: HeatingTip | null;
   devices: Device[];
   /** Watts through the meter: from the grid is positive, back to the grid negative. */
   net: number | null;

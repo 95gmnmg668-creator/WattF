@@ -106,6 +106,9 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .versus i { grid-column: 1 / -1; height: 0.5rem; }
 .note { padding: 0.875rem 1rem; border-radius: 0.875rem; background: rgb(255 255 255 / 0.09); }
 .note button { height: 2.75rem; margin-top: 0.5rem; padding: 0 0.875rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-size: 0.9375rem; font-weight: 600; }
+.answer { display: flex; gap: 0.625rem; }
+.answer button { flex: 1; height: 3rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.16); font-weight: 600; }
+.answer button:first-child:not(:last-child) { background: #eceef2; color: #16181d; }
 .source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
 
 .devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }

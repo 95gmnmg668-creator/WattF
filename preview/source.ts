@@ -61,6 +61,10 @@ export const places = {
 export async function request(path: string, body?: unknown): Promise<State> {
   let e = await engine;
   if (path === '/api/settings') settings.update(body as Partial<Settings>);
+  if (path === '/api/heating') {
+    const { id, yes } = body as { id: string; yes: boolean };
+    e.answerHeating(id, yes);
+  }
   if (path === '/api/demo') {
     const { day, hour } = body as { day: string | null; hour: number | null };
     e.show(day && day in EXAMPLES ? day : fresh() ? null : 'zon', hour);

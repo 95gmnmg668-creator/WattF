@@ -11,6 +11,8 @@ import { EXAMPLES } from './sim/house.ts';
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
 const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...string[]]).nullable(), hour: z.number().min(0).max(23.99).nullable() }).strict();
 
+const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
+
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
 export function isLocalName(host: string | undefined, extra = (process.env.WATTF_HOSTS ?? '').split(',')): boolean {
   const name = (host ?? '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
@@ -41,7 +43,7 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
       if (!isHome((req.socket.remoteAddress ?? '.').replace(/^::ffff:/, ''))) return json(403, { error: 'Alleen vanaf je eigen netwerk' });
       if (!isLocalName(req.headers.host)) return json(403, { error: 'Onbekend adres' });
       if (path === '/api/state' && req.method === 'GET') { asked?.(); return json(200, engine.state()); }
-      if ((path === '/api/settings' || path === '/api/demo') && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating'].includes(path) && req.method === 'PUT') {
         const origin = req.headers.origin;
         if (origin && new URL(origin).host !== req.headers.host) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
@@ -50,6 +52,12 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
           const patch = settingsPatch.safeParse(body);
           if (!patch.success) return json(400, { error: z.prettifyError(patch.error) });
           engine.settings.update(patch.data);
+        } else if (path === '/api/heating') {
+          const answer = heatingAnswer.safeParse(body);
+          if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });
+          if (!answer.success) return json(400, { error: z.prettifyError(answer.error) });
+          // an answer to an older question changes nothing: the screen then simply shows the current one
+          engine.answerHeating(answer.data.id, answer.data.yes);
         } else {
           const patch = demoPatch.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });

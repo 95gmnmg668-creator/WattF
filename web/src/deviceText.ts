@@ -1,5 +1,5 @@
 import { COOLED } from '../../shared/boiler.ts';
-import { at, clock, degrees, euro, moment, watts } from '../../shared/format.ts';
+import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
 import type { Activity, Device, Kind, State } from '../../shared/types.ts';
 
 const ACTIVITY: Record<Activity, string> = { on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
@@ -58,6 +58,10 @@ export function details(d: Device, state: State): [string, string][] {
     add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));
   }
   add('Advies', d.kind === 'boiler' && d.availability === 'live' && report.temperature != null && report.target != null && report.target - report.temperature < COOLED && 'Water is nog warm, opwarmen hoeft niet');
+  if (d.kind === 'heatpump' && state.heating) {
+    const { warm, rest, answer } = state.heating, both = [warm && `${period(warm, state.now)} een halve graad warmer`, rest && `${period(rest, state.now)} een halve graad koeler`].filter((s) => s != null);
+    add(answer ? 'Met jouw toestemming' : 'Advies', capital(both.join(', ')));
+  }
   add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));

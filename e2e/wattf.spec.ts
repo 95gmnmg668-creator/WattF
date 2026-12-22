@@ -163,6 +163,18 @@ test('gives one tip at a time, with the best moment for the dishwasher', async (
   await expect(page.getByText(/^Dat scheelt €0,\d\d\. Tot dan heb je naar schatting genoeg warm water\.$/)).toBeVisible();
 });
 
+test('asks before the heating changes, and takes no for an answer', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  const heading = page.locator('.advice').getByRole('heading'), next = page.getByRole('button', { name: 'Volgende tip' });
+  const find = async (text: RegExp) => { for (let i = 0; i < 4 && !text.test(await heading.innerText()); i++) await next.click(); await expect(heading).toHaveText(text); };
+  await find(/^Mag het van \d\d:00 tot \d\d:00 een halve graad warmer\?$/);
+  await expect(page.getByText('Zonder ja verandert er niets.')).toBeVisible();
+  await page.getByRole('button', { name: 'Ja', exact: true }).click();
+  await expect(heading).toHaveText(/^Het wordt van \d\d:00 tot \d\d:00 een halve graad warmer\.$/);
+  await page.getByRole('button', { name: 'Toch niet' }).click();
+  await expect(heading).not.toContainText('halve graad');
+});
+
 test('says so when WattF stops answering', async ({ page }) => {
   await page.route('**/api/state', (r) => r.abort());
   await expect(page.getByRole('alert')).toHaveText('WattF antwoordt niet. Dit zijn oude gegevens.', { timeout: 8000 });

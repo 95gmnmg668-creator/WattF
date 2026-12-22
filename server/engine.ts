@@ -1,14 +1,15 @@
-import { HOUR, localDate, localHour, startOfDay } from '../shared/time.ts';
+import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared/time.ts';
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
+import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Device, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Device, HeatingTip, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Hub } from './hub.ts';
 import type { SettingsStore } from './settings.ts';
-import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, houseAt, typicalUse, type HouseState } from './sim/house.ts';
+import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
 import type { PriceResult } from './sources/prices.ts';
 
 /** One run of an appliance. Typical amounts; set your own in data/config.json. */
@@ -36,6 +37,9 @@ export class Engine {
   private tried = { prices: 0, weather: 0 };
   private clock: () => number;
   private shownAt = 0;
+  /** What someone said to the question about the heating, and until when that holds. Forgotten when WattF restarts. */
+  private answer: { tip: HeatingTip; yes: boolean; from: number; until: number } | null = null;
+  private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
   constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; sources: Sources; clock?: () => number }) {
     this.demo = options.demo ? { day: null, hour: null } : null;
@@ -107,6 +111,42 @@ export class Engine {
     if (!this.demo) return;
     Object.assign(this.demo, { day, hour });
     this.shownAt = this.clock();
+    this.answer = null;
+  }
+
+  /**
+   * Answers the question about the heating. Only the imagined heating listens: no real device is ever operated.
+   * false when this is not, or no longer, the question on the screen.
+   */
+  answerHeating(id: string, yes: boolean): boolean {
+    const tip = this.state().heating, now = this.now();
+    if (!tip?.asks || tip.id !== id) return false;
+    this.answer = { tip: { ...tip, answer: yes ? 'yes' : null }, yes, from: now, until: yes ? endOf(tip) : Math.max(endOf(tip), nextLocalHour(now, 7)) };
+    return true;
+  }
+
+  private answered(now: number) {
+    // an example day starts over at midnight
+    if (this.answer && (now >= this.answer.until || now < this.answer.from)) this.answer = null;
+    return this.answer;
+  }
+
+  private heating(now: number, prices: PriceSlot[], forecast: Forecast, sky: Map<number, WeatherHour>): HeatingTip | null {
+    const said = this.answered(now);
+    if (said) return said.yes ? said.tip : null;
+    const pump = this.hub.devices().find((d) => d.kind === 'heatpump');
+    if (pump?.availability !== 'live' || pump.report.temperature == null || pump.report.target == null) return null;
+    const first = Math.floor(now / HOUR) * HOUR + HOUR, slots = [];
+    for (let at = first; at < first + 24 * HOUR; at += HOUR) {
+      const slot = slotAt(prices, at), weather = sky.get(at);
+      if (!slot?.known || !weather) break;
+      slots.push({ slot, weather, at });
+    }
+    const hours = slots.map(({ slot, weather, at }) => { const flow = forecast(at); return { start: at, buy: slot.buy, sell: slot.sell, use: Math.max(0.1, flow.use - heating(weather.temperature)), sun: flow.sun }; });
+    const input = { hours, outside: slots.map((s) => s.weather.temperature), radiation: slots.map((s) => s.weather.radiation), inside: pump.report.temperature, target: pump.report.target };
+    const key = JSON.stringify(input);
+    if (this.heatingPlan?.key !== key) this.heatingPlan = { key, tip: planHeating(input) };
+    return this.heatingPlan.tip && { ...this.heatingPlan.tip, asks: !!this.demo, answer: null };
   }
 
   now(): number {
@@ -175,13 +215,15 @@ export class Engine {
     });
 
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
-    const contract = findContract(settings.contract), year = yearOf(now);
+    const contract = findContract(settings.contract), year = yearOf(now), plan = makePlan(now, prices, forecast, loads, settings);
+    const heat = this.heating(now, prices, forecast, sky);
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
       prices, weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
-      plan: makePlan(now, prices, forecast, loads, settings), devices,
+      // with sun to spare there is something better to say
+      plan, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
@@ -194,8 +236,9 @@ export class Engine {
     const devices = this.hub.devices();
     if (!this.demo) return devices;
     // the imagined household knows since when its lamps are on, a real bridge does not tell
+    const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));
-    return devices.map((d) => ({ ...d, seen: d.seen && now, report: { ...d.report, rooms: d.report.rooms?.map((r) => {
+    return devices.map((d) => ({ ...d, seen: d.seen && now, report: { ...d.report, ...(d.kind === 'heatpump' && d.report.target != null && { target: d.report.target + shift }), rooms: d.report.rooms?.map((r) => {
       const hour = since.get(r.name);
       return { ...r, since: r.on && hour != null ? startOfDay(now) + hour * HOUR : null };
     }) } }));

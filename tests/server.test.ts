@@ -97,6 +97,36 @@ describe('demo', () => {
       expect(advised({ report: { activity: 'running', temperature: 41, target: 50 } })).toBe(false);
     } finally { Reflect.deleteProperty(engine.hub, 'devices'); }
   });
+  it('leaves the heating alone until someone says yes, and only for the hours that were asked', async () => {
+    const target = (s: State) => s.devices.find((d) => d.kind === 'heatpump')!.report.target;
+    const say = async (id: string, yes: boolean) => (await app.put('/api/heating', { id, yes })).json() as Promise<State>;
+    const { engine } = running!, asked = await example('gewoon', 8.5), tip = asked.heating!;
+    expect(tip).toMatchObject({ asks: true, answer: null, target: 19.5 });
+    const during = (ms: number) => { const start = engine.now(); engine.now = () => ms; try { return target(engine.state()); } finally { Reflect.deleteProperty(engine, 'now'); expect(engine.now()).toBeGreaterThanOrEqual(start); } };
+    const { warm, rest } = tip;
+    // nobody answered, someone answered another question, or someone said no
+    expect(during(warm!.start)).toBe(19.5);
+    expect((await say('oud', true)).heating).toMatchObject({ answer: null });
+    expect(during(warm!.start)).toBe(19.5);
+    expect((await say(tip.id, false)).heating).toBeNull();
+    expect(during(warm!.start)).toBe(19.5);
+
+    await example('gewoon', 8.5);
+    const agreed = await say(tip.id, true);
+    expect(agreed.heating).toMatchObject({ id: tip.id, answer: 'yes' });
+    expect(target(agreed)).toBe(19.5);
+    expect(during(warm!.start)).toBe(20);
+    expect(during(rest!.start)).toBe(19);
+    // changing your mind puts everything back
+    expect((await say(tip.id, false)).heating).toBeNull();
+    expect(during(warm!.start)).toBe(19.5);
+
+    await example('gewoon', 8.5);
+    await say(tip.id, true);
+    expect(during(rest!.end)).toBe(19.5);
+    expect(running!.fake!.requests.filter((r) => r.device === 'homeassistant').every((r) => r.method === 'GET')).toBe(true);
+    expect((await app.put('/api/heating', { id: tip.id })).status).toBe(400);
+  });
   it('keeps devices without a connection unknown', async () => {
     expect((await app.get()).devices.find((d) => d.id === 'airfryer')).toMatchObject({ availability: 'unlinked', report: {}, seen: null });
   });
