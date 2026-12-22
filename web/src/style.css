@@ -17,17 +17,28 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .dark[data-sky='fog'] { --sky: #3a4147; --ground: #23282c; --hill: #474f55; --front: #8f979c; --side: #7b8388; --roof: #5e504d; --panel: #2b3236; --tree: #4a5653; --glass: #505a60; }
 .dark[data-sky='rain'] { --sky: #22303e; --ground: #131d27; --hill: #2a3a49; --front: #8795a1; --side: #6c7a87; --roof: #523c3a; --panel: #14202b; --tree: #2a423f; --glass: #34444f; }
 .dark[data-sky='snow'] { --sky: #33424f; --ground: #1b2631; --hill: #566775; --front: #a9b4bd; --side: #8c99a4; --roof: #e2e9ee; --panel: #2a3947; --tree: #4d6467; --glass: #46555f; }
-.sky { position: absolute; z-index: -1; inset: 0; overflow: hidden; background: var(--sky); }
+.sky, .air { position: absolute; inset: 0; overflow: hidden; }
+.sky { z-index: -3; background: var(--sky); }
+.air { z-index: -1; }
 .layer { position: absolute; inset: 0; width: 100%; height: 100%; }
 .layer { fill: #fff; will-change: opacity; }
 .clouds { fill: #fff; }
 .depth { opacity: 0.1; }
 .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .depth { opacity: 0.15; }
 .fog { fill: rgb(255 255 255 / 0.045); }
+/* solid clouds hide the stars behind them */
+@supports (color: color-mix(in srgb, #fff 10%, #000)) {
+  .dark .depth, .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .depth { opacity: 1; }
+  .clouds { fill: color-mix(in srgb, #fff 10%, var(--sky)); }
+  .close .clouds { fill: color-mix(in srgb, #fff 17%, var(--sky)); }
+  .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .clouds { fill: color-mix(in srgb, #fff 15%, var(--sky)); }
+  .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .close .clouds { fill: color-mix(in srgb, #fff 24%, var(--sky)); }
+}
 .specks { fill: #fff; }
 .specks path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 /* behind everything on the screen, in front of the sky */
 .dial .scene { position: absolute; z-index: -1; inset: 0; overflow: visible; pointer-events: none; }
+.dial .heaven { z-index: -2; }
 .sun { fill: var(--sun, #ffd980); }
 .moon { fill: #e9edf6; }
 .hill { fill: var(--hill); }
@@ -49,7 +60,7 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
   .scene :not(.specks *) { transition: fill 0.9s ease, stroke 0.9s ease; }
   .scene .specks { transition: opacity 0.9s ease; }
   .scene :is(.sun, .moon) { transition: transform 0.9s ease-out, opacity 0.9s ease, fill 0.9s ease; }
-  .layer { transition: opacity 0.9s ease; }
+  .layer { transition: opacity 0.9s ease, fill 0.9s ease; }
   .dial path[data-band] { transition: opacity 0.25s; }
 }
 .below { display: none; }
@@ -70,6 +81,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .middle { position: absolute; inset: 23%; border-radius: 50%; }
 .dial text { fill: #fff; text-anchor: middle; font-weight: 500; }
 .dial .hours { fill: rgb(255 255 255 / 0.55); }
+.dial .hours path { stroke: rgb(255 255 255 / 0.3); stroke-width: 2; }
 .dial .hours text { fill: inherit; font-size: 18px; font-weight: 400; }
 .dial .hand text { fill: #14161b; font-size: 21px; font-weight: 700; }
 .dial .time { font-size: 23px; font-weight: 500; font-variant-numeric: tabular-nums; }

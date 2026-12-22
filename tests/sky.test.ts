@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR } from '../shared/time.ts';
 import type { State } from '../shared/types.ts';
-import { coverOf, lookOutside, momentAt } from '../web/src/Sky.tsx';
+import { coverOf, lookOutside, momentAt, starlight } from '../web/src/Sky.tsx';
 import { coverFrom } from '../server/sources/weather.ts';
 import { at, weather } from './helpers.ts';
 
@@ -37,6 +37,12 @@ describe('how much of the sky is covered', () => {
   };
   it('tells light, half and heavy cloud apart', () => {
     expect([0.1, 0.3, 0.6, 0.95].map((c) => look(3, c))).toEqual([[0.1, 'clear'], [0.3, 'clear'], [0.6, 'partly'], [0.95, 'cloudy']]);
+  });
+  it('shows no stars or moon by day, in fog or on a cloudy night', () => {
+    const stars = (hour: number, code: number, cover: number) => starlight({ ...live(hour), weather: { ...live(hour).weather!, code, cover } });
+    expect([stars(22, 3, 1), stars(22, 3, 0.9), stars(22, 45, 0), stars(12, 0, 0)]).toEqual([0, 0, 0, 0]);
+    expect(stars(22, 0, 0)).toBe(1);
+    expect(stars(22, 2, 0.7)).toBeCloseTo(0.5);
   });
   it('falls back on the weather code', () => {
     expect([0, 1, 2, 3].map((code) => look(code))).toEqual([[0, 'clear'], [0.25, 'clear'], [0.6, 'partly'], [1, 'cloudy']]);

@@ -50,6 +50,13 @@ export function lookOutside({ weather, now, low }: Moment): Look {
   return code >= 45 ? 'fog' : cover >= 0.85 ? 'cloudy' : low ? 'low' : cover >= 0.4 ? 'partly' : 'clear';
 }
 
+/** How well the stars and the moon can be seen, from 0 to 1. Under a cloudy sky or in fog there are none. */
+export function starlight(moment: Moment): number {
+  const code = moment.weather?.code ?? 0;
+  if (lookOutside(moment) !== 'night' || code === 45 || code === 48) return 0;
+  return Math.min(1, Math.max(0, (0.9 - coverOf(moment.weather)) / 0.4));
+}
+
 interface Cloud { x: number; y: number; w: number }
 
 /** Each group appears when the sky is covered more than `from`, so light, half and heavy cloud all look different. */
@@ -78,12 +85,16 @@ const Fog = memo(({ on }: { on: boolean }) => (
 export function Sky({ moment }: { moment: Moment }) {
   const look = lookOutside(moment), code = moment.weather?.code ?? 0, fog = code === 45 || code === 48, cover = moment.weather && !fog ? coverOf(moment.weather) : 0;
   return (
-    <div className="sky" aria-hidden="true" data-look={look} data-cover={Math.round(cover * 100)}>
-      {/* clouds at the same depth melt into one flat shape */}
-      {[0, 1].map((depth) => (
-        <div key={depth} className="layer depth">{CLOUDS.map(({ from }, i) => i % 2 === depth && <Clouds key={from} group={i} on={cover > from} />)}</div>
-      ))}
-      <Fog on={fog} />
-    </div>
+    <>
+      <div className="sky" aria-hidden="true" data-look={look} data-cover={Math.round(cover * 100)} />
+      {/* in front of the stars, which the clock draws */}
+      <div className="air" aria-hidden="true">
+        {/* clouds at the same depth melt into one flat shape */}
+        {[0, 1].map((depth) => (
+          <div key={depth} className={`layer depth ${depth ? 'close' : ''}`}>{CLOUDS.map(({ from }, i) => i % 2 === depth && <Clouds key={from} group={i} on={cover > from} />)}</div>
+        ))}
+        <Fog on={fog} />
+      </div>
+    </>
   );
 }

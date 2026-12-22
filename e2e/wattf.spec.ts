@@ -155,7 +155,7 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
         const box = document.querySelector('.tablet')!.getBoundingClientRect();
         // the sky and the landscape are decoration that runs off the edge on purpose
         const wide = [...document.querySelectorAll('.row')].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
-        return wide + [...document.querySelectorAll('.tablet *')].filter((e) => !e.closest('.sky, .scene')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
+        return wide + [...document.querySelectorAll('.tablet *')].filter((e) => !e.closest('.sky, .air, .scene')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
       });
       expect(outside).toBe(0);
     }

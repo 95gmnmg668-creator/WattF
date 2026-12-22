@@ -121,7 +121,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
           const mark = i + 1, [x, y] = point(mark, 246).split(' '), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
           if (away < 0.8) return null;
-          return mark % 3 ? <circle key={mark} cx={x} cy={y} r="2" /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
+          return mark % 3 ? <path key={mark} d={`M${point(mark, 240)}L${point(mark, 252)}`} /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
         })}</g>
         <g className="hand">
           <path d={`M${point(hour, INNER - 10)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
