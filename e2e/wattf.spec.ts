@@ -47,8 +47,7 @@ test('reads like an ordinary clock', async ({ page }) => {
 });
 
 test('shows stars only while it is dark', async ({ page }) => {
-  await day(page, 'Gewone dag');
-  await page.getByRole('slider').fill('23');
+  await day(page, 'Nacht');
   await expect(page.locator('.stars')).toBeVisible();
   await page.getByRole('slider').fill('12');
   await expect(page.locator('.stars')).toHaveCount(0);

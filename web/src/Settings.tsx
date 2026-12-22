@@ -11,6 +11,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
   const { settings: s, contract, demo } = state;
   return (
     <div className="settings">
+      {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
       <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh.` : 'Elk uur dezelfde prijs.'}>
         <select aria-label="Energiecontract" value={s.contract} onChange={(e) => change({ contract: e.target.value })}>
           {CONTRACTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -34,7 +35,6 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
       <Row name="Vaatwasser klaar voor" note="WattF raadt geen later moment aan.">
         <Choice name="Vaatwasser klaar voor" value={s.dishwasherReady} pick={(dishwasherReady) => change({ dishwasherReady })} options={[{ value: 7, label: '07:00' }, { value: 17, label: '17:00' }, { value: null, label: 'Maakt niet uit' }]} />
       </Row>
-      {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
     </div>
   );
