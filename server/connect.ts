@@ -122,7 +122,16 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
       const token = await withButton('HomeWizard', async () => z.object({ token: z.string() }).parse(await localJson(`${baseUrl(host, 'https')}/api/user`, { method: 'POST', headers: { 'x-api-version': '2' }, body: { name: 'local/wattf' } })).token);
       return { type: 'homewizard', host, token };
     }
-    case 'solaredge': return { type: 'solaredge', host: await address('de omvormer'), port: 1502, unit: 1 };
+    case 'solaredge': {
+      const link = { type: 'solaredge' as const, host: await address('de omvormer'), unit: 1 };
+      // inverters with a display use 502 unless someone changed it
+      try {
+        await createAdapter({ ...link, port: 1502 }, tokens).read();
+        return { ...link, port: 1502 };
+      } catch (e) {
+        return await createAdapter({ ...link, port: 502 }, tokens).read().then(() => ({ ...link, port: 502 }), () => { throw e; });
+      }
+    }
     case 'hue': { const host = await address('de Hue Bridge'); return { type: 'hue', host, key: await pairHue(host) }; }
     case 'daikin': return { type: 'daikin', host: await address('de airco') };
     case 'playstation': return { type: 'playstation', host: await address('de PlayStation'), port: 9302 };

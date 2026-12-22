@@ -29,6 +29,18 @@ Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen
 
 Sleutels komen in `data/`. Deel die map met niemand.
 
+## SolarEdge verbreekt de verbinding
+
+Het adres klopt dan, maar de omvormer weigert het gesprek. Welke oorzaak het is, valt van buiten niet te zien. Loop dit op volgorde na:
+
+1. **Leest iets anders de omvormer al uit?** Denk aan Home Assistant, een laadpaal of een thuisbatterij. [SolarEdge staat maar één verbinding toe](https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf). Stop het andere programma en wacht ruim twee minuten.
+2. **Zit de omvormer met een netwerkkabel aan je router?** SolarEdge ondersteunt Modbus TCP alleen via de kabel, niet via wifi.
+3. **Zet Modbus TCP uit en weer aan.** Dat hielp [een andere gebruiker](https://community.home-assistant.io/t/solaredge-modbus-multi-switching-from-wifi-to-lan-doesnt-connect-anymore/835229) na een update. Met scherm: *Communication*, *LAN Conf*, *Modbus TCP*. Zonder scherm: *Site Communication*, *Modbus TCP*, in het menu dat je installateur gebruikt. [Home Assistant beschrijft](https://www.home-assistant.io/integrations/solaredge_modbus/) hoe je daar komt.
+
+Verander in dat menu niets anders, want er staan ook instellingen voor het stroomnet. Kom je er niet in of twijfel je, vraag je installateur dan om Modbus TCP aan te zetten.
+
+Probeer het overdag, als de panelen stroom leveren.
+
 ## Als het niet lukt
 
 Staat er *Koppeling nakijken* bij een apparaat, tik het dan aan. Onder *Let op* staat wat er mis is. *Waarschijnlijk uit* betekent alleen dat het apparaat niet antwoordt.

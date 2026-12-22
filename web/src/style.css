@@ -71,7 +71,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .row { min-height: 5.75rem; padding: 0.75rem 0; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid var(--line); }
 .row strong { font-size: 1.25rem; font-weight: 600; }
 .row p, .controls > span { color: var(--soft); }
-.controls { flex: none; max-width: 60%; display: flex; gap: 0.75rem; }
+.controls { flex: none; max-width: 66%; display: flex; gap: 0.75rem; }
 .controls .field { width: 8rem; }
 select { min-width: 13rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
@@ -113,5 +113,6 @@ select { min-width: 13rem; }
   .row { flex-direction: column; align-items: stretch; gap: 0.75rem; }
   .controls { max-width: none; }
   .choice { flex: 1; flex-wrap: wrap; }
-  .choice button { flex: 1; }
+  .choice button { flex: 1 0 auto; min-width: 0; padding: 0 0.75rem; }
+  .controls > *, .demobar { min-width: 0; }
 }

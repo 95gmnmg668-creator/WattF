@@ -6,7 +6,7 @@ const SILENT = /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|EHOSTDOWN|ETIMEDOUT|ENETUNR
 export function problemIn(error: unknown): string | null {
   if (error instanceof z.ZodError || error instanceof SyntaxError) return 'Onbekend antwoord. Klopt het adres?';
   const text = error instanceof Error ? `${(error as NodeJS.ErrnoException).code ?? ''} ${error.message} ${error.cause instanceof Error ? error.cause.message : ''}` : String(error);
-  if (/hangt op/.test(text)) return 'De omvormer verbreekt de verbinding. Mogelijk is er al een ander programma mee verbonden.';
+  if (/hangt op/.test(text)) return 'De omvormer verbreekt de verbinding. Kijk in docs/aansluiten.md bij SolarEdge.';
   if (/geen lokale verbinding/.test(text)) return 'Deze airco biedt geen lokale verbinding. Verbind hem via Home Assistant.';
   if (SILENT.test(text)) return null;
   if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'Dit adres bestaat niet';
