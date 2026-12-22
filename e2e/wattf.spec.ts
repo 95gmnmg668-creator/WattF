@@ -27,7 +27,7 @@ test('turns around on a sunny day', async ({ page }) => {
 
 test('moves through the day with the slider', async ({ page }) => {
   await day(page, 'Gewone dag');
-  await page.getByRole('slider').fill('21.5');
+  await page.locator('.demobar').getByRole('slider').fill('21.5');
   await expect(page.getByText('Kamer A en Kamer B hebben het licht nog aan.')).toBeVisible();
   await page.getByRole('button', { name: 'Regel ik' }).click();
   await expect(page.getByText('hebben het licht nog aan')).toHaveCount(0);
@@ -46,6 +46,24 @@ test('reads like an ordinary clock', async ({ page }) => {
   await expect(page.locator('.dial .hand')).toHaveAttribute('transform', /^rotate\(525 /);
 });
 
+test('shows what an hour costs under a finger that follows the ring', async ({ page }) => {
+  await day(page, 'Veel zon');
+  await expect(page.getByText('Geen piek, duurst om 19:00')).toBeVisible();
+  const box = (await page.locator('.dial').boundingBox())!, time = page.locator('.dial .time');
+  const to = (hour: number) => page.mouse.move(box.x + box.width / 2 + Math.sin((hour * Math.PI) / 6) * box.width * 0.37, box.y + box.height / 2 - Math.cos((hour * Math.PI) / 6) * box.width * 0.37);
+  await to(3.5);
+  await page.mouse.down();
+  await expect(time).toHaveText('15:00 tot 16:00');
+  for (const hour of [5, 6, 7.5]) await to(hour);
+  await expect(time).toHaveText('19:00 tot 20:00');
+  await expect(page.locator('.dial')).toContainText('Je stroom kost dan');
+  // past the last hour it stays there, instead of starting again at now
+  for (const hour of [9, 11, 12.5, 14, 15]) await to(hour);
+  await expect(time).toHaveText('00:00 tot 01:00');
+  await page.mouse.up();
+  await expect(time).toHaveText('13:00', { timeout: 8000 });
+});
+
 test('follows the weather outside', async ({ page }) => {
   await day(page, 'Nacht');
   const sky = page.locator('.sky');
@@ -62,7 +80,7 @@ test('names a room after a person', async ({ page }) => {
   await page.getByRole('button', { name: /^Verlichting/ }).click();
   await page.getByLabel('Kamer A is van').fill('Robin');
   await page.getByLabel('Kamer A is van').press('Enter');
-  await page.getByRole('slider').fill('21.5');
+  await page.locator('.demobar').getByRole('slider').fill('21.5');
   await go(page, 'Nu');
   await expect(page.getByText('Robin en Kamer B')).toBeVisible();
 });

@@ -1,5 +1,6 @@
-import { bandOf, type Band } from '../../shared/bands.ts';
-import { localHour } from '../../shared/time.ts';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { bandOf, colorOf, sizeOf } from '../../shared/bands.ts';
+import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
 import { clock, euro } from '../../shared/format.ts';
 
@@ -12,21 +13,10 @@ const point = (hour: number, radius: number) => {
 };
 
 function ring(from: number, to: number, size: number): string {
-  const a = from + 0.025, z = to - 0.025, outer = INNER + size, pieces = Math.ceil((to - from) / 3);
+  const a = from + 0.02, z = to - 0.02, outer = INNER + size, pieces = Math.ceil((to - from) / 3);
   // short pieces: a nearly complete circle drawn in one arc shifts through rounding
   const arc = (r: number, way: 0 | 1, x: number, y: number) => Array.from({ length: pieces }, (_, k) => `A${r} ${r} 0 0 ${way} ${point(x + ((y - x) * (k + 1)) / pieces, r)}`).join('');
   return `M${point(a, INNER)}L${point(a, outer)}${arc(outer, 1, a, z)}L${point(z, INNER)}${arc(INNER, 0, z, a)}Z`;
-}
-
-/** Joins hours in the same price band into one block. */
-function blocks(slots: State['plan']['ring']) {
-  const out: { band: Band; known: boolean; from: number; to: number }[] = [];
-  for (const s of slots) {
-    const band = bandOf(s.price), last = out.at(-1), from = localHour(s.start), length = (s.end - s.start) / 3_600_000;
-    if (last && last.band === band && last.known === s.known) last.to += length;
-    else out.push({ band, known: s.known, from, to: from + length });
-  }
-  return out;
 }
 
 function Weather({ weather }: { weather: WeatherHour }) {
@@ -42,29 +32,99 @@ function Weather({ weather }: { weather: WeatherHour }) {
   );
 }
 
+/** How long a chosen hour stays on screen after letting go. */
+const LINGER = 4000;
+
+function caption(cost: number | null, exporting: boolean, when: 'nu' | 'dan'): string {
+  if (cost != null && cost < -0.004) return `Je verdient ${when}`;
+  return cost != null && cost > 0.004 && exporting ? `Je verliest ${when}` : `Je stroom kost ${when}`;
+}
+
+/** Follows a finger around the ring. Stops at now and at the last hour instead of jumping between them. */
+function useTurn(slices: State['plan']['ring']) {
+  const [chosen, setChosen] = useState<number | null>(null);
+  const timer = useRef<number | undefined>(undefined), at = useRef(0), first = slices[0];
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const hold = () => window.clearTimeout(timer.current);
+  const release = () => { hold(); timer.current = window.setTimeout(() => setChosen(null), LINGER); };
+  const show = (hours: number) => {
+    const ms = first!.start + Math.max(0, hours) * HOUR;
+    setChosen((slices.find((s) => ms < s.end) ?? slices.at(-1)!).start);
+  };
+  /** Hours after the start of the ring, from the direction seen from the middle. */
+  const hoursAt = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const angle = Math.atan2(e.clientX - box.left - box.width / 2, box.top + box.height / 2 - e.clientY);
+    return ((angle * 6) / Math.PI - localHour(first!.start) + 4 * HOURS) % HOURS;
+  };
+  const index = Math.max(0, slices.findIndex((s) => s.start === chosen));
+
+  return {
+    index,
+    handlers: {
+      onPointerDown: (e: PointerEvent<HTMLElement>) => {
+        if (!e.isPrimary) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        hold();
+        at.current = hoursAt(e);
+        show(at.current);
+      },
+      onPointerMove: (e: PointerEvent<HTMLElement>) => {
+        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+        const step = (hoursAt(e) - at.current) % HOURS;
+        at.current += step > HOURS / 2 ? step - HOURS : step < -HOURS / 2 ? step + HOURS : step;
+        show(at.current);
+      },
+      onLostPointerCapture: release,
+      onKeyDown: (e: KeyboardEvent) => {
+        const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        setChosen(slices[Math.min(slices.length - 1, Math.max(0, index + step))]!.start);
+        release();
+      }
+    }
+  };
+}
+
 export function Dial({ state }: { state: State }) {
   const { money, plan, now, weather } = state, hour = localHour(now), current = plan.ring[0];
   // one turn of the clock; more would put two moments in the same place
-  const turn = plan.ring.filter((s) => s.start < current!.start + HOURS * 3_600_000);
-  const reach = INNER + (current ? bandOf(current.price).size : 6) + 8;
-  const label = money.perHour == null ? 'Kosten nu' : money.exporting ? (money.perHour < -0.004 ? 'Je verdient nu' : money.perHour > 0.004 ? 'Je verliest nu' : 'Je stroom kost nu') : money.perHour < -0.004 ? 'Je verdient nu' : 'Je stroom kost nu';
+  const turn = plan.ring.filter((s) => s.start < current!.start + HOURS * HOUR);
+  const { index, handlers } = useTurn(turn), later = index > 0 ? turn[index]! : null;
+  const reach = INNER + (current ? sizeOf(current.price) : 6) + 8;
+  const cost = later ? later.cost : money.perHour, label = later ? caption(later.cost, later.exporting, 'dan') : cost == null ? 'Kosten nu' : caption(cost, money.exporting, 'nu');
+  const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   return (
-    <svg className="dial" role="img" aria-label={`${label} ${money.perHour == null ? 'onbekend' : `${euro(Math.abs(money.perHour))} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
-      {/* keeps stars, rain and snow out of the clock, where they would look like hour marks */}
-      <circle className="clear" cx={C} cy={C} r="262" />
-      {weather && <g transform="translate(222 182)" fill="none"><Weather weather={weather} /></g>}
-      <text x={weather ? 306 : 270} y="191" className="time">{clock(now)}</text>
-      {blocks(turn).map((b) => <path key={b.from} d={ring(b.from, b.to, b.band.size)} fill={b.band.color} fillOpacity={b.known ? 1 : 0.4} data-band={b.band.name} />)}
-      <g className="hand" transform={`rotate(${hour * 30} ${C} ${C})`}>
-        <path d={`M270 98V${C - reach}`} className="gap" strokeWidth="11" /><path d={`M270 98V${C - reach}`} stroke="#fff" strokeWidth="3" />
-      </g>
-      <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
-        const hour = i + 1, [x, y] = point(hour, 246).split(' ');
-        return hour % 3 ? <circle key={hour} cx={x} cy={y} r="2" /> : <text key={hour} x={x} y={Number(y) + 6}>{hour}</text>;
-      })}</g>
-      <text x="270" y="232">{label}</text>
-      <text x="270" y={money.perHour == null ? 282 : 294} className={money.perHour == null ? 'amount unknown' : 'amount'}>{money.perHour == null ? 'Onbekend' : euro(Math.abs(money.perHour))}</text>
-      {money.perHour != null && <text x="270" y="320">per uur</text>}
-    </svg>
+    <div className="dial">
+      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
+        {/* keeps stars, rain and snow out of the clock, where they would look like hour marks */}
+        <circle className="clear" cx={C} cy={C} r="262" />
+        {weather && !later && <g transform="translate(222 182)" fill="none"><Weather weather={weather} /></g>}
+        <text x={weather && !later ? 306 : 270} y="191" className="time">{time}</text>
+        {turn.map((s) => {
+          const from = localHour(s.start);
+          return <path key={s.start} d={ring(from, from + (s.end - s.start) / HOUR, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} />;
+        })}
+        <g className="hand" transform={`rotate(${hour * 30} ${C} ${C})`}>
+          <path d={`M270 98V${C - reach}`} className="gap" strokeWidth="11" /><path d={`M270 98V${C - reach}`} stroke="#fff" strokeWidth="3" />
+        </g>
+        <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
+          const hour = i + 1, [x, y] = point(hour, 246).split(' ');
+          return hour % 3 ? <circle key={hour} cx={x} cy={y} r="2" /> : <text key={hour} x={x} y={Number(y) + 6}>{hour}</text>;
+        })}</g>
+        <text x="270" y="232">{label}</text>
+        <text x="270" y={cost == null ? 282 : 294} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
+        {cost != null && <text x="270" y="320">{later ? 'per uur, geschat' : 'per uur'}</text>}
+      </svg>
+      {turn.length > 1 && (
+        <>
+          <div className="turn" role="slider" tabIndex={0} aria-label="Bekijk een later uur" aria-valuemin={0} aria-valuemax={turn.length - 1} aria-valuenow={index} aria-valuetext={`${later ? time : 'Nu'}, ${label.toLowerCase()} ${amount}`} {...handlers} />
+          {/* lies on top of the middle, so the page still scrolls from there */}
+          <div className="middle" />
+        </>
+      )}
+    </div>
   );
 }

@@ -99,6 +99,16 @@ export interface Advice {
 
 export interface Peak { start: number; end: number; top: number; active: boolean }
 
+export interface Slice {
+  start: number;
+  end: number;
+  price: number;
+  known: boolean;
+  /** Expected euros per hour with the expected use and sun; negative when you earn. */
+  cost: number;
+  exporting: boolean;
+}
+
 export type Mood = 'use' | 'wait' | 'fine';
 
 export interface Plan {
@@ -108,7 +118,7 @@ export interface Plan {
   group: { names: string[]; now: number; later: number | null; laterAt: number | null; laterPrice: number | null };
   peak: Peak | null;
   /** Cost of one extra kWh per slot, for the next 24 hours. */
-  ring: { start: number; end: number; price: number; known: boolean }[];
+  ring: Slice[];
 }
 
 export interface Money {

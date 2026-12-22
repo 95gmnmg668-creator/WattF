@@ -1,4 +1,4 @@
-import { bandOf } from '../../shared/bands.ts';
+import { colorOf } from '../../shared/bands.ts';
 import { clock, euro } from '../../shared/format.ts';
 import { localHour, startOfDay } from '../../shared/time.ts';
 import type { PriceSlot, State } from '../../shared/types.ts';
@@ -31,10 +31,10 @@ function Chart({ name, slots, now, tall }: { name: string; slots: PriceSlot[]; n
       <p className="caption"><strong>{name}</strong> <span>{known ? 'prijzen bekend' : slots.some((s) => s.known) ? 'deels schatting uit het weer' : 'schatting uit het weer'}</span></p>
       <div className={known ? 'chart' : 'chart guess'} style={{ height: `${height / 16}rem` }} role="img" aria-label={`${name}, prijs per kWh. Laagst ${euro(lo.buy)} om ${clock(lo.start)}, hoogst ${euro(hi.buy)} om ${clock(hi.start)}.`}>
         {slots.map((s) => {
-          const band = bandOf(s.buy), y = pad + (top - Math.max(0, s.buy)) * unit;
+          const color = colorOf(s.buy), y = pad + (top - Math.max(0, s.buy)) * unit;
           return (
             <div key={s.start} style={{ left: `${x(s.start)}%`, width: `${x(s.end) - x(s.start)}%` }}>
-              <i className={s.known ? undefined : 'estimate'} style={{ top: `${y / 16}rem`, height: `${Math.max(2, Math.abs(s.buy) * unit) / 16}rem`, background: s.known ? band.color : undefined, borderColor: band.color, opacity: s.end <= now ? 0.35 : 1 }} />
+              <i className={s.known ? undefined : 'estimate'} style={{ top: `${y / 16}rem`, height: `${Math.max(2, Math.abs(s.buy) * unit) / 16}rem`, background: s.known ? color : undefined, borderColor: color, opacity: s.end <= now ? 0.35 : 1 }} />
               {tag(s) && <b style={{ top: `${(y - 19) / 16}rem` }}>{euro(s.buy)}</b>}
             </div>
           );

@@ -54,6 +54,13 @@ describe('advice', () => {
     expect(plan.mood).toBe('fine');
     expect(plan.ring.filter((r) => !r.known)).toHaveLength(10);
   });
+  it('expects the cost of each hour from use, sun and price', () => {
+    const { ring } = makePlan(at(10), day(() => 0.3), (ms) => ({ use: 0.5, sun: ms < at(12) ? 1.5 : 0 }), loads, settings());
+    expect(ring[0]).toMatchObject({ exporting: true });
+    expect(ring[0]!.cost).toBeCloseTo(-0.17);
+    expect(ring[2]).toMatchObject({ exporting: false });
+    expect(ring[2]!.cost).toBeCloseTo(0.15);
+  });
   it('uses surplus only when feeding back brings in little', () => {
     const sunny = () => ({ use: 0.4, sun: 4 }), prices = Array.from({ length: 48 }, () => 0.2);
     expect(makePlan(at(12), slots(prices), sunny, loads, settings()).mood).toBe('use');

@@ -1,18 +1,28 @@
 import { useState } from 'react';
-import { BANDS, bandOf } from '../../shared/bands.ts';
+import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { capital, clock, euro, list, moment } from '../../shared/format.ts';
-import { localDate } from '../../shared/time.ts';
-import type { State } from '../../shared/types.ts';
+import { HOUR, localDate } from '../../shared/time.ts';
+import type { Plan, State } from '../../shared/types.ts';
 import { Dial } from './Dial.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
 const cost = (n: number) => (n < 0.005 ? 'Gratis' : euro(n));
 
+/** Without a peak there is still a most expensive hour to look out for. */
+function calmText({ ring }: Plan, now: number): string {
+  const known = ring.filter((s) => s.known && s.start < now + 12 * HOUR), prices = known.map((s) => s.price), top = Math.max(...prices);
+  if (top - Math.min(...prices) < 0.05) return 'Geen piek op komst';
+  const at = known.find((s) => s.price === top)!;
+  if (at.start <= now) return 'Geen piek, straks goedkoper';
+  const when = moment(at.start, now);
+  return `Geen piek, duurst ${/^\d/.test(when) ? 'om ' : ''}${when}`;
+}
+
 function peakText({ plan, now }: State): string {
   const { peak } = plan;
   if (!plan.ring.length) return 'Geen prijzen beschikbaar';
-  if (!peak) return 'Geen piek op komst';
+  if (!peak) return calmText(plan, now);
   const word = peak.top >= BANDS[2].to ? 'Zeer dure piek' : peak.top >= BANDS[1].to ? 'Dure piek' : 'Kleine piek';
   if (peak.active) return `${word} tot ${clock(peak.end)}`;
   const when = moment(peak.start, now);
@@ -59,7 +69,7 @@ export function Now({ state }: { state: State }) {
         {rows.map((r) => (
           <div key={r.label} className="versus">
             <span>{r.label}</span><strong>{cost(r.cost)}</strong>
-            <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: bandOf(r.price).color }} />
+            <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
         {lights && calm && closed !== today && (
