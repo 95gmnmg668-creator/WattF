@@ -1,0 +1,8 @@
+import { join } from 'node:path';
+import { createApp } from './app.ts';
+import { serve } from './serve.ts';
+import { startWattf } from './setup.ts';
+
+const running = await startWattf();
+serve(createApp(running.engine, join(import.meta.dirname, '..', 'dist')), process.env.HOST ?? '127.0.0.1',
+  [running.fake ? 'Voorbeeldwoning: echte prijzen en weer, nagebootste apparaten.' : 'Eigen woning, volgens data/config.json.'], () => running.stop());

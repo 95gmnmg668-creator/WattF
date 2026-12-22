@@ -1,0 +1,212 @@
+/** Where a number comes from. The UI always shows the difference. */
+export type Quality = 'measured' | 'reported' | 'estimated';
+export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
+export type Activity = 'on' | 'off' | 'standby' | 'running' | 'ready' | 'finished' | 'unknown';
+
+export type Kind =
+  | 'grid' | 'solar' | 'heatpump' | 'boiler' | 'airco' | 'dishwasher' | 'washer' | 'dryer' | 'lights'
+  | 'tv' | 'oldtv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
+
+export interface Reading { value: number; quality: Quality }
+
+export interface Room { id: string; name: string; on: boolean; lamps: number; watts: number; since: number | null }
+
+/** What an adapter may report about one device. Unknown values are left out, never zero. */
+export interface Report {
+  activity?: Activity;
+  /** Watts. For the grid meter: import is positive, export negative. */
+  power?: Reading;
+  /** Lifetime counters in kWh. */
+  importKwh?: number;
+  exportKwh?: number;
+  /** Degrees Celsius. */
+  temperature?: number;
+  target?: number;
+  outside?: number;
+  program?: string;
+  minutesLeft?: number;
+  door?: 'open' | 'closed';
+  rooms?: Room[];
+}
+
+export interface Device {
+  id: string;
+  kind: Kind;
+  name: string;
+  /** Name of the connection, for example "HomeWizard". */
+  via: string;
+  availability: Availability;
+  simulated: boolean;
+  /** Time of the last successful read. */
+  seen: number | null;
+  /** What someone can fix, such as a key that is no longer valid. null when the device simply does not answer. */
+  problem: string | null;
+  report: Report;
+}
+
+export interface PriceSlot {
+  start: number;
+  end: number;
+  /** Market price per kWh including VAT. */
+  market: number;
+  /** What one more kWh from the grid costs. */
+  buy: number;
+  /** What one kWh fed back is worth. */
+  sell: number;
+  /** false: WattF's own estimate from the weather. */
+  known: boolean;
+}
+
+export interface WeatherHour {
+  start: number;
+  temperature: number;
+  /** Global radiation in W/m². */
+  radiation: number;
+  /** Wind at 10 m in km/h. */
+  wind: number;
+  /** WMO weather code. */
+  code: number;
+  /** Part of the sky that is covered, from 0 to 1. High, thin cloud counts for less. Unknown when left out. */
+  cover?: number;
+  isDay: boolean;
+}
+
+export interface Settings {
+  /** Id from the contract catalogue, or 'fixed'. */
+  contract: string;
+  fixedBuy: number;
+  fixedSell: number;
+  home: boolean;
+  /** Minimum saving in euros before waiting is worth it. */
+  worthDay: number;
+  worthNight: number;
+  /** Local hour at which the dishwasher has to be done, or null. */
+  dishwasherReady: number | null;
+  /** Whether a start between 23:00 and 07:00 may be proposed. */
+  dishwasherNight: boolean;
+  /** Person per room id. */
+  roomNames: Record<string, string>;
+}
+
+export interface Load {
+  id: string;
+  name: string;
+  kwh: number;
+  hours: number;
+  /** Stands ready to be started. */
+  ready?: boolean;
+  /** Only while someone is awake to notice trouble: it has to run between 07:00 and 23:00. */
+  awake?: boolean;
+  /** Last moment at which it may start. */
+  latest?: number;
+  /** Energy it takes when started at another moment, compared with now. */
+  effort?: (at: number) => number;
+}
+
+/** The cheapest moment for a device that has something to do. Starting right away always remains possible. */
+export interface Tip { id: string; name: string; now: number; later: number; at: number; price: number; gain: number }
+
+/**
+ * A question about the heating: a little warmer in one period, a little cooler in a later one. Nothing changes until
+ * someone says yes, and a yes only holds for exactly these hours.
+ */
+export interface HeatingTip {
+  id: string;
+  /** Temperature the thermostat is set to. */
+  target: number;
+  warm: { start: number; end: number } | null;
+  rest: { start: number; end: number } | null;
+  /** Expected cost of heating until the last known price, as usual and with this plan. */
+  usual: number;
+  cost: number;
+  gain: number;
+  /** Average price per kWh of heating as usual. */
+  price: number;
+  /** false when WattF cannot operate the heating, so that it is only advice. */
+  asks: boolean;
+  answer: 'yes' | null;
+}
+
+export interface Advice {
+  id: string;
+  name: string;
+  /** Extra cost of starting now, in euros. */
+  costNow: number;
+  bestAt: number | null;
+  costBest: number;
+  gain: number;
+  wait: boolean;
+}
+
+export interface Peak { start: number; end: number; top: number; active: boolean }
+
+export interface Slice {
+  start: number;
+  end: number;
+  price: number;
+  known: boolean;
+  /** Expected euros per hour with the expected use and sun; negative when you earn. */
+  cost: number;
+  exporting: boolean;
+  /** Expected use inside the house in kW. */
+  use: number;
+}
+
+export type Mood = 'use' | 'wait' | 'fine';
+
+export interface Plan {
+  mood: Mood;
+  advice: Advice[];
+  /** Devices to wait for together, or everything when now is a good time. */
+  group: { names: string[]; now: number; later: number | null; laterAt: number | null; laterPrice: number | null };
+  /** For the dishwasher when it stands ready and for the boiler when the water has cooled down, if another moment is cheaper. */
+  tips: Tip[];
+  peak: Peak | null;
+  /** Cost of one extra kWh per slot, for the next 24 hours. */
+  ring: Slice[];
+}
+
+export interface Money {
+  /** Euros per hour at this moment; negative when you earn. null when the meter is not reachable. */
+  perHour: number | null;
+  exporting: boolean;
+  /** Euros since midnight, and the expected total for today. */
+  soFar: number | null;
+  today: number | null;
+  /** false when part of `soFar` is filled in with an estimate. */
+  measured: boolean;
+}
+
+/** Euros saved by following tips, always an estimate. `since` is where counting starts: the first of the month, or later. */
+export interface Saved { today: number; month: number; since: number }
+
+export interface LightNote { roomIds: string[]; names: string[]; hours: number; cost: number }
+
+export interface SourceStatus { id: string; name: string; ok: boolean; at: number | null; detail: string }
+
+export interface State {
+  now: number;
+  demo: { day: string | null; hour: number | null } | null;
+  settings: Settings;
+  contract: { id: string; name: string; dynamic: boolean; markup: number; tax: number; netting: boolean };
+  prices: PriceSlot[];
+  /** What one more kWh cost in the last hours, oldest first. */
+  past: Pick<Slice, 'start' | 'end' | 'price'>[];
+  weather: WeatherHour | null;
+  /** The weather for the next 24 hours. */
+  outlook: WeatherHour[];
+  money: Money;
+  /** null when no device can show whether a tip was followed. */
+  saved: Saved | null;
+  plan: Plan;
+  heating: HeatingTip | null;
+  devices: Device[];
+  /** Watts through the meter: from the grid is positive, back to the grid negative. */
+  net: number | null;
+  /** Watts used inside the house. null when the solar production is unknown. */
+  use: number | null;
+  /** Watts that no device accounts for. */
+  rest: number | null;
+  lights: LightNote | null;
+  sources: SourceStatus[];
+}

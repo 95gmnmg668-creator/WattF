@@ -1,0 +1,80 @@
+import { moonPhase } from '../../shared/moon.ts';
+import { localHour } from '../../shared/time.ts';
+import type { State } from '../../shared/types.ts';
+import { Moon } from './Moon.tsx';
+import { coverOf, lookOutside, momentAt, starlight } from './Sky.tsx';
+import { Specks } from './Specks.tsx';
+
+const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
+
+/** A place on the roof: `along` the ridge and `down` to the gutter, both from 0 to 1. */
+const roof = (along: number, down: number) => `${(10 + 150 * along + 62 * down).toFixed(1)} ${(478 + 100 * down).toFixed(1)}`;
+
+const PANELS = [0, 1, 2, 3].flatMap((column) => [0, 1].map((row) => {
+  const a = 0.2 + column * 0.17, d = 0.14 + row * 0.36;
+  return `M${roof(a, d)}L${roof(a + 0.155, d)}L${roof(a + 0.155, d + 0.33)}L${roof(a, d + 0.33)}Z`;
+})).join('');
+
+/** Far away: smaller, and higher than the ground close by. */
+const PLACE = 'translate(-12 611) scale(0.66) translate(0 -656)';
+
+/** Goes around the clock instead of behind it: up on the left, over the 12, and down on the right behind the hills. */
+function arc(height: number): string {
+  const a = (Math.min(1, Math.max(-1, height)) * Math.PI) / 2;
+  return `translate(${270 + 285 * Math.sign(a) * Math.sqrt(Math.abs(Math.sin(a)))}px, ${650 - 654 * Math.sqrt(Math.max(0, Math.cos(a)))}px)`;
+}
+
+/** In the order in which they light up. */
+const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30 }, { x: -32, y: 598, w: 40, h: 34 }, { x: -2, y: 530, w: 24, h: 26 }];
+
+/** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
+export function House({ state, seen }: { state: State; seen: number | null }) {
+  const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
+  const code = moment.weather?.code ?? 0, cover = moment.weather ? coverOf(moment.weather) : 1, light = (code >= 51 && code <= 61) || code === 80;
+  // sun and moon fade behind heavy cloud
+  const through = Math.min(1, 1.5 - cover), night = starlight(moment);
+  // which lamps will be on later is not known, so then it is only a picture of an evening
+  const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
+  return (
+    <>
+      <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
+      <svg className="scene" aria-hidden="true" viewBox="0 0 540 540">
+        <g className="sun" style={{ transform: arc(moment.sun), opacity: look === 'clear' || look === 'partly' || look === 'low' ? through : look === 'cloudy' && cover < 0.97 ? 0.2 : 0 }}>
+          <circle r="78" opacity="0.1" /><circle r="50" opacity="0.18" /><circle r="26" />
+        </g>
+        <g className="moon" style={{ transform: arc(moment.moon), opacity: night }}>
+          <circle r="46" opacity={0.03 + 0.07 * moonPhase(moment.date).lit} /><Moon date={moment.date} r={26} />
+        </g>
+        <Specks name="drizzle" opacity={look === 'rain' ? 1 : 0} />
+        <Specks name="rain" opacity={look === 'rain' && !light ? 1 : 0} />
+        <Specks name="snow" opacity={look === 'snow' ? 1 : 0} />
+        {/* from far to near: a ridge, the hill with the house, and dark ground close by */}
+        <path className="hill far" d="M-900 660V560Q-600 500 -330 566T150 560T560 548T1000 572T1700 540V660Z" />
+        <path className="hill" d="M-900 660V630Q-420 588 40 604T640 628T1700 600V660Z" />
+        {/* no stars through the house, which is drawn slightly transparent */}
+        <path className="behind" transform={PLACE} d="M-45 656V570L10 478H160L222 578H212V656Z" />
+        <g className="distant" transform={PLACE}>
+          <g className="tree">
+            <circle cx="262" cy="596" r="34" /><path d="M259 610h6v52h-6z" />
+            <ellipse cx="312" cy="614" rx="15" ry="38" /><path d="M310 640h4v24h-4z" />
+          </g>
+          <path className="side" d="M112 450h20v40h-20z" />
+          <path className="side" d="M65 570H212V656H65Z" />
+          <path className="front" d="M-45 656V570L10 482L65 570V656Z" />
+          <path className="roof" d={`M${roof(0, 0)}L${roof(1, 0)}L${roof(1, 1)}L${roof(0, 1)}Z`} />
+          <path className="roof edge" d="M-54 578L10 478L72 578" />
+          <path className="panel" d={PANELS} />
+          <path className="door" d="M26 604h24v52h-24z" />
+          {WINDOWS.map(({ x, y, w, h }, i) => (
+            <g key={x} className={lit > i ? 'window lit' : 'window'}><rect x={x} y={y} width={w / 2 - 1.5} height={h} /><rect x={x + w / 2 + 1.5} y={y} width={w / 2 - 1.5} height={h} /></g>
+          ))}
+        </g>
+        <g className="near">
+          <circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" />
+          <circle cx="398" cy="638" r="20" /><circle cx="372" cy="645" r="15" />
+          <path d="M-900 640Q-420 668 -60 645T420 640T900 646T1700 630V1100H-900Z" />
+        </g>
+      </svg>
+    </>
+  );
+}

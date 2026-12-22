@@ -1,0 +1,31 @@
+import { HOUR, localHour, startOfDay } from './time.ts';
+
+export const euro = (n: number) => `${n < -0.004 ? '−' : ''}€${Math.abs(n).toFixed(2).replace('.', ',')}`;
+
+export function clock(ms: number): string {
+  const minutes = Math.round(localHour(Math.round(ms / 60_000) * 60_000) * 60);
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** "18:00", "vannacht 02:00" or "morgen 10:00", seen from `now`. */
+export function moment(ms: number, now: number): string {
+  const tomorrow = startOfDay(now, 1);
+  if (ms < tomorrow) return localHour(now) >= 6 && localHour(ms) < 6 ? `vannacht ${clock(ms)}` : clock(ms);
+  if (ms < tomorrow + 6 * HOUR) return `vannacht ${clock(ms)}`;
+  return `morgen ${clock(ms)}`;
+}
+
+/** The same moment inside a sentence: "om 18:00" or "morgen om 10:00". */
+export const at = (ms: number, now: number) => moment(ms, now).replace(/(?=\d\d:)/, 'om ');
+
+/** "van 13:00 tot 16:00" or "morgen van 05:00 tot 09:00". */
+export const period = ({ start, end }: { start: number; end: number }, now: number) => `${moment(start, now).replace(/(?=\d\d:)/, 'van ')} tot ${clock(end)}`;
+
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function list(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} en ${names.at(-1)}`;
+}
+
+export const watts = (w: number) => Math.abs(w) >= 1000 ? `${(w / 1000).toFixed(1).replace('.', ',')} kW` : `${Math.round(w)} W`;
+export const degrees = (c: number) => `${c.toFixed(1).replace('.', ',').replace(',0', '')} °C`;

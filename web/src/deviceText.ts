@@ -1,0 +1,70 @@
+import { COOLED } from '../../shared/boiler.ts';
+import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
+import type { Activity, Device, Kind, State } from '../../shared/types.ts';
+
+const ACTIVITY: Record<Activity, string> = { on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
+const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', estimated: 'geschat' };
+
+/** How a device without a connection could be linked, and how control could work later. See docs/devices.md. */
+const LINK: Partial<Record<Kind, string>> = {
+  tv: 'Via het thuisnetwerk, na toestemming op de tv', laptop: 'Niet nodig, het verbruik is klein', airfryer: 'Via een meetstekker die 16 A aankan',
+  oldtv: 'Via een meetstekker, de tv zelf blijft van het netwerk',
+  washer: 'Via een meetstekker', dryer: 'Met een meter, kijk eerst in de handleiding of een stekker mag', computer: 'Via een meetstekker', mediaplayer: 'Via Home Assistant', heatpump: 'Via Home Assistant', boiler: 'Via Home Assistant'
+};
+const CONTROL: Partial<Record<Kind, string>> = {
+  grid: 'Niet van toepassing, meet alleen', solar: 'Begrenzen is technisch mogelijk, eerst uitzoeken of het mag',
+  heatpump: 'Temperatuur, via Daikin Onecta', boiler: 'Temperatuur, via Daikin Onecta', airco: 'Aan, uit en temperatuur', dishwasher: 'Starten en later starten, via Home Connect',
+  washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Aan en uit', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
+  syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
+};
+
+/** Used now and then: no answer is normal for these and does not mean that something is broken. */
+const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer']);
+
+export function status(d: Device): string {
+  if (d.availability === 'unlinked') return 'Niet gekoppeld';
+  if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
+  const { report } = d;
+  if (d.kind === 'solar' && report.power) return report.power.value > 0 ? 'Leveren' : 'Geen zon';
+  if (d.kind === 'grid' && report.power) return report.power.value < 0 ? 'Teruglevering' : 'Afname';
+  if (d.kind === 'boiler' && report.temperature != null) return degrees(report.temperature);
+  if (d.kind === 'lights' && report.rooms) { const lit = report.rooms.filter((r) => r.on).length; return lit ? `${lit} ${lit === 1 ? 'kamer' : 'kamers'} aan` : 'Uit'; }
+  if (report.program) return `Bezig met ${report.program}`;
+  if (d.kind === 'dishwasher' && report.activity === 'on') return 'Staat klaar';
+  if (report.activity) return ACTIVITY[report.activity];
+  // a metering plug only knows the power, so conclude no more than that
+  return report.power ? (report.power.value > 5 ? 'Verbruikt stroom' : 'Verbruikt niets') : 'Onbekend';
+}
+
+export function power(d: Device): string {
+  const p = d.report.power;
+  return !p ? 'onbekend' : `${p.quality === 'estimated' ? '± ' : ''}${watts(Math.abs(p.value))}`;
+}
+
+export function details(d: Device, state: State): [string, string][] {
+  const { report } = d, out: [string, string][] = [], add = (label: string, value: string | null | undefined | false) => { if (value) out.push([label, value]); };
+  const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' || d.kind === 'boiler' ? d.kind : d.id));
+  add('Nu', status(d));
+  add('Let op', d.problem);
+  add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
+  add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
+  add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
+  add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
+  add('Ingesteld', report.target != null && degrees(report.target));
+  add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
+  if (advice) {
+    const tip = state.plan.tips.find((t) => t.id === advice.id);
+    add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
+    add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));
+  }
+  add('Advies', d.kind === 'boiler' && d.availability === 'live' && report.temperature != null && report.target != null && report.target - report.temperature < COOLED && 'Water is nog warm, opwarmen hoeft niet');
+  if (d.kind === 'heatpump' && state.heating) {
+    const { warm, rest, answer } = state.heating, both = [warm && `${period(warm, state.now)} een halve graad warmer`, rest && `${period(rest, state.now)} een halve graad koeler`].filter((s) => s != null);
+    add(answer ? 'Met jouw toestemming' : 'Advies', capital(both.join(', ')));
+  }
+  add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');
+  add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
+  add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
+  add('Later bedienen', CONTROL[d.kind]);
+  return out;
+}

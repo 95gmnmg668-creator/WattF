@@ -1,0 +1,62 @@
+# WattF
+
+**We don't F around.** Wat kost je stroom nu, en wat kun je eraan doen?
+
+WattF is een scherm voor een kleine tablet aan de muur, en dezelfde app past op je telefoon. Een kleine computer in huis haalt de prijzen, het weer en de meetwaarden op. Er is geen account en geen abonnement nodig.
+
+![Het scherm Nu tijdens een dure avond](docs/images/nu.png)
+
+## Starten
+
+Nog nooit zoiets gedaan? Volg dan [de stappen voor een Mac](docs/mac.md).
+
+Je hebt [Node.js](https://nodejs.org) 22.18 of nieuwer nodig.
+
+```sh
+npm install
+npm start
+```
+
+Open daarna http://localhost:4780. Zonder instellingen start WattF met een **voorbeeldwoning**: de stroomprijzen en het weer zijn echt, de apparaten zijn nagebootst op je eigen computer. WattF maakt dan geen verbinding met apparaten in je huis.
+
+Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je op de tablet opent. Iedereen op je thuisnetwerk kan het scherm dan zien en de instellingen wijzigen, dus zet het niet open naar internet. Op een iPhone kan WattF als icoon op het beginscherm: [zo doe je dat](docs/mac.md#als-app-op-je-iphone).
+
+Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
+
+Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/meter.md](docs/meter.md).
+
+## Wat is echt en wat niet
+
+| Onderdeel | Stand |
+|---|---|
+| Stroomprijzen, met ANWB Energie, Zonneplan, Energiedirect, NextEnergy, easyEnergy en Essent | Echt. Voor ANWB vergelijkt WattF de uitkomst met de prijzen van ANWB zelf |
+| Weer | Echt |
+| Prijzen die nog niet bekend zijn | Geschat uit eerdere dagen met vergelijkbaar weer |
+| Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten, nog nooit met echte |
+| Hoeveel warm water er nog in de boiler zit | Geschat uit de gemeten temperatuur, 200 liter en een gemiddeld gebruik. Zet `litres` bij de boiler in `data/config.json` als die groter of kleiner is |
+| Besparing op de verwarming | Geschat voor een gemiddeld, goed geïsoleerd huis. WattF vraagt eerst of het een halve graad warmer of koeler mag. In de voorbeeldwoning doet een ja iets met de nagebootste verwarming, met echte apparaten is het alleen advies |
+| Bespaard | Schatting, op het scherm Prijzen. Telt alleen de vaatwasser die rond het aangeraden tijdstip start, en de verwarming na een ja: wat starten kostte toen de tip verscheen, min wat het kostte toen hij echt startte. Boiler, was en droger tellen niet mee, want daar kan WattF niet zien of een tip is gevolgd. In de voorbeeldwoning is het huishouden verzonnen |
+| Vragen stellen | Typen of dicteren met het toetsenbord, vaste regels, geen taalmodel. Antwoorden komen uit dezelfde berekening als het scherm. Uitleg in [docs/spraak.md](docs/spraak.md) |
+| Apparaten bedienen | Zit er niet in. [docs/bedienen.md](docs/bedienen.md) beschrijft per apparaat hoe het zou kunnen |
+| Alle apparaten samen plannen | Rekenwerk in `shared/dayplan.ts`, nog niet aan het scherm gekoppeld. Wat het in een verzonnen huis oplevert staat in [research/README.md](research/README.md) |
+
+## Ontwikkelen
+
+```sh
+npm run dev        # met automatisch verversen
+npm run check      # types, lint en tests
+npm run e2e        # hele app in de browser, eerst: npx playwright install chromium
+npm run preview    # voorbeeld zonder server, in dist-preview/
+npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
+```
+
+- `shared/`: rekenregels zonder netwerk, zoals tarieven, advies en prijsschatting.
+- `server/`: bronnen, koppelingen (`adapters/`), voorbeeldwoning (`sim/`) en de lokale server.
+- `web/`: het scherm. Kleuren en prijsgrenzen staan in `shared/bands.ts`, de vormgeving in `web/src/style.css`.
+- `preview/`: het voorbeeld zonder server, met dezelfde schermen en berekeningen. Het bevat het weer en de prijzen van het moment waarop je het maakt en ververst zichzelf niet. Daarna, of zonder internet, blijven de verzonnen voorbeelddagen over.
+- `research/`: rekent uit wat automatismes opleveren, met `npm run research`.
+- `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
+
+## Bronnen en licentie
+
+WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen.

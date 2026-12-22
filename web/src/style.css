@@ -1,0 +1,243 @@
+/* 1rem is 16 px on a screen of 960 by 600 and grows along with the tablet */
+:root { font: 400 min(calc(100vw / 60), calc(100dvh / 37.5))/1.35 'Inter Variable', system-ui, sans-serif; color: #16181d; --ink: #16181d; --soft: #565c68; --line: #d5d8df; --panel: #eceef2; }
+* { box-sizing: border-box; margin: 0; }
+html, body { overscroll-behavior: none; }
+body { background: #14161b; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 0.1875rem solid #2447f5; outline-offset: 0.125rem; }
+.dark :focus-visible { outline-color: #fff; }
+h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inter Variable', sans-serif; font-weight: 700; }
+
+.tablet { position: relative; isolation: isolate; width: 100vw; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); display: flex; overflow: hidden; background: #fff; }
+/* opened from the home screen of an iPhone, its white clock and battery stand on the page */
+.tablet:not(.dark)::before { content: ''; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top); background: #14161b; }
+.tablet.dark { --sky: #161a26; --ground: #0e1118; --hill: #1b2132; --front: #46526a; --side: #353f54; --roof: #262c3e; --panel: #10131d; --tree: #1a2530; --glass: #1b2130; background: var(--ground); color: #fff; }
+.dark[data-sky='clear'] { --sky: #1a4a70; --ground: #12324a; --hill: #1f5a78; --front: #dfe6e6; --side: #b9c8cd; --roof: #8a4b3c; --panel: #16324f; --tree: #27695f; --glass: #3b6a8a; }
+.dark[data-sky='partly'] { --sky: #23455f; --ground: #142f41; --hill: #2b566c; --front: #cbd5d8; --side: #a7b6bd; --roof: #7c483c; --panel: #172f45; --tree: #2a5f58; --glass: #3f6079; }
+.dark[data-sky='low'] { --sky: #4a3f5e; --ground: #1f1b2e; --hill: #6d4a60; --front: #d8b9a6; --side: #9c8290; --roof: #8a4540; --panel: #2a2440; --tree: #4a4a5c; --glass: #5b5272; --sun: #ffa45c; }
+.dark[data-sky='cloudy'] { --sky: #303b47; --ground: #1b232b; --hill: #3a4855; --front: #a8b2b9; --side: #89949d; --roof: #644640; --panel: #1c2732; --tree: #35504c; --glass: #46545f; }
+.dark[data-sky='fog'] { --sky: #3a4147; --ground: #23282c; --hill: #474f55; --front: #8f979c; --side: #7b8388; --roof: #5e504d; --panel: #2b3236; --tree: #4a5653; --glass: #505a60; }
+.dark[data-sky='rain'] { --sky: #22303e; --ground: #131d27; --hill: #2a3a49; --front: #8795a1; --side: #6c7a87; --roof: #523c3a; --panel: #14202b; --tree: #2a423f; --glass: #34444f; }
+.dark[data-sky='snow'] { --sky: #33424f; --ground: #1b2631; --hill: #566775; --front: #a9b4bd; --side: #8c99a4; --roof: #e2e9ee; --panel: #2a3947; --tree: #4d6467; --glass: #46555f; }
+.sky, .air { position: absolute; inset: 0; overflow: hidden; }
+.sky { z-index: -3; background: var(--sky); }
+.air { z-index: -1; }
+.layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.layer { fill: #fff; will-change: opacity; }
+.clouds { fill: #fff; }
+.depth { opacity: 0.1; }
+.dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .depth { opacity: 0.15; }
+.fog { fill: rgb(255 255 255 / 0.045); }
+/* solid clouds hide the stars behind them */
+@supports (color: color-mix(in srgb, #fff 10%, #000)) {
+  .dark .depth, .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .depth { opacity: 1; }
+  .clouds { fill: color-mix(in srgb, #fff 10%, var(--sky)); }
+  .close .clouds { fill: color-mix(in srgb, #fff 17%, var(--sky)); }
+  .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .clouds { fill: color-mix(in srgb, #fff 15%, var(--sky)); }
+  .dark:is([data-sky='clear'], [data-sky='partly'], [data-sky='low']) .close .clouds { fill: color-mix(in srgb, #fff 24%, var(--sky)); }
+}
+.specks { fill: #fff; }
+.specks path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+/* behind everything on the screen, in front of the sky */
+.dial .scene { position: absolute; z-index: -1; inset: 0; overflow: visible; pointer-events: none; }
+.dial .heaven { z-index: -2; }
+.sun { fill: var(--sun, #ffd980); }
+.moon { fill: #e9edf6; }
+.hill { fill: var(--hill); }
+.hill.far { opacity: 0.45; }
+.behind { fill: var(--sky); }
+/* air in between takes away contrast */
+.distant { opacity: 0.62; }
+.tree { fill: var(--tree); }
+.front { fill: var(--front); }
+.side { fill: var(--side); }
+.roof { fill: var(--roof); }
+.roof.edge { fill: none; stroke: var(--roof); stroke-width: 9; }
+.panel, .door { fill: var(--panel); }
+.window { fill: var(--glass); }
+.window.lit { fill: #f6cf8f; }
+.near { fill: var(--ground); }
+@media (prefers-reduced-motion: no-preference) {
+  .sky { transition: background-color 0.9s ease; }
+  .scene :not(.specks *) { transition: fill 0.9s ease, stroke 0.9s ease; }
+  .scene .specks { transition: opacity 0.9s ease; }
+  .scene :is(.sun, .moon) { transition: transform 0.9s ease-out, opacity 0.9s ease, fill 0.9s ease; }
+  .layer { transition: opacity 0.9s ease, fill 0.9s ease; }
+  .dial .use { transition: stroke-dasharray 0.4s ease; }
+  .dial .bolt { transition: transform 0.4s ease; }
+  .dial path[data-band] { transition: opacity 0.25s; }
+}
+.below { display: none; }
+.loading { margin: auto; }
+.lost { position: absolute; z-index: 2; inset: 0 0 auto; padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0.5rem; background: #ff3b30; color: #14161b; font-weight: 600; text-align: center; }
+
+nav { flex: 0 0 6.5rem; padding: 1rem 0.625rem; display: flex; flex-direction: column; justify-content: center; gap: 0.625rem; }
+nav button { height: 5.25rem; padding: 0; border-radius: 1rem; font-size: 0.8125rem; font-weight: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.375rem; }
+nav svg { width: 1.625rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav [aria-current] { background: #16181d; color: #fff; }
+.dark nav [aria-current] { background: #fff; color: #16181d; }
+
+.now { position: relative; flex: 1; min-width: 0; padding: 1.5rem 1.75rem 1.5rem 0; display: flex; align-items: center; justify-content: center; gap: 1.625rem; }
+.dial { position: relative; flex: none; width: 27.5rem; aspect-ratio: 1; align-self: flex-start; margin: -0.5rem 0.5rem 0 2.75rem; font-size: 20px; }
+/* the labels on the ring stick out a little */
+.dial svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+/* sweeping along the ring must not scroll the page */
+.turn { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.middle { position: absolute; inset: 23%; border-radius: 50%; }
+.dial text { fill: #fff; text-anchor: middle; font-weight: 500; }
+.dial .passed { opacity: 0.25; }
+.dial .hours { fill: rgb(255 255 255 / 0.55); }
+.dial .hours path { stroke: rgb(255 255 255 / 0.3); stroke-width: 2; }
+.dial .hours text { fill: inherit; font-size: 18px; font-weight: 400; }
+.dial .hand text { fill: #14161b; font-size: 21px; font-weight: 700; }
+.dial .time { font-size: 23px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
+.dial .span { font-size: 21px; }
+.dial .legend { font-size: 19px; font-variant-numeric: tabular-nums; }
+.dial :is(.track, .use) { fill: none; stroke: rgb(255 255 255 / 0.12); stroke-width: 12; }
+.dial .use { stroke: #7cc8ff; stroke-linecap: round; }
+.dial .unknown { font-size: 44px; }
+.advice { flex: 1; min-width: 0; max-width: 24rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.advice h1 { font-size: 2.125rem; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.peak { display: flex; align-items: center; gap: 0.625rem; font-size: 1.125rem; font-weight: 600; }
+.peak .next { height: 2.75rem; min-height: 44px; margin: -0.625rem -0.5rem -0.625rem auto; padding: 0 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 500; white-space: nowrap; }
+.gain { margin-top: -0.625rem; }
+.next svg { height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.peak span { flex: none; width: 0.875rem; height: 0.875rem; border-radius: 50%; }
+.versus { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.375rem 0.5rem; font-size: 1.125rem; }
+.versus strong { font-size: 2rem; line-height: 1.1; }
+.versus i { grid-column: 1 / -1; height: 0.5rem; }
+.note { padding: 0.875rem 1rem; border-radius: 0.875rem; background: rgb(255 255 255 / 0.09); }
+.note button { height: max(44px, 2.75rem); margin-top: 0.5rem; padding: 0 0.875rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-size: 0.9375rem; font-weight: 600; }
+.answer { display: flex; gap: 0.625rem; }
+.answer button { flex: 1; height: max(44px, 3rem); border-radius: 0.625rem; background: rgb(255 255 255 / 0.16); font-weight: 600; }
+.answer button:first-child:not(:last-child) { background: #eceef2; color: #16181d; }
+.asker { position: absolute; z-index: 1; top: 0.75rem; right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.75); background: rgb(255 255 255 / 0.09); }
+.asker svg, .ask .close svg { width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ask header { display: flex; align-items: center; justify-content: space-between; font-size: 1.125rem; font-weight: 600; }
+.ask .close { flex: none; width: max(44px, 2.75rem); height: max(44px, 2.75rem); margin-right: -0.625rem; display: grid; place-items: center; }
+.ask h1.long { font-size: 1.5rem; line-height: 1.2; }
+.ask .said { margin-bottom: -0.75rem; color: rgb(255 255 255 / 0.75); }
+.ask form { display: flex; gap: 0.5rem; }
+/* below 16 px an iPhone zooms in on the field */
+.ask input { flex: 1; min-width: 0; height: max(44px, 3rem); padding: 0 0.875rem; border: 0; border-radius: 0.625rem; background: rgb(255 255 255 / 0.16); color: #fff; font-size: max(16px, 1rem); }
+.ask input::placeholder { color: rgb(255 255 255 / 0.65); }
+.ask form button { height: max(44px, 3rem); padding: 0 1rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-weight: 600; }
+.ask .tries { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ask .tries button { min-height: max(44px, 2.75rem); padding: 0 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.09); }
+.source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
+
+.devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }
+.list { padding: 1.125rem 1.25rem 0.875rem 0.75rem; overflow-y: auto; }
+.list button, .rest { width: 100%; min-height: max(44px, 3rem); padding: 0 0.875rem; border-radius: 0.75rem; display: grid; grid-template-columns: minmax(0, 1fr) 9rem 5rem; align-items: center; gap: 0.75rem; text-align: left; }
+.list strong { font-weight: 600; }
+.list [aria-pressed='true'] { background: #16181d; color: #fff; }
+.power { text-align: right; font-variant-numeric: tabular-nums; }
+.detail { padding: 2rem 1.75rem; background: var(--panel); overflow-y: auto; }
+.detail h1 { font-size: 2rem; line-height: 1.1; margin-bottom: 1.25rem; overflow-wrap: anywhere; }
+.detail dl { display: grid; gap: 1rem; }
+.detail dt { font-size: 0.9375rem; color: var(--soft); }
+.detail dd { font-size: 1.1875rem; font-weight: 500; line-height: 1.25; }
+.field { display: grid; gap: 0.375rem; font-size: 0.9375rem; color: var(--soft); }
+.detail .field { margin-top: 1rem; }
+.field input, select { height: max(44px, 3rem); width: 100%; padding: 0 0.875rem; border: 1px solid #747c8b; border-radius: 0.625rem; background: #fff; color: #16181d; font-size: max(16px, 1.125rem); font-weight: 500; }
+
+.prices { flex: 1; min-width: 0; padding: 1.625rem 2rem 1.5rem 1.25rem; display: flex; flex-direction: column; justify-content: space-between; }
+.money { display: grid; align-items: end; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; font-size: 0.9375rem; }
+.money strong { display: block; font-size: 2.375rem; line-height: 1.15; white-space: nowrap; }
+.saved { align-items: center; padding: 0.625rem 0; border-block: 1px solid var(--line); }
+.saved strong { font-size: 1.625rem; }
+.saved .how { color: var(--soft); font-size: 0.875rem; }
+.caption { margin-bottom: 0.25rem; display: flex; align-items: baseline; gap: 0.375rem; }
+.caption output { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.caption span { color: var(--soft); }
+.chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.chart .on { background: rgb(22 24 29 / 0.12); }
+.chart > div { position: absolute; top: 0; bottom: 0; }
+.chart i { position: absolute; left: 0.0625rem; right: 0.0625rem; }
+.chart .estimate { background: #fff; border: 0.125rem solid; }
+.chart b { position: absolute; left: 50%; transform: translateX(-50%); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.chart hr { position: absolute; left: 0; right: 0; height: 1px; border: 0; background: #16181d; }
+.chart em { position: absolute; top: 0; bottom: 0; width: 0.1875rem; margin-left: -0.09rem; background: #16181d; }
+.axis { position: relative; height: 1.25rem; margin-top: 0.25rem; font-size: 0.875rem; color: var(--soft); }
+.axis span { position: absolute; }
+
+.settings { flex: 1; min-width: 0; padding: 1.125rem 2rem 1.125rem 1.25rem; overflow-y: auto; }
+.row { min-height: 5.75rem; padding: 0.75rem 0; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-bottom: 1px solid var(--line); }
+.row strong { font-size: 1.25rem; font-weight: 600; }
+.row p, .controls > span { color: var(--soft); }
+.controls { flex: none; max-width: 66%; display: flex; gap: 0.75rem; }
+.only-small .row { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+.only-small .controls { max-width: none; }
+.only-small .demobar { justify-content: flex-start; }
+.controls .field { width: 8rem; }
+select { min-width: 13rem; }
+.choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
+.choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
+.choice [aria-pressed='true'] { background: #16181d; color: #fff; }
+.demobar { flex: 1; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; justify-content: flex-end; }
+.demobar label { flex: 1; min-width: 14rem; display: flex; align-items: center; gap: 1rem; font-variant-numeric: tabular-nums; }
+.demobar input { flex: 1; min-width: 0; height: 2.75rem; accent-color: #16181d; }
+
+/* the example home on a computer: show the tablet with the example days below it */
+@media (min-width: 1000px) and (min-height: 640px) and (min-aspect-ratio: 1/1) {
+  :root:has(.demo) { font-size: min(calc((100vw - 5rem) / 62.5), calc((100dvh - 7rem) / 40), 22px); }
+  :root:has(.demo) body { background: #e6e8ec; }
+  .demo { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; }
+  .demo .tablet { box-sizing: content-box; width: 60rem; height: 37.5rem; border: 1.25rem solid #0b0c0f; border-radius: 2.125rem; }
+  .demo .below { display: flex; width: 62.5rem; min-height: 3.75rem; }
+  .demo .below .demobar { justify-content: flex-start; flex-wrap: nowrap; }
+  .demo .below .choice { background: #fff; }
+  .demo .only-small { display: none; }
+}
+
+/* upright: phone or a tablet on its side */
+@media (max-aspect-ratio: 1/1) {
+  :root { font-size: clamp(14px, calc(100vw / 25), 22px); }
+  .tablet { flex-direction: column-reverse; justify-content: flex-end; }
+  nav { flex: 0 0 auto; flex-direction: row; padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom)); margin-top: auto; }
+  nav button { flex: 1; height: 3.75rem; }
+  .now { flex-direction: column; padding: 1rem 1.25rem 0; gap: 0; overflow-x: hidden; overflow-y: auto; justify-content: flex-start; }
+  .dial { --size: min(86%, 31.5rem, max(40dvh, 17rem)); width: var(--size); align-self: center; margin: 0 0 calc(var(--size) * 0.213); }
+  /* here the ground takes up the rest of the screen */
+  .advice, .source { position: relative; align-self: stretch; max-width: none; margin: 0 -1.25rem; padding: 1.25rem; background: var(--ground); }
+  .advice { flex: 1 0 auto; }
+  .source { inset: auto; padding-top: 0; }
+  .dark nav { position: relative; background: var(--ground); }
+  .advice, .source, .dark nav { transition: background-color 0.9s ease; }
+  .devices { display: block; min-height: 0; overflow-y: auto; }
+  .list { padding-left: 1.25rem; overflow: visible; }
+  .list [aria-expanded='true'] { border-radius: 0.75rem 0.75rem 0 0; background: #16181d; color: #fff; }
+  .list button, .rest { grid-template-columns: minmax(0, 1fr) 7rem 4.5rem; font-size: 0.9375rem; }
+  .detail { margin-bottom: 0.5rem; padding: 1.125rem 0.875rem; border-radius: 0 0 0.75rem 0.75rem; }
+  .detail dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prices, .settings { padding: 1.25rem; overflow-y: auto; min-height: 0; gap: 2rem; justify-content: flex-start; }
+  .money { gap: 0.75rem; font-size: 0.8125rem; }
+  .money strong { font-size: 1.625rem; }
+  .saved { grid-template-columns: 1fr 1fr; padding: 0.875rem 0; }
+  .saved .how { grid-column: 1 / -1; }
+  .row { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+  .controls { max-width: none; }
+  .choice { flex: 1; flex-wrap: wrap; }
+  .only-small .choice { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .choice button { flex: 1 0 auto; min-width: 0; padding: 0 0.75rem; }
+  .controls > *, .demobar { min-width: 0; }
+  /* some iPhones leave a strip open at the bottom of an app from the home screen */
+  body:has(.tablet:not(.dark)) { background: #fff; }
+}
+
+/* a phone on its side: the tablet, but not shrunk until nobody can read it */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  :root { font-size: 13px; }
+  .tablet { padding-bottom: env(safe-area-inset-bottom); }
+  nav { gap: 0.25rem; }
+  .now { padding: 0 1rem 0 0; }
+  .dial { width: min(27.5rem, 72dvh); }
+  .advice { max-height: 100%; padding: 1rem 0.5rem 1rem 0; justify-content: safe center; overflow-y: auto; }
+  .advice > * { flex: none; }
+  .advice:not(.ask) { margin-right: 2.5rem; }
+  .ask .close { margin-right: 0; }
+  .devices { grid-template-columns: minmax(0, 1fr) 17rem; }
+  .prices { overflow-y: auto; justify-content: flex-start; gap: 1.5rem; }
+}

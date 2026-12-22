@@ -1,0 +1,80 @@
+import { Engine } from '../server/engine.ts';
+import type { Hub } from '../server/hub.ts';
+import type { Config } from '../server/config.ts';
+import { Savings } from '../server/savings.ts';
+import { SettingsStore } from '../server/settings.ts';
+import { EXAMPLES } from '../server/sim/house.ts';
+import type { PriceResult } from '../server/sources/prices.ts';
+import { HOUR, localHour } from '../shared/time.ts';
+import type { Device, Settings, State, WeatherHour } from '../shared/types.ts';
+import type { Previous, Reply } from '../shared/voice/answer.ts';
+import recorded from './devices.json';
+
+interface Live { made: number; litres?: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
+
+/** The same calculations as on the server, in the browser, with recorded answers of the imitated devices. */
+const { config, variants, days } = recorded as unknown as { config: Config; variants: Device[]; days: Record<string, number[][]> };
+// made by preview/live.ts, and absent when the weather could not be fetched
+const live = Object.values(import.meta.glob<Live>('./live.json', { eager: true, import: 'default' }))[0];
+const home: Config = { ...config, devices: config.devices.map((d) => (d.kind === 'boiler' ? { ...d, litres: live?.litres } : d)) };
+const settings = new SettingsStore(null);
+
+/** Hours that still have a day of recorded weather ahead of them; after that only the example days remain. */
+const fresh = () => !!live && Date.now() >= live.from && Date.now() < live.from + 36 * HOUR;
+
+const storage = {
+  read: () => { try { return localStorage.getItem('wattf-plaats'); } catch { return null; } },
+  write: (name: string) => { try { localStorage.setItem('wattf-plaats', name); } catch { /* not kept */ } }
+};
+const names = Object.keys(live?.places ?? {}), saved = storage.read();
+let place = saved && names.includes(saved) ? saved : 'Utrecht';
+
+async function start(day: string | null, hour: number | null): Promise<Engine> {
+  const now = live?.places[place];
+  const engine = new Engine({
+    demo: true, settings, history: null, savings: new Savings(null, 0),
+    sources: { market: async () => { if (!live) throw new Error('geen server'); return live.market; }, weather: async () => now?.weather ?? [] }
+  });
+  const answers = () => {
+    const example = engine.demo!.day;
+    if (example) return days[example]![Math.floor(localHour(engine.now()))]!.map((i) => variants[i]!);
+    return (now?.devices[Math.floor((engine.now() - live!.from) / HOUR)] ?? []).map((i) => live!.variants[i]!);
+  };
+  engine.attach(home, { devices: answers } as unknown as Hub);
+  engine.show(day, hour);
+  if (live) await engine.refresh();
+  return engine;
+}
+
+let engine = start(fresh() ? null : 'zon', null);
+
+/** Towns to choose from for the real weather. */
+export const places = {
+  names: () => (fresh() ? names : []),
+  current: () => place,
+  made: () => live?.made ?? null,
+  pick(name: string) {
+    place = name;
+    storage.write(name);
+    engine = start(null, null);
+  }
+};
+
+export const ask = async (text: string, previous: Previous): Promise<Reply> => (await engine).ask(text, previous);
+
+export async function request(path: string, body?: unknown): Promise<State> {
+  let e = await engine;
+  if (path === '/api/settings') settings.update(body as Partial<Settings>);
+  if (path === '/api/heating') {
+    const { id, yes } = body as { id: string; yes: boolean };
+    e.answerHeating(id, yes);
+  }
+  if (path === '/api/demo') {
+    const { day, hour } = body as { day: string | null; hour: number | null };
+    e.show(day && day in EXAMPLES ? day : fresh() ? null : 'zon', hour);
+  } else if (!e.demo!.day && !fresh()) {
+    engine = start('zon', null);
+    e = await engine;
+  }
+  return e.state();
+}

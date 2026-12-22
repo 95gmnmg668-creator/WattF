@@ -1,0 +1,665 @@
+{
+ "basis": {
+  "totaal": 1347.2,
+  "boiler": 261.2,
+  "boiler kWh": 842.3,
+  "verwarming": 592,
+  "verwarming kWh": 2044.2,
+  "vaatwasser": 88.4,
+  "wasmachine": 39,
+  "droger": 74.8,
+  "zon kWh": 4945.1,
+  "terug kWh": 3109.3
+ },
+ "boiler": {
+  "thermostat": {
+   "besparing": 0,
+   "kWh": 842.3,
+   "gemiddeld gevuld %": 85.9,
+   "laagste vulling %": 52.2
+  },
+  "night": {
+   "besparing": 19,
+   "kWh": 795.2,
+   "gemiddeld gevuld %": 73.6,
+   "laagste vulling %": 43.1
+  },
+  "noon": {
+   "besparing": 40.1,
+   "kWh": 834.7,
+   "gemiddeld gevuld %": 79.7,
+   "laagste vulling %": 40.6
+  },
+  "cheapest": {
+   "besparing": 40.8,
+   "kWh": 825.3,
+   "gemiddeld gevuld %": 77.5,
+   "laagste vulling %": 39.7
+  },
+  "sun": {
+   "besparing": 69.2,
+   "kWh": 817.9,
+   "gemiddeld gevuld %": 78.6,
+   "laagste vulling %": 40.1
+  },
+  "twice": {
+   "besparing": 104.3,
+   "kWh": 811.8,
+   "gemiddeld gevuld %": 78.7,
+   "laagste vulling %": 47.1
+  },
+  "plan": {
+   "besparing": 136.3,
+   "kWh": 780.5,
+   "gemiddeld gevuld %": 68.3,
+   "laagste vulling %": 40
+  }
+ },
+ "los": {
+  "nachtverlaging 2 graden": -58.4,
+  "halve graad op en af in 6 goedkoopste en duurste uren": 24.7,
+  "vaatwasser timer 03:00": 18.7,
+  "vaatwasser klaar om 07:00": 19.4,
+  "vaatwasser klaar om 17:00": 60.9,
+  "was alleen als je thuis bent": 10.2,
+  "was op eigen timer": 31.1,
+  "omvormer begrenzen": 22.5,
+  "omvormer pauze bij negatieve teruglevering": 2,
+  "omvormer pauze bij negatieve afname": 13.6,
+  "10 watt minder sluipverbruik": 21.4,
+  "een graad lager stoken": 62.1
+ },
+ "airco": {
+  "kosten thermostaat": 23.7,
+  "kosten vooruit koelen": 16,
+  "kWh thermostaat": 151,
+  "kWh vooruit koelen": 194,
+  "kosten thermostaat met begrensde omvormer": 23.8
+ },
+ "paren": {
+  "boiler + heating": -4.3,
+  "boiler + dishwasher": -2.2,
+  "boiler + laundry": -1.3,
+  "boiler + inverter": -1.6,
+  "heating + dishwasher": -1.8,
+  "heating + laundry": -0.9,
+  "heating + inverter": -0.1,
+  "dishwasher + laundry": -1.4,
+  "dishwasher + inverter": -1.2,
+  "laundry + inverter": -1
+ },
+ "samen": {
+  "som": 310,
+  "samen": 294.5,
+  "zonder elkaar te zien": 286.2,
+  "met simpele regels": 232.1,
+  "hoogste vermogen kW": 3.4
+ },
+ "verdeling": {
+  "totaal": 294.5,
+  "beste 10 dagen": 35.9,
+  "beste 30 dagen": 69.9,
+  "dagen boven 1 euro": 97,
+  "dagen onder 10 cent": 28
+ },
+ "beste dagen": [
+  "2026-05-01: 8.27",
+  "2026-04-26: 7.19",
+  "2026-12-03: 3.84",
+  "2026-04-25: 3.73",
+  "2026-06-23: 2.53",
+  "2026-11-09: 2.16",
+  "2026-12-07: 2.11",
+  "2026-11-26: 2.11"
+ ],
+ "maanden": {
+  "2025-12": 4.5,
+  "2026-01": 11.2,
+  "2026-02": 12.4,
+  "2026-03": 31.9,
+  "2026-04": 39,
+  "2026-05": 33.3,
+  "2026-06": 25.6,
+  "2026-07": 21.9,
+  "2026-08": 23.1,
+  "2026-09": 26,
+  "2026-10": 29.4,
+  "2026-11": 23.3,
+  "2026-12": 12.9
+ },
+ "weg": {
+  "een week in januari": 7.3,
+  "een weekend in januari": 1.3,
+  "een week in mei": 5.1
+ },
+ "standen": {
+  "boiler": {
+   "bij gelijke temperatuur": 136.3,
+   "inclusief kouder huis": 136.3
+  },
+  "+ vaatwasser voor 07:00, was als je thuis bent": {
+   "bij gelijke temperatuur": 164.9,
+   "inclusief kouder huis": 164.9
+  },
+  "+ halve graad speling": {
+   "bij gelijke temperatuur": 219.6,
+   "inclusief kouder huis": 235.8
+  },
+  "+ vaatwasser tot 17:00, was op timer": {
+   "bij gelijke temperatuur": 274.4,
+   "inclusief kouder huis": 291
+  },
+  "+ omvormer begrenzen": {
+   "bij gelijke temperatuur": 294.5,
+   "inclusief kouder huis": 311
+  }
+ },
+ "voorzichtig": {
+  "2024": {
+   "kosten": 1009.9,
+   "samen": 166.1,
+   "vaatwasser meteen aan": 146.6,
+   "boiler niet verstelbaar": 94.4,
+   "boiler op vaste tijd 13:00": 152.2,
+   "alleen boiler en vaatwasser": 96,
+   "salderen": 119.5,
+   "zonder panelen": 112.8
+  },
+  "2025": {
+   "kosten": 1100.2,
+   "samen": 177.3,
+   "vaatwasser meteen aan": 156.7,
+   "boiler niet verstelbaar": 98,
+   "boiler op vaste tijd 13:00": 162.1,
+   "alleen boiler en vaatwasser": 105.5,
+   "salderen": 132.1,
+   "zonder panelen": 125.3
+  },
+  "laatste jaar": {
+   "kosten": 1302.8,
+   "samen": 206.4,
+   "vaatwasser meteen aan": 180.5,
+   "boiler niet verstelbaar": 113.7,
+   "boiler op vaste tijd 13:00": 192.7,
+   "alleen boiler en vaatwasser": 122.9,
+   "salderen": 160.7,
+   "zonder panelen": 153.7
+  }
+ },
+ "legionella": {
+  "warmtepomp": {
+   "maandag 02:00": 13.8,
+   "maandag 13:00": 6.6,
+   "maandag 20:00": 17.6,
+   "goedkoopste uur van maandag": 5.8,
+   "goedkoopste uur van de week": 1.6
+  },
+  "met elektrisch element": {
+   "maandag 02:00": 38.1,
+   "maandag 13:00": 23.5,
+   "maandag 20:00": 50.9,
+   "goedkoopste uur van maandag": 20.6,
+   "goedkoopste uur van de week": 7.4
+  }
+ },
+ "een kWh": {
+  "gemiddeld": 0.28,
+  "hoogste": 1.21,
+  "laagste": -0.48
+ },
+ "goedkoopste moment boiler": {
+  "fris en grijs": {
+   "days": 79,
+   "night": 33,
+   "dawn": 4,
+   "noon": 30,
+   "evening": 12,
+   "gain": 0.11,
+   "gainOverSix": 0.1
+  },
+  "koud (onder 3 graden)": {
+   "days": 42,
+   "night": 22,
+   "dawn": 1,
+   "noon": 14,
+   "evening": 5,
+   "gain": 0.09,
+   "gainOverSix": 0.1
+  },
+  "zacht en grijs": {
+   "days": 57,
+   "night": 3,
+   "dawn": 1,
+   "noon": 52,
+   "evening": 1,
+   "gain": 0.14,
+   "gainOverSix": 0.2
+  },
+  "fris met zon": {
+   "days": 44,
+   "night": 3,
+   "dawn": 0,
+   "noon": 41,
+   "evening": 0,
+   "gain": 0.23,
+   "gainOverSix": 0.31
+  },
+  "zacht of warm met zon": {
+   "days": 143,
+   "night": 0,
+   "dawn": 0,
+   "noon": 143,
+   "evening": 0,
+   "gain": 0.19,
+   "gainOverSix": 0.27
+  }
+ },
+ "prijzen": {
+  "2024": {
+   "gemiddeld": 0.217,
+   "uren boven 0,40": 62,
+   "dagen met een uur boven 0,40": 18,
+   "uren boven 0,55": 20,
+   "dagen met een uur boven 0,55": 5,
+   "uren boven 1,00": 2,
+   "uren afname onder 0": 12,
+   "uren teruglevering onder 0": 458
+  },
+  "2025": {
+   "gemiddeld": 0.229,
+   "uren boven 0,40": 77,
+   "dagen met een uur boven 0,40": 33,
+   "uren boven 0,55": 11,
+   "dagen met een uur boven 0,55": 7,
+   "uren boven 1,00": 0,
+   "uren afname onder 0": 14,
+   "uren teruglevering onder 0": 584
+  },
+  "afgelopen jaar": {
+   "gemiddeld": 0.28,
+   "uren boven 0,40": 744,
+   "dagen met een uur boven 0,40": 106,
+   "uren boven 0,55": 111,
+   "dagen met een uur boven 0,55": 21,
+   "uren boven 1,00": 10,
+   "uren afname onder 0": 13,
+   "uren teruglevering onder 0": 390
+  }
+ },
+ "wachten": {
+  "vaatwasser 20:00, klaar om 07:00": {
+   "0": {
+    "euro": 26,
+    "dagen": 364
+   },
+   "0.05": {
+    "euro": 21,
+    "dagen": 204
+   },
+   "0.1": {
+    "euro": 11,
+    "dagen": 68
+   },
+   "0.2": {
+    "euro": 4,
+    "dagen": 12
+   },
+   "0.3": {
+    "euro": 2,
+    "dagen": 4
+   },
+   "0.5": {
+    "euro": 1,
+    "dagen": 2
+   }
+  },
+  "vaatwasser 20:00, klaar om 17:00": {
+   "0": {
+    "euro": 88,
+    "dagen": 364
+   },
+   "0.05": {
+    "euro": 87,
+    "dagen": 340
+   },
+   "0.1": {
+    "euro": 85,
+    "dagen": 308
+   },
+   "0.2": {
+    "euro": 73,
+    "dagen": 230
+   },
+   "0.3": {
+    "euro": 44,
+    "dagen": 116
+   },
+   "0.5": {
+    "euro": 6,
+    "dagen": 9
+   }
+  },
+  "vaatwasser 09:00, klaar om 17:00": {
+   "0": {
+    "euro": 31,
+    "dagen": 364
+   },
+   "0.05": {
+    "euro": 28,
+    "dagen": 268
+   },
+   "0.1": {
+    "euro": 18,
+    "dagen": 131
+   },
+   "0.2": {
+    "euro": 2,
+    "dagen": 5
+   },
+   "0.3": {
+    "euro": 1,
+    "dagen": 2
+   },
+   "0.5": {
+    "euro": 1,
+    "dagen": 1
+   }
+  },
+  "vaatwasser 13:00, klaar om 19:00": {
+   "0": {
+    "euro": 0,
+    "dagen": 33
+   },
+   "0.05": {
+    "euro": 0,
+    "dagen": 1
+   },
+   "0.1": {
+    "euro": 0,
+    "dagen": 0
+   },
+   "0.2": {
+    "euro": 0,
+    "dagen": 0
+   },
+   "0.3": {
+    "euro": 0,
+    "dagen": 0
+   },
+   "0.5": {
+    "euro": 0,
+    "dagen": 0
+   }
+  },
+  "was 09:00, klaar om 18:00": {
+   "0": {
+    "euro": 25,
+    "dagen": 364
+   },
+   "0.05": {
+    "euro": 21,
+    "dagen": 227
+   },
+   "0.1": {
+    "euro": 9,
+    "dagen": 66
+   },
+   "0.2": {
+    "euro": 1,
+    "dagen": 3
+   },
+   "0.3": {
+    "euro": 1,
+    "dagen": 2
+   },
+   "0.5": {
+    "euro": 0,
+    "dagen": 0
+   }
+  },
+  "droger 18:00, klaar om 22:00": {
+   "0": {
+    "euro": 12,
+    "dagen": 200
+   },
+   "0.05": {
+    "euro": 9,
+    "dagen": 83
+   },
+   "0.1": {
+    "euro": 5,
+    "dagen": 29
+   },
+   "0.2": {
+    "euro": 2,
+    "dagen": 7
+   },
+   "0.3": {
+    "euro": 1,
+    "dagen": 3
+   },
+   "0.5": {
+    "euro": 1,
+    "dagen": 1
+   }
+  }
+ },
+ "huizen": {
+  "voorbeeldhuis": {
+   "kosten": 1347.2,
+   "boiler": 136.3,
+   "heating": 59.2,
+   "dishwasher": 60.9,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 294.5
+  },
+  "geen zonnepanelen": {
+   "kosten": 1981.2,
+   "boiler": 97.5,
+   "heating": 43.6,
+   "dishwasher": 38.5,
+   "laundry": 22.3,
+   "inverter": 0,
+   "samen": 203.4
+  },
+  "3 kWp": {
+   "kosten": 1552.4,
+   "boiler": 134,
+   "heating": 54.1,
+   "dishwasher": 58.6,
+   "laundry": 29.5,
+   "inverter": 12.6,
+   "samen": 269.4
+  },
+  "7 kWp": {
+   "kosten": 1156.9,
+   "boiler": 136,
+   "heating": 65.1,
+   "dishwasher": 62.7,
+   "laundry": 32.9,
+   "inverter": 32.5,
+   "samen": 312
+  },
+  "boiler 300 liter": {
+   "kosten": 1316.8,
+   "boiler": 130.9,
+   "heating": 58.1,
+   "dishwasher": 60.4,
+   "laundry": 33.1,
+   "inverter": 22.3,
+   "samen": 283
+  },
+  "boiler op 60 graden": {
+   "kosten": 1384.1,
+   "boiler": 164.7,
+   "heating": 59.2,
+   "dishwasher": 60.8,
+   "laundry": 33.3,
+   "inverter": 22.5,
+   "samen": 317.3
+  },
+  "veel warm water": {
+   "kosten": 1441.2,
+   "boiler": 137.5,
+   "heating": 58,
+   "dishwasher": 60.3,
+   "laundry": 30,
+   "inverter": 22,
+   "samen": 297.3
+  },
+  "altijd 60% warm water over": {
+   "kosten": 1347.2,
+   "boiler": 97.7,
+   "heating": 59.2,
+   "dishwasher": 60.9,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 260.5
+  },
+  "licht huis": {
+   "kosten": 1354.6,
+   "boiler": 136.1,
+   "heating": 25.1,
+   "dishwasher": 60.9,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 264.7
+  },
+  "zwaar huis met vloerverwarming": {
+   "kosten": 1342.6,
+   "boiler": 136.4,
+   "heating": 108.4,
+   "dishwasher": 60.9,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 336.2
+  },
+  "matig geïsoleerd, radiatoren": {
+   "kosten": 2059.7,
+   "boiler": 134.2,
+   "heating": 74.4,
+   "dishwasher": 58.7,
+   "laundry": 30.3,
+   "inverter": 22.5,
+   "samen": 308.2
+  },
+  "verwarming mag 1 graad schuiven": {
+   "kosten": 1347.2,
+   "boiler": 136.3,
+   "heating": 103.7,
+   "dishwasher": 60.9,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 331.8
+  },
+  "verwarming mag 0,25 graad schuiven": {
+   "kosten": 1347.2,
+   "boiler": 136.3,
+   "heating": 24.8,
+   "dishwasher": 60.9,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 264.9
+  },
+  "salderen, regels van 2026": {
+   "kosten": 1028.6,
+   "boiler": 103.1,
+   "heating": 46.3,
+   "dishwasher": 41.6,
+   "laundry": 23.5,
+   "inverter": 9.5,
+   "samen": 221.4
+  },
+  "teruglevering zonder btw": {
+   "kosten": 1378.4,
+   "boiler": 138.9,
+   "heating": 61,
+   "dishwasher": 62,
+   "laundry": 31.4,
+   "inverter": 18.8,
+   "samen": 296.2
+  },
+  "vast contract 0,25 en 0,06": {
+   "kosten": 1027.9,
+   "boiler": 80.4,
+   "heating": 26.3,
+   "dishwasher": 36.5,
+   "laundry": 16.2,
+   "inverter": 0,
+   "samen": 143.1
+  },
+  "nettarief per uur zoals 2029": {
+   "kosten": 1855,
+   "boiler": 185.4,
+   "heating": 90.7,
+   "dishwasher": 87.6,
+   "laundry": 44.2,
+   "inverter": 22.5,
+   "samen": 408.6
+  },
+  "perfecte zonvoorspelling": {
+   "kosten": 1347.2,
+   "boiler": 136.8,
+   "heating": 60.1,
+   "dishwasher": 61.2,
+   "laundry": 31,
+   "inverter": 22.5,
+   "samen": 296.6
+  },
+  "slechte zonvoorspelling": {
+   "kosten": 1347.2,
+   "boiler": 134.5,
+   "heating": 57.6,
+   "dishwasher": 60.2,
+   "laundry": 30.8,
+   "inverter": 22.5,
+   "samen": 290.6
+  },
+  "boiler 150 liter": {
+   "kosten": 1318.6,
+   "boiler": 89.9,
+   "heating": 59.1,
+   "dishwasher": 60.8,
+   "laundry": 30.9,
+   "inverter": 22.4,
+   "samen": 251.6
+  },
+  "vaker thuis": {
+   "kosten": 1373.4,
+   "boiler": 133.6,
+   "heating": 56.6,
+   "dishwasher": 60,
+   "laundry": 14.6,
+   "inverter": 21.6,
+   "samen": 269.7
+  },
+  "vaatwasser op eco": {
+   "kosten": 1302.8,
+   "boiler": 136.3,
+   "heating": 59.2,
+   "dishwasher": 27.6,
+   "laundry": 31.1,
+   "inverter": 22.5,
+   "samen": 265
+  },
+  "jaar 2024": {
+   "kosten": 1043.3,
+   "boiler": 107.6,
+   "heating": 52.7,
+   "dishwasher": 47.9,
+   "laundry": 24.4,
+   "inverter": 22.4,
+   "samen": 234.4
+  },
+  "jaar 2025": {
+   "kosten": 1135.6,
+   "boiler": 117.7,
+   "heating": 52.4,
+   "dishwasher": 51.1,
+   "laundry": 26.1,
+   "inverter": 21.7,
+   "samen": 252.5
+  }
+ }
+}

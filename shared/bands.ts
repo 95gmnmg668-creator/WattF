@@ -1,0 +1,28 @@
+/** Fixed price limits per kWh. A colour always means the same amount, on every day. */
+export interface Band { to: number; name: 'laag' | 'klein' | 'duur' | 'zeer-duur'; color: string }
+
+export const BANDS: [Band, Band, Band, Band] = [
+  { to: 0.4, name: 'laag', color: '#4fc47f' },
+  { to: 0.55, name: 'klein', color: '#ffd23f' },
+  { to: 0.8, name: 'duur', color: '#ff8a34' },
+  { to: Infinity, name: 'zeer-duur', color: '#ff3b30' }
+];
+
+export const PEAK_FROM = BANDS[0].to;
+export const bandOf = (price: number): Band => BANDS.find((b) => price < b.to) ?? BANDS[3];
+
+/**
+ * Thickness on the clock, on the same scale every day. Most hours cost less than 40 cents, so differences
+ * there get the most room; above that the colour already warns.
+ */
+export const sizeOf = (price: number) => (price < 0.4 ? Math.max(4, 4 + (price - 0.05) * 70) : Math.min(48, 28.5 + (price - 0.4) * 25));
+
+const CHEAP = [47, 174, 107], ORDINARY = [214, 220, 78];
+
+/** Within the lowest band the green gets lighter with the price, so a day without peaks still shows what is coming. */
+export function colorOf(price: number): string {
+  const band = bandOf(price);
+  if (band !== BANDS[0]) return band.color;
+  const share = Math.min(1, Math.max(0, (price - 0.05) / 0.35));
+  return `rgb(${CHEAP.map((c, i) => Math.round(c + (ORDINARY[i]! - c) * share)).join(' ')})`;
+}
