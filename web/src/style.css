@@ -26,6 +26,10 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 /* behind everything on the screen, in front of the sky */
 .dial .scene { position: absolute; z-index: -1; inset: 0; overflow: visible; pointer-events: none; }
 .hill { fill: var(--hill); }
+.hill.far { opacity: 0.45; }
+.behind { fill: var(--sky); }
+/* air in between takes away contrast */
+.distant { opacity: 0.62; }
 .tree { fill: var(--tree); }
 .front { fill: var(--front); }
 .side { fill: var(--side); }
@@ -34,7 +38,7 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .panel, .door { fill: var(--panel); }
 .window { fill: var(--glass); }
 .window.lit { fill: #f6cf8f; }
-.ground { fill: var(--ground); }
+.near { fill: var(--ground); }
 .dial .clear { fill: transparent; }
 /* no stars, rain or snow in the clock and behind words, once the background has its new colour */
 .dark:has([data-settled]):is([data-sky='night'], [data-sky='rain'], [data-sky='snow']) .dial .clear { fill: var(--sky); transition: fill 0.4s; }

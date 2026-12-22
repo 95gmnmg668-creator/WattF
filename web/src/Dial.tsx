@@ -114,8 +114,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         })}
         <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
           const mark = i + 1, [x, y] = point(mark, 246).split(' '), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
-          // no mark under "nu", nor at 7, where the house stands in front of it
-          if (away < 0.8 || mark === 7) return null;
+          if (away < 0.8) return null;
           return mark % 3 ? <circle key={mark} cx={x} cy={y} r="2" /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
         })}</g>
         <g className="hand">
