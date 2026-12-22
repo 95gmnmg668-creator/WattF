@@ -147,7 +147,9 @@ export class Engine {
     const net = grid?.availability === 'live' && grid.report.power ? grid.report.power.value / 1000 : null;
     // power that goes back to the grid comes from panels, also when WattF cannot read them
     const panels = !!solar || this.config.solarKwp > 0 || (net ?? 0) < 0 || (grid?.report.exportKwh ?? 0) > 1;
-    const sunNow = !panels ? 0 : !solar ? null : solar.availability === 'live' && solar.report.power ? solar.report.power.value / 1000 : null;
+    // after dark panels give nothing, so nothing is unknown then
+    const dark = this.skyAt(now)?.isDay === false && this.skyAt(now)!.radiation < 1 && (net ?? 0) >= 0;
+    const sunNow = !panels ? 0 : !solar ? (dark ? 0 : null) : solar.availability === 'live' && solar.report.power ? solar.report.power.value / 1000 : null;
 
     const pattern = this.history?.pattern(now, this.config.solarKwp > 0), sky = new Map(this.weatherNow().map((w) => [w.start, w])), hourEnd = Math.floor(now / HOUR) * HOUR + HOUR;
     const forecast: Forecast = (ms) => {
@@ -172,6 +174,7 @@ export class Engine {
       prices, weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       plan: makePlan(now, prices, forecast, loads, settings), devices,
+      net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),

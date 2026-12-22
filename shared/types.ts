@@ -159,6 +159,8 @@ export interface State {
   money: Money;
   plan: Plan;
   devices: Device[];
+  /** Watts through the meter: from the grid is positive, back to the grid negative. */
+  net: number | null;
   /** Watts used inside the house. null when the solar production is unknown. */
   use: number | null;
   /** Watts that no device accounts for. */

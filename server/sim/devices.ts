@@ -47,10 +47,11 @@ export async function startFakeHome(house: () => HouseState): Promise<FakeHome> 
     const h = house();
     count(h);
     const net = (h.use - h.sun) * 1000;
+    if (path === '/api') return { body: { product_type: 'HWE-P1', product_name: 'P1 Meter', serial: 'voorbeeld', firmware_version: '5.18', api_version: 'v1' } };
     return path === '/api/v1/data' ? { body: { smr_version: 50, meter_model: 'WattF voorbeeldmeter', total_power_import_kwh: counters.imported, total_power_export_kwh: counters.exported, active_power_w: Math.round(net) } } : null;
   });
 
-  const socket = (name: string) => web(name, (path) => (path === '/api/v1/data' ? { body: { wifi_strength: 90, total_power_import_kwh: 41.2, total_power_export_kwh: 0, active_power_w: 0.4 } } : null));
+  const socket = (name: string) => web(name, (path) => (path === '/api' ? { body: { product_type: 'HWE-SKT', product_name: 'Energy Socket', api_version: 'v1' } } : path === '/api/v1/data' ? { body: { wifi_strength: 90, total_power_import_kwh: 41.2, total_power_export_kwh: 0, active_power_w: 0.4 } } : null));
   const washer = await socket('washer'), dryer = await socket('dryer'), pc = await socket('pc');
 
   const hueBridge = await web('hue', (path, req) => {

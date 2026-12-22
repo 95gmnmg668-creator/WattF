@@ -35,9 +35,10 @@ export class Hub {
 
   onRead(listener: (device: Device) => void) { this.listeners.push(listener); }
 
-  start() {
-    void this.poll();
-    this.timer = setInterval(() => void this.poll(), 1000);
+  /** Reads on and on, but not while `awake` is false. */
+  start(awake = () => true) {
+    if (awake()) void this.poll();
+    this.timer = setInterval(() => { if (awake()) void this.poll(); }, 1000);
   }
 
   stop() {

@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { z } from 'zod';
 import type { Engine } from './engine.ts';
+import { isHome } from './adapters/http.ts';
 import { settingsPatch } from './settings.ts';
 import { EXAMPLES } from './sim/house.ts';
 
@@ -25,7 +26,8 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
   return JSON.parse(text);
 }
 
-export function createApp(engine: Engine, webDir: string): http.Server {
+/** `asked` is called each time a screen asks for the current state. */
+export function createApp(engine: Engine, webDir: string, asked?: () => void): http.Server {
   return http.createServer((req, res) => {
     const json = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
     void handle().catch((e: unknown) => {
@@ -35,8 +37,10 @@ export function createApp(engine: Engine, webDir: string): http.Server {
 
     async function handle() {
       const path = new URL(req.url ?? '/', 'http://wattf').pathname;
+      // only from this computer and the home network, also when a router would let someone in
+      if (!isHome((req.socket.remoteAddress ?? '.').replace(/^::ffff:/, ''))) return json(403, { error: 'Alleen vanaf je eigen netwerk' });
       if (!isLocalName(req.headers.host)) return json(403, { error: 'Onbekend adres' });
-      if (path === '/api/state' && req.method === 'GET') return json(200, engine.state());
+      if (path === '/api/state' && req.method === 'GET') { asked?.(); return json(200, engine.state()); }
       if ((path === '/api/settings' || path === '/api/demo') && req.method === 'PUT') {
         const origin = req.headers.origin;
         if (origin && new URL(origin).host !== req.headers.host) return json(403, { error: 'Niet toegestaan' });

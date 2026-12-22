@@ -23,6 +23,8 @@ Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je
 
 Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
 
+Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/meter.md](docs/meter.md).
+
 ## Wat is echt en wat niet
 
 | Onderdeel | Stand |

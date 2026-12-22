@@ -118,7 +118,10 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const at = later ? later.start : now, tariff = state.prices.find((p) => at >= p.start && at < p.end);
   const rate = tariff && `${tariff.known ? '' : 'rond '}${euro(tariff.buy)} per kWh`;
   // unknown use stays unknown: an empty ring and the word, not zero
-  const use = later ? later.use * 1000 : state.use, filled = Math.min(100, Math.max(0.1, ((use ?? 0) / FULL) * 100)), usage = `Verbruik ${use == null ? 'onbekend' : watts(use)}`;
+  // without a reading of the panels only what passes the meter is certain
+  const inside = state.use != null || state.net == null, use = later ? later.use * 1000 : state.use ?? state.net;
+  const filled = Math.min(100, Math.max(0.1, (Math.abs(use ?? 0) / FULL) * 100));
+  const usage = use == null ? 'Verbruik onbekend' : `${inside ? 'Verbruik' : use < 0 ? 'Naar het net' : 'Van het net'} ${watts(Math.abs(use))}`;
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} />
