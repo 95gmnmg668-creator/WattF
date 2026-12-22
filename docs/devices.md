@@ -13,6 +13,7 @@ Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant e
 | Philips Hue | Lampen en helderheid per kamer. Verbruik is een schatting | Lokaal, API v2 | Aan, uit en dimmen met dezelfde sleutel |
 | Hue Sync Box | Aan of stand-by, verbruik geschat | Lokaal | Aan en uit |
 | LG-tv | Aan of stand-by, verbruik geschat | Lokaal, na toestemming op de tv | Uitzetten over dezelfde verbinding, aanzetten met Wake-on-LAN |
+| Oude tv zonder updates | Alleen vermogen | Meetstekker. De tv zelf blijft van het netwerk | Niet via het netwerk |
 | Apple TV | Afspelen of stand-by. Betrouwbaar weten of hij aanstaat kan volgens Home Assistant niet altijd | Home Assistant, lokaal | Slaapstand via Home Assistant |
 | PlayStation 5 | Aan of stand-by, verbruik geschat | Lokaal zoekbericht | Wekken en slaapstand kan met een PlayStation-aanmelding, via projecten zoals playactor |
 | Gamingcomputer | Vermogen | Meetstekker | Niet met een stekker uitschakelen, dat kan bestanden beschadigen |

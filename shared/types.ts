@@ -5,7 +5,7 @@ export type Activity = 'on' | 'off' | 'standby' | 'running' | 'ready' | 'finishe
 
 export type Kind =
   | 'grid' | 'solar' | 'heatpump' | 'boiler' | 'airco' | 'dishwasher' | 'washer' | 'dryer' | 'lights'
-  | 'tv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
+  | 'tv' | 'oldtv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
 
 export interface Reading { value: number; quality: Quality }
 

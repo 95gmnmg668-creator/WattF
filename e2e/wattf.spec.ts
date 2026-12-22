@@ -46,7 +46,7 @@ test('names a room after a person', async ({ page }) => {
 
 test('lists every device, and says what is unknown', async ({ page }) => {
   await go(page, 'Apparaten');
-  await expect(page.locator('.list button')).toHaveCount(19);
+  await expect(page.locator('.list button')).toHaveCount(20);
   await page.getByRole('button', { name: /^Airfryer/ }).click();
   await expect(page.locator('.detail')).toContainText('Niet gekoppeld');
   await page.getByRole('button', { name: /^Vaatwasser/ }).click();

@@ -22,7 +22,7 @@ Zet bij `location` je eigen plaats voor het weer en bij `solarKwp` het vermogen 
 | LG-tv | Zet de tv aan, voer uit: `npm run pair -- tv <adres>` en accepteer het verzoek op de tv |
 | PlayStation 5 | Alleen het adres |
 | Warmtepomp, boiler, Apple TV en al het andere | Via Home Assistant. Maak in je profiel een toegangstoken en vul de namen van de entiteiten in |
-| Wasmachine, droger, computer, airfryer | Met een meetstekker. Controleer eerst of de stekker het vermogen aankan |
+| Wasmachine, droger, computer, airfryer, oude tv (`oldtv`) | Met een meetstekker. Controleer eerst of de stekker het vermogen aankan |
 
 Sleutels komen in `data/`. Deel die map met niemand.
 

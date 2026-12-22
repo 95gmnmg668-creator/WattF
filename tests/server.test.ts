@@ -46,7 +46,7 @@ describe('demo', () => {
   it('marks every device as imitated', async () => {
     const { devices, demo } = await app.get();
     expect(demo).not.toBeNull();
-    expect(devices).toHaveLength(19);
+    expect(devices).toHaveLength(20);
     expect(devices.every((d) => d.simulated)).toBe(true);
   });
   it('warns during a cold and foggy evening', async () => {

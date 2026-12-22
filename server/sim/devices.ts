@@ -186,6 +186,7 @@ export async function startFakeHome(house: () => HouseState): Promise<FakeHome> 
       { id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', host: hueBridge, key: 'voorbeeld' } },
       { id: 'tv-1', kind: 'tv', name: 'Tv 1', link: { type: 'webos', host: '127.0.0.1', port: port(television), secure: false } },
       { id: 'tv-2', kind: 'tv', name: 'Tv 2' },
+      { id: 'tv-3', kind: 'oldtv', name: 'Oude tv' },
       { id: 'apple-tv-1', kind: 'mediaplayer', name: 'Apple TV 1', link: fromHa({ state: 'media_player.apple_tv_1' }) },
       { id: 'apple-tv-2', kind: 'mediaplayer', name: 'Apple TV 2', link: fromHa({ state: 'media_player.apple_tv_2' }) },
       { id: 'syncbox', kind: 'syncbox', name: 'Hue Sync Box', link: { type: 'huesync', host: syncbox, token: 'voorbeeld' } },
