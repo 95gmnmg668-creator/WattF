@@ -1,4 +1,6 @@
+import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
+import { lookOutside, momentAt, type Moment } from './Sky.tsx';
 
 const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
 
@@ -13,16 +15,27 @@ const PANELS = [0, 1, 2, 3].flatMap((column) => [0, 1].map((row) => {
 /** Far away: smaller, and higher than the ground close by. */
 const PLACE = 'translate(-12 611) scale(0.66) translate(0 -656)';
 
+/** Goes around the clock instead of behind it: up on the left, over the 12, and down on the right behind the hills. */
+function sunAt({ sun }: Moment): string {
+  const a = (Math.min(1, Math.max(-1, sun)) * Math.PI) / 2;
+  return `translate(${270 + 285 * Math.sign(a) * Math.sqrt(Math.abs(Math.sin(a)))}px, ${650 - 654 * Math.sqrt(Math.max(0, Math.cos(a)))}px)`;
+}
+
 /** In the order in which they light up. */
 const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30 }, { x: -32, y: 598, w: 40, h: 34 }, { x: -2, y: 530, w: 24, h: 26 }];
 
-/** A house in a landscape, drawn in the measures of the clock above it. One window is lit for each room with the light on. */
-export function House({ state, dark }: { state: State; dark: boolean }) {
-  const lit = dark ? 0 : roomsLit(state);
+/** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
+export function House({ state, seen }: { state: State; seen: number | null }) {
+  const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
+  // which lamps will be on later is not known, so then it is only a picture of an evening
+  const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
   return (
     <svg className="scene" aria-hidden="true" viewBox="0 0 540 540">
       {/* keeps stars, rain and snow out of the clock, where they would look like hour marks */}
       <circle className="clear" cx="270" cy="270" r="262" />
+      <g className="sun" style={{ transform: sunAt(moment), opacity: look === 'clear' || look === 'partly' || look === 'low' ? 1 : 0 }}>
+        <circle r="78" opacity="0.1" /><circle r="50" opacity="0.18" /><circle r="26" />
+      </g>
       {/* from far to near: a ridge, the hill with the house, and dark ground close by */}
       <path className="hill far" d="M-900 660V560Q-600 500 -330 566T150 560T560 548T1000 572T1700 540V660Z" />
       <path className="hill" d="M-900 660V630Q-420 588 40 604T640 628T1700 600V660Z" />
@@ -45,8 +58,8 @@ export function House({ state, dark }: { state: State; dark: boolean }) {
         ))}
       </g>
       <g className="near">
-        <circle cx="548" cy="572" r="44" /><path d="M543.500 590h9v70h-9z" />
-        <circle cx="488" cy="634" r="22" /><circle cx="460" cy="642" r="16" />
+        <circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" />
+        <circle cx="398" cy="638" r="20" /><circle cx="372" cy="645" r="15" />
         <path d="M-900 640Q-420 668 -60 645T420 640T900 646T1700 630V1100H-900Z" />
       </g>
     </svg>

@@ -5,7 +5,7 @@ import { Devices } from './Devices.tsx';
 import { Now } from './Now.tsx';
 import { Prices } from './Prices.tsx';
 import { SettingsScreen } from './Settings.tsx';
-import { Sky, lookOutside } from './Sky.tsx';
+import { Sky, lookOutside, momentAt } from './Sky.tsx';
 
 const SCREENS = [
   { id: 'nu', label: 'Nu', icon: 'M13 2 4 14h7l-1 8 9-12h-7z' },
@@ -20,8 +20,7 @@ export function App() {
 
   // the background shows the weather of the hour under someone's finger
   const [seen, setSeen] = useState<number | null>(null);
-  const later = seen == null ? undefined : state?.outlook.find((w) => w.start === seen);
-  const moment = state && (later ? { now: later.start, weather: later } : state);
+  const moment = state && momentAt(state, seen);
 
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>

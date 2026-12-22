@@ -1,21 +1,37 @@
 import { memo, useEffect, useState } from 'react';
-import { localHour } from '../../shared/time.ts';
+import { HOUR, localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 
 /** Now, or a later hour that someone is looking at. */
-export type Moment = Pick<State, 'now' | 'weather'>;
+export interface Moment extends Pick<State, 'now' | 'weather'> {
+  /** Height of the sun: 0 at its highest, -1 when it rises, 1 when it sets. */
+  sun: number;
+  /** Just after sunrise or in the last two hours before sunset. */
+  low: boolean;
+}
 
-type Look = 'night' | 'clear' | 'partly' | 'cloudy' | 'fog' | 'rain' | 'snow';
+export function momentAt(state: State, seen: number | null): Moment {
+  const later = seen == null ? undefined : state.outlook.find((w) => w.start === seen);
+  const now = later?.start ?? state.now, hour = localHour(now);
+  // the sun is highest at about 12:40, and an hour later on the clock in summer time
+  const noon = localHour(Math.floor(now / (24 * HOUR)) * 24 * HOUR + 12 * HOUR) - 0.35;
+  const night = state.outlook.find((w, i) => !w.isDay && state.outlook[i - 1]?.isDay), dusk = night ? localHour(night.start) : noon + 6;
+  const half = Math.max(3, dusk - noon);
+  // a later hour shows where the sun ends up in it, so in the last hour of the day it touches the hills
+  return { now, weather: later ?? state.weather, sun: (hour + (later ? 0.8 : 0) - noon) / half, low: hour > dusk - 2.1 || hour < noon - half + 1.1 };
+}
+
+type Look = 'night' | 'clear' | 'partly' | 'low' | 'cloudy' | 'fog' | 'rain' | 'snow';
 
 /** What it looks like outside, from the WMO weather code. */
-export function lookOutside({ weather, now }: Moment): Look {
+export function lookOutside({ weather, now, low }: Moment): Look {
   const hour = localHour(now), code = weather?.code ?? 0;
   if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
   if (code >= 51) return 'rain';
   if (weather ? !weather.isDay : hour >= 21 || hour < 6) return 'night';
   // without weather there is nothing to show by day
   if (!weather) return 'cloudy';
-  return code >= 45 ? 'fog' : code >= 3 ? 'cloudy' : code === 2 ? 'partly' : 'clear';
+  return code >= 45 ? 'fog' : code >= 3 ? 'cloudy' : low ? 'low' : code === 2 ? 'partly' : 'clear';
 }
 
 /** Always the same places: a fixed series of numbers that looks random. */
@@ -44,12 +60,6 @@ type Name = keyof typeof LAYERS;
 
 const Layer = memo(({ name, on }: { name: Name; on: boolean }) => <svg className={`layer ${name}`} style={{ opacity: on ? 1 : 0 }}>{LAYERS[name]}</svg>);
 
-/** Moves from left to right during the day, highest in the middle. */
-function sunAt(hour: number): string {
-  const t = Math.min(1, Math.max(0, (hour - 6) / 15));
-  return `translate(${5 + 90 * t}%, ${85 - 75 * Math.sin(Math.PI * t)}%)`;
-}
-
 /** How long one kind of weather takes to become another; the same as in style.css. */
 const FADE = 900;
 
@@ -66,7 +76,6 @@ export function Sky({ moment }: { moment: Moment }) {
   };
   return (
     <div className="sky" aria-hidden="true" data-look={look} data-settled={settled === look || undefined}>
-      <div className="layer" style={{ opacity: look === 'clear' || look === 'partly' ? 1 : 0 }}><div className="sun" style={{ transform: sunAt(localHour(moment.now)) }}><i /></div></div>
       {(Object.keys(LAYERS) as Name[]).map((name) => <Layer key={name} name={name} on={shown[name]} />)}
     </div>
   );

@@ -60,12 +60,14 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
   await page.mouse.down();
   await expect(time).toHaveText('15:00 tot 16:00');
   for (const hour of [5, 6.5]) await to(hour);
-  // the background goes along: rain at six
-  await expect(page.locator('.sky')).toHaveAttribute('data-look', 'rain');
+  // the background goes along: a low sun at six
+  await expect(page.locator('.sky')).toHaveAttribute('data-look', 'low');
+  await expect(page.locator('.window.lit')).toHaveCount(0);
   await to(7.5);
   await expect(time).toHaveText('19:00 tot 20:00');
   await expect(page.locator('.dial')).toContainText('Je stroom kost dan');
-  await expect(page.locator('.window.lit')).toHaveCount(0);
+  // dark, so a light goes on
+  await expect(page.locator('.window.lit')).toHaveCount(2);
   // past the last hour it stays there, instead of starting again at now
   for (const hour of [9, 11, 12.5, 14, 15]) await to(hour);
   await expect(time).toHaveText('00:00 tot 01:00');

@@ -102,8 +102,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   return (
     <div className="dial">
-      {/* which lamps are on later is not known */}
-      <House state={state} dark={!!later} />
+      <House state={state} seen={later ? seen : null} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
         {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} /></g>}
         <text x={!weather ? 270 : later ? 294 : 306} y="191" className="time">{time}</text>
