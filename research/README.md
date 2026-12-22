@@ -1,24 +1,44 @@
-# Doorrekenen van automatismes (tussenstand, 22 december 2026)
+# Wat automatismes opleveren
 
-Rekent uit wat automatismes opleveren in een verzonnen huis, met echte uurprijzen en echt weer. Er wordt niets bediend.
-Starten: `node research/report.ts` (duurt nu minuten). `shared/store.ts`, `shared/schedule.ts` en `shared/heat.ts` zijn de rekenmotor.
+Rekent uit wat automatismes besparen in een verzonnen huis, met echte uurprijzen en echt weer. Er wordt niets bediend en geen echt apparaat benaderd.
 
-Eerste uitkomsten, regels van 2027, 17 december 2025 tot en met 16 december 2026, 5 kWp zon, euro per jaar. Nog niet nagekeken en nog zonder tests:
-boiler op goedkoopste uur in nacht en dag 132, vooruit plannen 151; verwarming binnen een halve graad schuiven 59; vaatwasser klaar om 17:00 61, klaar om 07:00 19; was op timer 31; omvormer begrenzen op eigen verbruik 23, helemaal pauzeren 2; nachtverlaging -58; alles samen 309. Zien de apparaten elkaar niet, dan 8 minder.
+- `npm run research` rekent alles door (ongeveer 3 minuten) en schrijft `results.json`.
+- `shared/dayplan.ts` plant een dag voor alle apparaten samen en geeft stappen: apparaat, actie, begin, einde, besparing, en of WattF of een mens het doet. Nog niet aan de app of aan apparaten gekoppeld.
+- `shared/store.ts` plant dingen die warmte vasthouden, `shared/schedule.ts` plaatst apparaatbeurten, `shared/heat.ts` beschrijft boiler, huis en warmtepomp.
 
-## Nog te doen
-- [ ] Rapport sneller maken (parallel), tabel met andere huizen, contracten en jaren 2024 en 2025 afmaken, uitkomsten nakijken
-- [ ] Goedkoopste uur per weertype (research/hours.ts), ook voor "koud en 6 uur 's ochtends"
-- [ ] Echte dagen naspelen: extreme piek, vorst, negatieve prijzen
-- [ ] Legionellacyclus op een goedkoop moment, weg en vakantie, airco als bijverwarming, tv en andere kleine verbruikers
-- [ ] Tests voor store, schedule en heat; typecheck en lint
-- [ ] Overzicht schrijven: alle regels, combinaties, grenzen, bronnen en licenties
-- [ ] Nagaan of teruglevering vanaf 2027 met of zonder btw wordt vergoed (shared/tariff.ts rekent met btw)
+## Het voorbeeldhuis
 
-## Vondsten om te verwerken
-- SolarEdge heeft zelf "Negatieve Tariefoptimalisatie" in mySolarEdge. Die pauzeert de productie helemaal, dus ook voor eigen verbruik.
-- RIVM: boiler thuis op ten minste 60 graden. WattF schuift dus alleen het moment en verlaagt niets.
-- Daikin: cloudlimiet rond 200 opdrachten per dag. Het elektrische element kan aanslaan vanaf ongeveer 54 graden (ervaring op Homey-forum).
-- Kassa: droger alleen gebruiken als je thuis en wakker bent.
-- ACM-ontwerpbesluit: tijdsafhankelijk nettarief vanaf 2029, winteravond 18 tot 22 uur het duurst, zomermiddag 11 tot 17 uur gratis.
-- Gelezen: ZenMaster (GPL-3.0), PV-Excess-Control en PumpSteer (AGPL-3.0), solar_optimizer, SF-Flux, SmartStart, open-energy-planner, heatpump_optimizer, ha-vitvaror-elpris, EMHASS. Alleen ideeën gebruikt, geen code.
+5 kWp zon, boiler van 200 liter op 50 graden, 6,5 kWh warm water per dag, redelijk geïsoleerd huis op 20 graden, 5 vaatwasbeurten van 1 kWh, 4 wasbeurten van 0,8 kWh en 4 droogbeurten van 1,6 kWh per week. Periode 17 december 2025 tot en met 16 december 2026. Regels van 2027: niet meer salderen, energiebelasting € 0,107, opslag € 0,017.
+
+## Uitkomst, euro per jaar
+
+Zonder automatismes kost de stroom € 1.350.
+
+| Regel | Besparing |
+|---|---:|
+| Boiler op het goedkoopste moment van de nacht en van de dag, eigen zon meegerekend | 104 |
+| Boiler, vooruit plannen | 137 |
+| Verwarming een halve graad laten schuiven, vooruit plannen | 59 |
+| Vaatwasser na het eten vol, klaar om 17:00 de volgende dag | 61 |
+| Vaatwasser, klaar om 07:00 | 19 |
+| Was op de eigen timer, droger als je thuis bent | 31 |
+| Omvormer begrenzen op eigen verbruik bij negatieve teruglevering | 22 |
+| Omvormer helemaal uit bij negatieve teruglevering | 2 |
+| Nachtverlaging van 2 graden | -59 |
+| Alles samen, apparaten houden rekening met elkaar | 295 |
+| Alles samen, elk apparaat voor zich | 287 |
+
+Andere huizen, contracten en jaren staan in `results.json` onder `huizen`: van € 143 (vast contract) tot € 409 (met een nettarief per uur zoals voorgesteld voor 2029).
+
+## Waar de uitkomst van afhangt
+
+- Prijzen zijn vooraf bekend, zoals in het echt: vandaag, en vanaf 14:00 ook morgen. Op de zonvoorspelling zit een fout. Buitentemperatuur en warmwatergebruik zijn in het model wel precies bekend, dus in een echt huis valt het lager uit.
+- De verwarming is vergeleken met een thermostaat die gemiddeld dezelfde temperatuur geeft. Kouder wonen telt dus niet als besparing.
+- De boiler is vergeleken met een thermostaat die bijwarmt zodra 30% van het warme water op is. Staat een boiler al op een schema, dan is de winst kleiner.
+- Het rendement van de warmtepomp komt uit een gemiddelde curve, niet uit metingen. Het elektrische element is niet meegerekend.
+- Teruglevering is met btw gerekend, zoals in `shared/tariff.ts`. Of leveranciers dat vanaf 2027 doen, is niet bevestigd. Zonder btw verandert de totale besparing nauwelijks.
+- Nettarief 2029: alleen de duurste en de gratis uren zijn bekend uit het ontwerpbesluit, de rest is op de helft gezet.
+
+## Gegevens en licenties
+
+Prijzen: Energy-Charts, Bundesnetzagentur | SMARD.de, CC BY 4.0. Weer: ERA5 van Copernicus via Open-Meteo, CC BY 4.0. De rendementscurve komt uit de documentatie van ZenMaster (GPL-3.0); er is geen code overgenomen.
