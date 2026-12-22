@@ -2,7 +2,7 @@
 
 Rekent uit wat automatismes besparen in een verzonnen huis, met echte uurprijzen en echt weer. Er wordt niets bediend en geen echt apparaat benaderd.
 
-- `npm run research` rekent alles door (ongeveer 3 minuten) en schrijft `results.json`.
+- `npm run research` rekent alles door (ongeveer 3 minuten) en schrijft `results.json`. Met een naam erachter, zoals `npm run research voorzichtig`, alleen dat deel.
 - `shared/dayplan.ts` plant een dag voor alle apparaten samen en geeft stappen: apparaat, actie, begin, einde, besparing, en of WattF of een mens het doet. Nog niet aan de app of aan apparaten gekoppeld.
 - `shared/store.ts` plant dingen die warmte vasthouden, `shared/schedule.ts` plaatst apparaatbeurten, `shared/heat.ts` beschrijft boiler, huis en warmtepomp.
 
@@ -41,6 +41,41 @@ De wekelijkse legionellacyclus gaat altijd door, alleen het moment verschilt. Ko
 Het goedkoopste uur van de week is een bovengrens, want prijzen zijn hooguit anderhalve dag vooruit bekend.
 
 Andere huizen, contracten en jaren staan in `results.json` onder `huizen`: van € 143 (vast contract) tot € 409 (met een nettarief per uur zoals voorgesteld voor 2029).
+
+## Voorzichtige schatting
+
+Vaatwasser op eco (0,54 kWh), altijd 60% warm water over, een slechte zonvoorspelling en geen sturing van de omvormer. Besparing in euro per jaar:
+
+| | Laatste jaar | 2025 | 2024 |
+|---|---:|---:|---:|
+| Boiler, verwarming, vaatwasser en was | 207 | 178 | 166 |
+| Zelfde, boiler op een vaste tijd van 13:00 | 193 | 162 | 152 |
+| Zelfde, boiler niet gestuurd | 114 | 98 | 95 |
+| Alleen boiler en vaatwasser | 123 | 106 | 96 |
+| Alles, met salderen zoals in 2026 | 161 | 132 | 120 |
+| Alles, zonder zonnepanelen | 154 | 125 | 113 |
+
+## Van boiler naar alles samen
+
+Elke regel komt bij de vorige. De rechterkolom telt een iets kouder huis mee als besparing, de linker niet.
+
+| Stap | Gelijke temperatuur | Inclusief kouder huis |
+|---|---:|---:|
+| Boiler | 137 | 137 |
+| Vaatwasser klaar om 07:00, was als je thuis bent | 165 | 165 |
+| Halve graad speling in huis | 220 | 236 |
+| Vaatwasser tot 17:00, was op eigen timer | 275 | 291 |
+| Omvormer begrenzen | 295 | 312 |
+
+Bedragen van voor commit c349f98 liggen € 13 of meer hoger, omdat warm water en verwarming de warmtepomp toen nog niet goed deelden.
+
+## Grenzen van echte apparaten
+
+Uit het onderzoek naar bediening (`docs/bedienen.md`, pull request #8):
+
+- **Vaatwasser.** Start op afstand vervalt meestal na 24 uur en als de deur opengaat. Van 20:00 tot 17:00 de volgende dag past daarin, een dag langer wachten niet.
+- **Boiler op een schema.** Dan is de temperatuur via Onecta waarschijnlijk niet te wijzigen. Geef `planDay` dan geen boiler mee, en zet het schema van de warmtepomp zelf op ongeveer 13:00.
+- **Daikin.** Elk kwartier lezen kost 96 van de 200 verzoeken per dag, het plan ongeveer 12. Opwarmen gaat via de gewenste temperatuur, niet via versneld opwarmen, want dat gebruikt het element.
 
 ## Waar de uitkomst van afhangt
 
