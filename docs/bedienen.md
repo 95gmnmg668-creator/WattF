@@ -20,7 +20,7 @@ Hoe zeker iets is:
 | Bosch-vaatwasser | Home Connect | Officiële Home Connect-API | Programma kiezen, starten, starttijd verschuiven | Start op afstand moet op de machine aanstaan |
 | Miele-wasmachine en -droger, niet slim | Geen | Advies op het scherm | Niets | Een schakelstekker is geen oplossing |
 | Philips Hue | Hue | Lokaal | Aan, uit, dimmen, scènes | Meet geen verbruik |
-| Hue Sync Box | Hue Sync | Lokaal | Synchroniseren aan of uit, energiestand | Weinig te besparen |
+| Hue Sync Box | Hue Sync | Lokaal | Synchroniseren aan of uit, energiestand | Alleen nuttig als hij nu altijd aanblijft |
 | LG-tv (2020 en 2021) | LG ThinQ | Lokaal | Uit, beeld uit, energiestand, aan | Aanzetten vraagt een stand die zelf stroom kost |
 | Apple TV | Woning, Afstandsbediening | Home Assistant | Slaapstand en wekken | Breekt soms na een update van Apple |
 | PlayStation 5 | PS App | Lokaal, eenmalig koppelen | Ruststand en wekken | Nooit de stroom eraf |
@@ -33,12 +33,13 @@ Hoe zeker iets is:
 ## Wat het onderzoek verandert
 
 1. **De airco kan waarschijnlijk niet lokaal.** Meerdere eigenaren van het wifi-deel BRP069C4x zien alle bekende lokale adressen weigeren. Onecta is dan de enige weg zonder extra hardware.
-2. **Alle Daikin-apparaten delen één dagbudget.** Warmtepomp, boiler en airco's mogen samen 200 verzoeken per dag doen. WattF moet daar zuinig mee plannen.
+2. **Alle Daikin-apparaten delen één dagbudget.** Daikin geeft particulieren 200 verzoeken per dag en verhoogt dat niet. Warmtepomp, boiler en airco's doen dat samen.
 3. **SolarEdge heeft zelf al een stand voor negatieve prijzen.** Die hoeft WattF niet na te bouwen. Wel schakelt hij volgens een gids de panelen helemaal uit, ook voor eigen gebruik.
-4. **De vaatwasser kan nu al op het goedkoopste uur starten**, met de HomeWizard-app en Home Connect. Handig om te proberen, en een voorbeeld om beter te doen.
-5. **Miele verbiedt in een handleiding van een warmtepompdroger een schakelbaar stopcontact.** Een meetstekker met schakelaar valt daar mogelijk ook onder.
+4. **De vaatwasser kan nu al op het goedkoopste uur starten**, met *Smart Start* in de Home Connect-app of met de HomeWizard-app. Handig om te proberen, en een voorbeeld om beter te doen.
+5. **Miele verbiedt in handleidingen van warmtepompdrogers een schakelbaar stopcontact, vanwege brandgevaar.** Een meetstekker met schakelaar valt daar mogelijk ook onder.
 6. **Wekbaar houden kost stroom.** Een tv, console of pc op afstand aan kunnen zetten is alleen gemak. Uitzetten is wat bespaart.
-7. **Salderen stopt op 1 januari 2027.** Eigen zonnestroom direct gebruiken wordt daarna veel meer waard, dus boiler, vaatwasser en airco op zon worden belangrijker.
+7. **Salderen stopt op 1 januari 2027.** Eigen zonnestroom direct gebruiken wordt daarna meer waard, dus boiler, vaatwasser en airco op zon worden belangrijker.
+8. **Home Assistant is bijna niet nodig.** Alleen de Apple TV heeft het nu nodig. De Daikin-apparaten kunnen rechtstreeks via Onecta *(afgeleid)*.
 
 ## Daikin-warmtepomp en boiler
 
@@ -49,19 +50,21 @@ Hoe zeker iets is:
 | Weg | Lezen | Bedienen | Nodig | Zekerheid |
 |---|---|---|---|---|
 | **Onecta-cloud** | Temperaturen, standen, verbruik met ongeveer een uur vertraging | Watertemperatuur, aan en uit, versneld opwarmen, verschuiving van de verwarmingswatertemperatuur of ruimtetemperatuur | Ontwikkelaccount bij Daikin, geen hardware | Gebruikers, veel gebruikt |
-| **Daikin HomeHub (EKRHH)** | Temperaturen, storingen, status | Watertemperatuur 30 tot 60 °C, slimme stand 0 tot 3, vermogensgrens tot 20 kW | Kastje van ruim € 300 tot € 600, installateur, geschikte firmware | Fabrikant |
+| **Daikin HomeHub (EKRHH)** | Temperaturen, storingen, status | Watertemperatuur 30 tot 60 °C, slimme stand 0 tot 3, vermogensgrens tot 20 kW | Kastje van ruim € 300 tot € 600, installateur, geschikte firmware (7.8.0 of hoger). Kan ook airco's in stand en vermogen begrenzen | Fabrikant |
 | **Slimme contacten (SG Ready)** | Niets | Vier standen: normaal, uit, aanbevolen aan, gedwongen aan | Twee relais en een instelling door de installateur | Fabrikant |
 | **ESPAltherma** | Heel veel interne waarden | Alleen aan/uit-relais en slimme contacten | Zelfbouw op een interne aansluiting | Gebruikers |
 | **P1P2MQTT** | Heel veel | Ook watertemperatuur | Zelfbouwprint op de thermostaatbus, model van belang | Gebruikers, op eigen risico |
-| **Oude LAN-adapter (BRP069A61 of A62)** | Temperaturen | Afhankelijk van versie | Alleen als hij er al zit | Nog uitzoeken |
+| **Oude LAN-adapter (BRP069A61 of A62)** | Temperaturen | Volledig lokaal: watertemperatuur, aan en uit, verschuiving van de verwarming | Alleen interessant als hij er al zit, bij oudere Altherma's | Gebruikers, de maker noemt het een vroege versie |
 
-**Keuze:** begin met Onecta. Dat kost niets extra en doet alles wat de boiler nodig heeft. Koop de HomeHub pas als blijkt dat het dagbudget of de cloud echt in de weg zit.
+**Keuze:** zit er al een LAN-adapter in, dan is die lokaal en zonder dagbudget. Anders begin met Onecta. Dat kost niets extra en doet alles wat de boiler nodig heeft. Koop de HomeHub pas als blijkt dat het dagbudget of de cloud echt in de weg zit.
 
 ### Wat WattF moet bouwen
 
 - Rechtstreeks koppelen met de Onecta-cloud, zodat Home Assistant niet nodig is. [daikin-controller-cloud](https://github.com/Apollon77/daikin-controller-cloud) (MIT, Node) past bij WattF.
 - Eén lezing van alle Daikin-apparaten tegelijk, elke 10 minuten overdag en elke 30 minuten 's nachts. Dat zijn ongeveer 110 van de 200 verzoeken per dag *(afgeleid: 15 uur × 6 + 9 uur × 2 = 108)*.
-- Altijd een reserve voor opdrachten van mensen. Bij een blokkade wachten, want doorvragen verlengt hem.
+- Het budget telt over een schuivende periode, het begint dus niet om middernacht opnieuw. Houd altijd een reserve voor opdrachten van mensen. Bij een blokkade wachten, want doorvragen verlengt hem.
+- Grenzen en stapgrootte van de boilertemperatuur staan in het antwoord van Onecta zelf. WattF leest die en verzint ze niet.
+- Per waarde kijken of Onecta hem op dat moment laat wijzigen. Gebruikers zagen waarden tijdelijk op "alleen lezen" springen, of een aan-uitknop verdwijnen tot de gateway opnieuw was gestart. WattF moet dan zeggen dat bedienen nu niet kan.
 - Na een opdracht een tot twee minuten wachten met controleren.
 
 ### Wat jij moet doen
@@ -73,6 +76,7 @@ Hoe zeker iets is:
 ### Grenzen die in de code horen
 
 - **Legionella:** de wekelijkse cyclus loopt bij Daikin door, ook als het warme water uitstaat. Schakelt iemand het water uit tijdens die cyclus, dan volgt storing AH. WattF schakelt het warme water daarom niet uit, maar verlaagt alleen de gewenste temperatuur, en doet niets tijdens de cyclus.
+- **Moment van de cyclus:** Milieu Centraal raadt aan om die tussen 10:00 en 16:00 of tussen 21:00 en 07:00 te zetten. Dat is een eenmalige instelling op de warmtepomp, geen taak voor WattF.
 - **Ondergrens:** Milieu Centraal noemt 50 tot 55 °C voor dagelijks gebruik en wekelijks boven 60 °C. Een vergelijkbaar project gebruikt 50 °C normaal, 45 °C verlaagd en 43 °C als bodem. Lager dan dat is geen goed idee zonder dat de cyclus aantoonbaar werkt.
 - **Versneld opwarmen is de dure stand.** Volgens de handleiding helpt het elektrische element dan mee. Voor "even goedkoop bijwarmen" dus gewoon de temperatuur hoger zetten, niet versneld opwarmen.
 - **Boven ongeveer 53 tot 55 °C** kan het element ook meehelpen, afhankelijk van model en instelling. Warmte opslaan boven die grens levert daardoor minder op.
@@ -81,12 +85,16 @@ Hoe zeker iets is:
 ### Wat anderen al maakten
 
 - [heat-pump-forecast-optimizer](https://github.com/Maverick3008/home-assistant-heat-pump-forecast-optimizer) (MIT): verschuift warm water naar het warmste deel van de dag, omdat een warmtepomp dan zuiniger is. Bewaakt een bodem van 43 °C en de legionellacyclus. Lijkt het meest op wat WattF wil.
+- [ha-heatpump-dhw](https://github.com/FutureCow/ha-heatpump-dhw): Nederlands bruikbaar, met een duidelijke rangorde: legionella, veel zon, zon, prijs, vakantie, douchetijd. Leert hoe snel de boiler opwarmt en afkoelt, en slaat goedkope nachtstroom over als er morgen veel zon komt. Licentie niet gevonden.
+- [home-energy-manager](https://github.com/albinati/home-energy-manager) (Apache-2.0): stuurt een Altherma via Onecta op uurprijzen. Les van de maker: de weercurve van Daikin laten staan en alleen verschuiven, en de boiler op een vast en voorspelbaar plan.
 - [Smart grid for Daikin](https://daikin.erikeng.se/en-nl/): webdienst die via Onecta verwarming en warm water naar goedkope uren schuift, ook in Nederland. Rekent zonder belasting en netkosten.
 - [daikin_onecta](https://github.com/jwillemsen/daikin_onecta) (GPL-3.0): de meest gebruikte koppeling met Home Assistant.
 - [ha-daikin-home-hub](https://github.com/julioromano/ha-daikin-home-hub) (MIT): voor de HomeHub. De maker meldt dat er nog niets op echte hardware is bevestigd.
 - Ervaring met de HomeHub in evcc: "aanbevolen aan" warmt de boiler niet altijd, en werkt volgens gebruikers niet als de pomp al verwarmt.
 
 **Nog onzeker:** welk model het is, welke temperaturen Onecta voor deze boiler toestaat, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. In een schema werken eigen temperaturen anders.
+
+**Bronnen:** [Daikin over de grenzen van de API](https://www.daikin.eu/en_us/product-group/control-systems/daikin-developer-portal.html), [welke modellen bij welke adapter horen](https://www.daikin.eu/en_us/product-group/control-systems/onecta/connectable-units.html), [handleiding HomeHub](https://www.daikin-ce.com/content/dam/document-library/Installer-reference-guide/heat/accessories/ekrhh/EKRHH_Installer%20reference%20guide_4PEN744838-1E_English.pdf), [handleiding LAN-adapter](https://www.daikin.hr/content/dam/document-library/Installer-reference-guide/ctrl/brp069a61/BRP069A61.BRP069A62_Installer%20reference%20guide_4PEN464229-1E_English.pdf), [lokale koppeling LAN-adapter](https://github.com/tadasdanielius/daikin_altherma) (MIT), [handleiding Altherma 3 R F](https://www.daikin.fr/content/dam/document-library/user%20reference%20guide/heat/Air%20to%20water%20heat%20pump%20low%20temperature/ebvz-d6v/EBVZ-D6V.EBVZ-D9W_User%20reference%20guide_4PEN643608-1B_English.pdf), [Daikin over legionella](https://www.daikin.eu/en_us/faq/how-does-the-anti-legionella-function-work.html), [Milieu Centraal](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/slim-verwarmen-met-een-warmtepomp/), [vergelijking van alle lokale wegen](https://blog.netk.nl/2025/daikin-altherma-3-local-control/), [ESPAltherma](https://github.com/raomin/ESPAltherma), [P1P2MQTT](https://github.com/Arnold-n/P1P2MQTT), [ervaringen in evcc](https://github.com/evcc-io/evcc/issues/20654), [waarde tijdelijk alleen lezen](https://github.com/jwillemsen/daikin_onecta/issues/616), [verdwenen aan-uitknop](https://github.com/jwillemsen/daikin_onecta/issues/873).
 
 ## Daikin-airco
 
@@ -111,6 +119,8 @@ Welke weg kan, hangt af van het wifi-deel:
 
 **Wat jij moet doen:** in Onecta bij de airco het type wifi-deel en de firmware opzoeken. Zelf niet updaten in de hoop op lokale toegang: in mei 2026 meldden gebruikers dat units na een update onbereikbaar werden.
 
+**Bronnen:** [ervaringen met BRP069C4x](https://community.home-assistant.io/t/daikin-brp069c4x-wifi-adapter-and-local-api/945782), [melding oktober 2026](https://github.com/fredrike/pydaikin/issues/169), [het exemplaar met firmware 1.x](https://github.com/daimik/Daikin-BRP069C4x-Local-API), broncode van [pydaikin 2.26](https://pypi.org/project/pydaikin/), die deze wifi-delen onder 2.8 als niet ondersteund aanmerkt, en de [lijst met modellen voor Faikout](https://codeberg.org/RevK/ESP32-Faikout/wiki/List-of-confirmed-working-air-con-units).
+
 ## SolarEdge-omvormer
 
 **App:** mySolarEdge. De installateur gebruikt SetApp of SolarEdge Go.
@@ -128,27 +138,33 @@ Welke weg kan, hangt af van het wifi-deel:
 
 ### Technisch, voor later
 
+- Kies de dynamische grens en niet `0xF001`: een gebruiker zag die oudere waarde heen en weer springen, terwijl `0xF322` bleef staan. De waarde teruglezen bewijst niets, controleer of de productie echt daalt.
 - Dynamische grens: register `0xF322` (0 tot 100%), na inschakelen met `0xF300`. `0xF310` bepaalt na hoeveel seconden zonder opdracht de terugvalstand geldt, `0xF312` welke stand dat is. Zet die op 100%, dan komt de volle productie vanzelf terug als WattF uitvalt.
 - Vooraf eenmalig: geavanceerde regeling aan (`0xF142`) en vastleggen (`0xF100`). Dat verandert installateursinstellingen, dus alleen met toestemming en liefst samen met de installateur.
 - De dynamische waarde wordt niet bewaard. Home Assistant waarschuwt dat andere instellingen in flashgeheugen staan en niet elke paar minuten geschreven mogen worden.
 - Rechtstreeks verbinden kan maar één programma tegelijk. SolarEdge ondersteunt dit alleen via de netwerkkabel, niet via wifi. Sommige gidsen beweren het tegendeel.
 - 's Nachts kan de verbinding weg zijn. Dat is geen storing.
+- **Verbreekt de omvormer de verbinding?** Sinds firmware 4.25.15 (zomer 2026) melden meerdere eigenaren dat Modbus wegvalt. Bij twee hielp het om Modbus TCP uit en weer aan te zetten, bij één niet. Een oorzaak is niet bevestigd. Schrijf dus de firmwareversie op en probeer dit eerst.
+- **De cloud als alternatief:** de oude cloudverbinding van SolarEdge is op 3 november 2026 gestopt. De nieuwe werkt met een aanmelding van de eigenaar, werkt ongeveer elk kwartier bij en is volgens de gevonden bronnen alleen om te lezen. Goed genoeg voor dagtotalen, te traag om op te sturen.
+- Opdrachten kunnen ook worden teruggedraaid. Gebruikers noemen als mogelijke oorzaken ontbrekende rechten en deelname aan een regeldienst.
 
-**Voorbeelden:** [ha-solaredge-modbus-control](https://github.com/cnapagoda/ha-solaredge-modbus-control) (MIT) doet precies de tijdelijke grens met terugval na 120 seconden, maar is volgens de maker alleen met een nagebootste omvormer getest. [solaredge-modbus-multi](https://github.com/WillCodeForCats/solaredge-modbus-multi) is ouder en breder gebruikt.
+**Voorbeelden:** [Solaredge-PV-Export-Limiter](https://github.com/dennisveenhof/Solaredge-PV-Export-Limiter) (MIT) doet precies het beoogde scenario: het verbruik van de P1 lezen en elke tien seconden de omvormer bijstellen, met een stand voor negatieve prijzen. De pagina noemt geen geteste modellen. [ha-solaredge-modbus-control](https://github.com/cnapagoda/ha-solaredge-modbus-control) (MIT) doet precies de tijdelijke grens met terugval na 120 seconden, maar is volgens de maker alleen met een nagebootste omvormer getest. [solaredge-modbus-multi](https://github.com/WillCodeForCats/solaredge-modbus-multi) is ouder en breder gebruikt.
 
 **Grenzen:** een exportgrens kan onderdeel zijn van een afspraak met de netbeheerder. WattF verandert die nooit.
 
 **Loont het?** Alleen bij echt negatieve prijzen, en alleen als terugleveren dan geld kost. Tot en met 31 december 2026 vangt salderen dat meestal op. Vanaf 1 januari 2027 niet meer. ANWB Energie schrijft dat je dan de prijs van dat uur krijgt en dat die negatief kan zijn.
+
+**Bronnen:** [technische notitie Modbus](https://knowledge-center.solaredge.com/sites/kc/files/sunspec-implementation-technical-note.pdf), [notitie over vermogensregeling](https://community.symcon.de/uploads/short-url/aoAU2uHIM0j31NazUuXbUHxi9tE.pdf), [notitie over instellingen en meter](https://knowledge-center.solaredge.com/sites/kc/files/application_note_power_control_configuration.pdf), [Home Assistant](https://www.home-assistant.io/integrations/solaredge_modbus/), [meldingen over 4.25.15](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/1200), [teruggedraaide opdrachten](https://github.com/binsentsu/home-assistant-solaredge-modbus/issues/232), [einde van de oude cloudverbinding](https://andylittle.net/blog/2026/solaredge-api-v1-retirement-local-modbus/), [gids negatieve prijzen](https://doe-duurzaam.nl/artikel/solaredge-eerste-merk-omvormers-die-terugleveren-stopt-bij-negatieve-prijzen/), [Rijksoverheid over salderen](https://www.rijksoverheid.nl/themas/klimaat-milieu-en-natuur/energie-thuis/salderingsregeling), [ANWB Energie](https://www.anwb.nl/energie/dynamisch-energiecontract-zonnepanelen).
 
 ## HomeWizard P1-meter
 
 **App:** HomeWizard Energy. Bedient niets, maar is de basis onder alles: zonder deze meter weet WattF niet of er zon over is.
 
 - Versie 2 van de lokale verbinding is versleuteld, vraagt een sleutel (knop op de meter indrukken, binnen 30 seconden) en kan metingen vanzelf doorsturen.
-- Ook voor de meetstekker is versie 2 er, nog als proef. HomeWizard ontwikkelt versie 1 volgens de makers van [homewizard-energy-api](https://github.com/jvandenaardweg/homewizard-energy-api) niet meer door en wil hem verwijderen.
-- WattF kan met één meting per seconde controleren of een opdracht effect had: gaat de vaatwasser aan, dan moet het verbruik stijgen.
+- Ook voor de meetstekker is versie 2 er, nog als proef. HomeWizard [ontwikkelt versie 1 niet meer door](https://api-documentation.homewizard.com/docs/changelog/) en gaat hem ooit verwijderen, zonder datum.
+- WattF kan met de doorgestuurde metingen controleren of een opdracht effect had: gaat de vaatwasser aan, dan moet het verbruik stijgen.
 
-**Bestaat al:** de HomeWizard-app kan Home Connect-apparaten starten op zon of op het goedkoopste uur. Zon en prijs combineren kan daar volgens de Consumentenbond niet. Dat is precies waar WattF iets toevoegt.
+**Bestaat al:** de HomeWizard-app kan Home Connect-apparaten starten op zon of op het goedkoopste uur. Zon en prijs combineren kan daar volgens de [Consumentenbond](https://www.consumentenbond.nl/vaatwasser/start-slimme-bosch-siemens-apparaten-met-homewizard) niet. Dat is precies waar WattF iets toevoegt. Voor deze taken noemt HomeWizard het abonnement [Energy+](https://www.homewizard.com/energy-plus/) van € 0,99 per maand, al heten ze op een andere pagina gratis.
 
 ## Bosch-vaatwasser
 
@@ -159,7 +175,7 @@ Welke weg kan, hangt af van het wifi-deel:
 | Weg | Voor | Tegen |
 |---|---|---|
 | **Officiële Home Connect-API** | Ondersteund, werkt met een gewoon account, starttijd achteraf verschuiven kan | Via internet, 1000 verzoeken per dag |
-| **Lokaal via onofficiële projecten** | Geen internet nodig na het koppelen | Niet door Bosch ondersteund. Uitgesteld starten geeft nog fouten bij sommige apparaten |
+| **Lokaal via onofficiële projecten** | Geen internet nodig na het koppelen | Niet door Bosch ondersteund. Uitgesteld starten geeft nog fouten bij sommige apparaten, en de machine accepteert één lokale verbinding |
 | **Matter** | Zou lokaal en officieel zijn | Home Connect begint met koelkasten en noemt geen vaatwassers. De meeste bestaande apparaten krijgen het niet |
 
 **Keuze:** de officiële API. De lokale projecten ([homeconnect_local_hass](https://github.com/chris-mc1/homeconnect_local_hass), [openHAB Home Connect Direct](https://www.openhab.org/addons/bindings/homeconnectdirect/)) zijn een goede tweede stap als je helemaal zonder cloud wilt.
@@ -168,7 +184,7 @@ Welke weg kan, hangt af van het wifi-deel:
 
 1. Je ruimt in, sluit de deur en drukt op *Start op afstand*.
 2. WattF vraagt hoe laat hij klaar moet zijn en toont: nu, straks, vannacht, met bedragen.
-3. WattF start het programma met een uitstel in seconden (`StartInRelative`, tot bijna 24 uur). De machine telt zelf af, dus het gaat door als WattF of internet uitvalt.
+3. WattF start het programma met een uitstel in seconden (`StartInRelative`, tot bijna 24 uur). De machine telt zelf af, dus het gaat door als WattF of internet uitvalt *(afgeleid)*. Het uitstel hoort in de startopdracht: los instellen bij het kiezen van een programma [wordt geweigerd](https://github.com/home-assistant/core/issues/153174).
 4. Verandert het plan, dan schuift WattF de starttijd op zolang het programma niet loopt. Een ontwikkelaar heeft dat op een Neff-machine laten werken.
 
 ### Grenzen
@@ -176,10 +192,15 @@ Welke weg kan, hangt af van het wifi-deel:
 - *Start op afstand* heeft twee standen. Bij **handmatig** druk je elke keer op de knop, en gaat hij uit zodra de deur opengaat. Bij **permanent** staat hij altijd aan. Handmatig is beter: het indrukken betekent "hij is vol en mag". Bij permanent kan een automatisme een lege of halfvolle machine starten.
 - Vijf starts per minuut, vijftig verzoeken per minuut. Tien fouten achter elkaar blokkeren tien minuten. WattF probeert dus nooit blind opnieuw.
 - WattF heeft nu alleen leesrechten. Voor starten is het extra recht `Dishwasher-Control` nodig en moet je opnieuw inloggen.
+- **'s Nachts:** dezelfde brandweerzone die bij de droger wordt genoemd, raadt ook af de vaatwasser 's nachts zonder toezicht te laten draaien. Nachtstarts zijn dus een keuze van de bewoner. WattF zet ze niet vanzelf aan.
 - Bosch raadt uitstel af bij vloeibaar afwasmiddel, omdat het kan weglekken.
 - Stand luisteren kan met een open verbinding. Berichten daarover tellen niet mee voor het dagbudget. Dat is beter dan elke vier minuten vragen, zoals WattF nu doet.
 
 **Wat een beurt gebruikt:** bij een vergelijkbaar model geeft Bosch 0,54 kWh voor Eco 50° (4:55 uur), 0,68 tot 1,30 voor Auto, 0,80 voor Stil en 1,05 voor Express 60°. Bij € 0,30 prijsverschil scheelt wachten met Eco dus ongeveer € 0,16 *(afgeleid)*. Van Express naar Eco gaan scheelt op elk uur ongeveer de helft.
+
+**Bestaat al:** *Smart Start* in de Home Connect-app kiest zelf het goedkoopste moment bij een dynamisch contract of piek- en daltarief. Bosch noemt niet welke leveranciers werken.
+
+**Bronnen:** [Home Connect: grenzen](https://api-docs.home-connect.com/), [programma's en opties](https://api-docs.home-connect.com/programs-and-options#dishwasher), [aanmelden en rechten](https://api-docs.home-connect.com/authorization/), [start op afstand](https://www.home-connect.com/me/en/inspiration/how-to-use-the-app/dishwasher-remote-start), [Matter](https://www.home-connect.com/global/help-support/matter_1), [Smart Start](https://www.bosch-home.nl/bosch-ontdekken/bosch-innovaties/smartstart), [verbruik per programma](https://media3.bosch-home.com/Documents/9001883631_A.pdf), [handleiding van een ander model](https://media3.bosch-home.com/Documents/9001993603_B.pdf), [starttijd verschoven op een Neff](https://tomasmcguinness.com/2025/09/21/using-home-connect-api-to-control-my-neff-dishwasher/).
 
 ## Miele-wasmachine en -droger, niet slim
 
@@ -187,18 +208,26 @@ Welke weg kan, hangt af van het wifi-deel:
 
 - **Op afstand starten kan niet.** Er is geen verbinding en het indrukken van de startknop blijft nodig.
 - **Een schakelstekker is geen oplossing.** In twee handleidingen van Miele-warmtepompdrogers ([1](https://media.miele.com/downloads/d7/04/01_C7F13838F8D91FE095B5802E4F48D704.pdf), [2](https://media.miele.com/downloads/94/6a/00_C7F138388DEE1FD0A2947105B7F7946A.pdf)) staat dat hij niet op een schakelbaar stopcontact mag, zoals een tijdschakelaar of piekbeveiliging. De tweede noemt brandgevaar als reden. Ook waarschuwt Miele voor zelfontbranding als een programma stopt vóór het afkoelen. Kijk dit na in de handleiding van je eigen model.
+- Bij wasmachines stond het verbod niet in de drie handleidingen die we bekeken. Die waren wel ingekort, dus het kan gemist zijn.
+- **SmartStart is geen uitweg.** Miele heeft een functie waarbij de machine op een signaal van bijvoorbeeld de energieleverancier wacht. Volgens [een handleiding](https://www.manualslib.com/manual/3436566/Miele-Web-385.html?page=82) verschijnt die alleen op machines die met Miele@home kunnen werken. Een machine zonder die verbinding heeft hem dus niet.
 - **Meten** kan het veiligst zonder schakelaar ertussen: met een vaste meter in de meterkast, of door het verloop op de P1-meter te herkennen. Een meetstekker met de schakelaar vergrendeld op "aan" is een grijs gebied. De HomeWizard-stekker mag 3.680 W kort en 2.760 W langdurig aan.
-- **Wat wel goed werkt:** Miele-modellen hebben vaak zelf een startuitstel, bij een bekeken wasmachine tot 24 uur. WattF zegt dan: "Zet het uitstel op 5 uur, dat scheelt € 0,22." Jij drukt, de machine doet de rest. Zonder extra hardware en volgens de handleiding.
+- **Wat wel goed werkt:** Miele-modellen hebben vaak zelf een startuitstel, bij een bekeken wasmachine tot 24 uur. WattF zegt dan bijvoorbeeld: "Zet het uitstel op 5 uur, dat scheelt € 0,22." Jij drukt, de machine doet de rest. Zonder extra hardware en volgens de handleiding.
 - [ha_washdata](https://github.com/3dg1luk43/ha_washdata) (AGPL-3.0) leert programma's herkennen aan het stroomverloop en schat de resterende tijd. Door de licentie kan WattF die code niet zomaar overnemen, het idee wel.
 
-**Droger 's nachts:** een Vlaamse brandweerzone raadt af om wasmachine, droger en vaatwasser 's nachts zonder toezicht te laten draaien. WattF hoort de droger daarom standaard niet voor de nacht aan te raden, ook niet als dat het goedkoopst is.
+**Wat een beurt gebruikt**, bij vergelijkbare modellen: wassen op Eco 40-60 ongeveer 0,8 kWh bij een volle trommel, katoen 60 °C ongeveer 2,0 kWh, drogen op Eco ongeveer 1,4 kWh. Heet wassen en drogen zijn dus het verschuiven waard, kort en koud wassen nauwelijks.
+
+**Droger 's nachts:** een [Vlaamse brandweerzone](https://brandweerwesthoek.be/preventie/brandveilig-samenleven/wonen/slapen/) raadt af om wasmachine, droger en vaatwasser 's nachts zonder toezicht te laten draaien. [Kassa](https://www.bnnvara.nl/kassa/artikelen/voorkom-woningbrand-zo-gebruik-je-elektrische-apparaten-veilig) schrijft over de droger: alleen aan als je thuis en wakker bent. WattF hoort de droger daarom standaard niet voor de nacht aan te raden, ook niet als dat het goedkoopst is.
+
+**Was en droger samen:** [smartstart](https://github.com/alexw23/smartstart) (GPL-3.0) plant een was en de droger erna als één klus, met het overladen buiten je slaaptijd. Dat past goed bij WattF.
+
+**Bronnen:** handleidingen [wasmachine met verbruik](https://media.miele.com/downloads/90/8f/00_C7F12828F9521FE199C6AE6B8FC7908F.pdf), [wasmachine met SmartStart](https://media.miele.com/downloads/46/d6/01_C7F13838221E1FD09BD5DB502FF746D6.pdf), [wasmachine met uitstel](https://media.miele.com/downloads/07/21/01_C7F128287CA71FE090D2AD7797820721.pdf), en de [HomeWizard-stekker](https://www.homewizard.com/energy-socket/).
 
 ## Philips Hue
 
 **App:** Hue. Volledig lokaal via de bridge, met dezelfde sleutel als voor het uitlezen.
 
 - Aan, uit, dimmen, kleur en scènes, per lamp of per kamer.
-- Philips raadt aan: hooguit tien opdrachten per seconde naar lampen en één per seconde naar groepen. Schakel een kamer dus als groep.
+- Philips [raadt aan](https://developers.meethue.com/support/): hooguit tien opdrachten per seconde naar lampen en één per seconde naar groepen. Schakel een kamer dus als groep.
 - De bridge stuurt veranderingen vanzelf door, zodat WattF meteen ziet dat iemand zelf op de schakelaar drukte. Dan wint die persoon.
 - Hue-lampen en Hue-stekkers melden geen verbruik. WattF schat het uit type en helderheid.
 - Een Hue-stekker kan elk eenvoudig apparaat schakelen, zoals een sfeerlamp. Niet gebruiken voor zware apparaten.
@@ -210,6 +239,8 @@ Welke weg kan, hangt af van het wifi-deel:
 **App:** Hue Sync. Lokaal, na eenmalig de knop ingedrukt houden tot het lampje groen is.
 
 - Bedienen: synchroniseren aan of uit, video, muziek of spel, helderheid, HDMI-ingang en energiestand.
+- Philips [noemt](https://www.philips-hue.com/en-us/p/hue-play-hdmi-sync-box-/046677555221) 7,3 aan en 1,5 in stand-by, vermoedelijk in watt. Het hele jaar aan laten staan kost dan ongeveer 51 kWh meer dan stand-by *(afgeleid)*.
+- Voorbeeld: [homebridge-philips-hue-sync-box](https://www.npmjs.com/package/homebridge-philips-hue-sync-box) (MIT).
 - Nuttig als gevolg van iets anders: tv uit, dan Sync Box naar de energiestand en de tv-lampen uit.
 
 ## LG-tv's
@@ -217,20 +248,22 @@ Welke weg kan, hangt af van het wifi-deel:
 **App:** LG ThinQ. Voor WattF is die niet nodig, de tv praat zelf op het thuisnetwerk.
 
 - **Uitzetten, beeld uit met geluid aan, energiestand en helderheid** kunnen lokaal na één keer toestemming geven op de tv. Beeld uit is de slimste besparing bij radio of muziek.
-- **Aanzetten** gaat met een wekbericht. Dat werkt alleen als *Inschakelen via wifi* aanstaat, en vaak ook *Quick Start+*. Die laatste houdt de tv half wakker en verbruikt daardoor meer in stand-by. Niet aanzetten alleen voor WattF.
+- **Aanzetten** gaat met een wekbericht. Dat werkt alleen als *Inschakelen via wifi* aanstaat, en vaak ook *Quick Start+*. Die laatste houdt de tv half wakker. Eén eigenaar van een C2 mat 8 tot 12 W in stand-by, zowel met als zonder die standen, en minder dan 1 W na een fabrieksreset. Wat de stand zelf kost is dus niet bewezen. Meet het stand-byverbruik na voordat je hem aanzet alleen voor WattF.
 - **Koppelproblemen in 2026:** op webOS 26 weigerden tv's de oude manier van koppelen, met de melding dat het certificaat geblokkeerd is. Home Assistant loste dat in augustus grotendeels op. De gevonden lijsten met updates beginnen bij modellen uit 2022, dus tv's uit 2020 en 2021 lijken niet geraakt. Dat LG die zeker overslaat, is niet bevestigd.
 - WattF gebruikt `lgtv2` 2.1.1. Die probeert bij deze melding vanzelf een aanmelding zonder certificaat. Dat staat in de broncode, het is niet op een tv getest.
+
+**Bronnen:** [documentatie van lgtv2](https://github.com/hobbyquaker/lgtv2), die uitzetten en wekken op een OLED uit 2021 (webOS 6) heeft gemeten, [webos-plus](https://github.com/eftalor/webos-plus) (MIT), [koppelprobleem webOS 26](https://github.com/home-assistant/core/issues/172703), [stand-bymeting](https://choice.community/t/lg-c2-oled-high-power-consumption-in-standby/31045).
 
 ## Apple TV
 
 **App:** geen aparte app, wel Woning en de afstandsbediening op de iPhone.
 
 - Apple biedt geen openbare verbinding. [pyatv](https://pyatv.dev) heeft het protocol nagemaakt en zit in Home Assistant. Koppelen gaat met een code op de tv.
-- Wekken en slaapstand werkten na tvOS 26 een tijd niet. Dat is opgelost in pyatv 0.18, dat sinds Home Assistant 2026.7 meekomt.
-- "Uit" is niet altijd uit: speelt de Apple TV muziek op HomePods, dan meldt hij zich als uit. Gebruik deze stand dus niet als bewijs dat er niemand is.
+- Wekken en slaapstand werkten na tvOS 26 een tijd niet. Dat is opgelost in [pyatv 0.18, dat sinds Home Assistant 2026.7 meekomt](https://github.com/pszypowicz/ha-pyatv-tvos26-companion).
+- "Uit" is niet altijd uit: speelt de Apple TV muziek op HomePods, dan [meldt hij zich als uit](https://github.com/home-assistant/core/issues/188282). Gebruik deze stand dus niet als bewijs dat er niemand is.
 - Er is een Node-versie, [node-appletv-remote](https://github.com/energee/node-appletv-remote) (MIT), maar die is heel jong.
 
-**Keuze:** via Home Assistant, of helemaal niet. Een Apple TV is zuinig en gaat vanzelf slapen. Hij hoort in WattF als signaal, niet als besparing.
+**Keuze:** via Home Assistant, of helemaal niet. Apple [meet](https://www.apple.com/nz/environment/pdf/products/appletv/Apple_TV_4K_PER_Oct2022.pdf) 0,5 W in slaapstand en 2,3 tot 2,5 W bij 4K-films, en hij gaat na 15 minuten vanzelf slapen. Hij hoort in WattF als signaal, niet als besparing.
 
 ## PlayStation 5
 
@@ -241,7 +274,7 @@ Welke weg kan, hangt af van het wifi-deel:
 - Wekken werkt alleen vanuit ruststand, en alleen als *Met internet verbonden blijven* en *Inschakelen via netwerk* aanstaan.
 - Voorbeelden: [playactor](https://github.com/dhleong/playactor) (ISC, Node, past bij WattF) en [playstation-5](https://github.com/SH1FT-W/playstation-5) voor Home Assistant (GPL-3.0).
 
-**Loont het?** Sony meet ongeveer 200 tot 217 W tijdens spelen, 42 tot 47 W in het hoofdmenu, 3 tot 5 W in ruststand met alles aan en 0,5 W in de zuinige stand. Een vergeten PS5 in het menu kost per nacht van acht uur ongeveer 0,36 kWh. Maar Sony zet hem standaard zelf na 20 minuten uit.
+**Loont het?** Sony [meet](https://www.playstation.com/en-no/legal/ecodesign/) ongeveer 200 tot 217 W tijdens spelen, 42 tot 47 W in het hoofdmenu, 3 tot 5 W in ruststand met alles aan en 0,5 W in de zuinige stand. Een vergeten PS5 in het menu kost per nacht van acht uur ongeveer 0,36 kWh. Maar Sony zet hem standaard zelf na 20 minuten uit.
 
 **Grenzen:** nooit uitzetten tijdens een spel, download of update. Lokaal is niet te zien wat er draait, dus altijd eerst vragen op het scherm. Nooit de stroom eraf halen.
 
@@ -255,7 +288,7 @@ Welke weg kan, hangt af van het wifi-deel:
 
 ## Philips-airfryer
 
-De modellen zonder wifi, zoals de Premium XXL met Smart Sensing, noemen wel een app (HomeID), maar die geeft recepten. Het gegevensblad noemt geen verbinding.
+De modellen zonder wifi, zoals de Premium XXL met Smart Sensing, noemen wel een app (HomeID), maar die geeft recepten. Het [gegevensblad](https://www.documents.philips.com/assets/20220429/5a88e2f6a0b641fbbcdeae8600c67e40.pdf) noemt geen verbinding.
 
 - WattF kan hem niet bedienen, en hoort dat ook niet te doen: 2.225 W hitte zonder iemand erbij.
 - Wel nuttig als advies. Twintig minuten vol vermogen is hooguit 0,74 kWh, dus op een piekuur van € 1,00 ongeveer € 0,74 en op een gewoon uur van € 0,25 ongeveer € 0,19 *(afgeleid)*. Bij zulke pieken is het verschil echt voelbaar.
@@ -268,7 +301,7 @@ Blijft van het netwerk. Een gewone stekker met knop of een schakelstekker is hie
 
 Geen apparaat om te bedienen, wel handig:
 
-- Hij kan melden welke telefoons thuis zijn. Daarmee weet WattF of er iemand is, zonder extra sensoren. Dit is gevoelige informatie en hoort alleen aan te staan als alle bewoners dat goedvinden.
+- Hij kan melden welke telefoons thuis zijn. Daarmee kan WattF schatten of er iemand is, zonder extra sensoren. Volledig betrouwbaar is het niet: een gebruiker zag vertrokken telefoons [kort weer als aanwezig](https://community.openhab.org/t/avm-fritzbox-tr-064-binding-unreliable-presence-detection/12225). Gebruik het dus nooit als enige reden om iets te starten. Dit is gevoelige informatie en hoort alleen aan te staan als alle bewoners dat goedvinden.
 - FRITZ!-stekkers kunnen schakelen en meten via de FRITZ!Box, als die er ooit komen.
 - WattF verandert nooit iets aan de router.
 
@@ -281,6 +314,7 @@ Geen apparaat om te bedienen, wel handig:
 | [EMHASS](https://github.com/davidusb-geek/emhass) (MIT) | Rekent een dagplan uit met zonverwachting | Idem |
 | [evcc](https://github.com/evcc-io/evcc) | Vooral laadpalen, ook warmtepompen en slimme schakelaars. Een deel vraagt een sponsorbijdrage | Een klein scherm met één duidelijke stand per apparaat |
 | [Power by the Hour](https://community.homey.app/t/app-pro-power-by-the-hour-your-free-energy-management-system-on-homey-it-measures-predicts-plans-and-controls/20535) | Voor Homey. Meet, voorspelt en plant apparaten | Leert de zonopbrengst zelf, zonder gegevens over het dak |
+| [watt-window](https://github.com/olig89/watt-window) (MIT) | Zoekt goedkope blokken van 1, 2 en 4 uur en schakelt niets | Een blok verschuift niet meer zodra het begonnen is, dat geeft rust |
 | [Tibber](https://tibber.com/nl/warmteregeling) | Stuurt verwarming op prijs. Daikin staat er niet tussen | Comfort als belofte: nooit meer dan een paar graden afwijken |
 
 Geen van deze projecten combineert precies wat WattF wil: één muurscherm, bedragen in euro's en de vraag of wachten het ongemak waard is. Dat is een indruk uit deze lijst, geen bewijs dat het nergens bestaat.
@@ -295,15 +329,22 @@ Geen van deze projecten combineert precies wat WattF wil: één muurscherm, bedr
 6. **Verwarming** met kleine verschuivingen, pas na een paar weken meten.
 7. **Omvormer** als laatste, en alleen als de eigen functie van SolarEdge niet voldoet.
 
-## Nog te doen
+## Wat van buitenaf niet te zien is
 
-Dit is een tussenversie. Volgorde voor de volgende ronde:
+Dit kan alleen in huis worden vastgesteld. Per punt staat waarom het ertoe doet.
 
-1. **SolarEdge:** [Firmware 4.25.15 bug or solaredge is closing modbus?](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/1200) lezen. De titel past bij een omvormer die de verbinding meteen verbreekt. Ook de firmwarenotities van SolarEdge en [discussie 683](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/683) over vermogensgrenzen.
-2. **SolarEdge-cloud:** nagaan of de oude versie van de cloudverbinding echt is gestopt en wat ervoor in de plaats kwam.
-3. **Onecta:** geldt het dagbudget per app of per account? Bronnen spreken elkaar tegen.
-4. **Oude Daikin LAN-adapter:** wat kan [daikin_altherma](https://github.com/tadasdanielius/daikin_altherma) lokaal bedienen?
-5. **Miele-wasmachine:** staat het verbod op een schakelbaar stopcontact ook in die handleidingen?
-6. **HomeWizard en Home Connect:** kost sturen op prijs een abonnement? De Consumentenbond zegt van wel, HomeWizard zelf noemt de taken gratis.
-7. **Planners:** [smartstart](https://github.com/alexw23/smartstart), [home-energy-manager](https://github.com/albinati/home-energy-manager) en [watt-window](https://github.com/olig89/watt-window) lezen.
-8. Bronlinks per bewering toevoegen en `docs/devices.md` en de teksten in de app gelijktrekken.
+| Wat | Waar je het vindt | Waarom |
+|---|---|---|
+| Model van de warmtepomp en welke adapter erin zit | Typeplaatje op de binnen- en buitenunit | Bepaalt of het volledig lokaal kan |
+| Hoe de boiler is ingesteld: nawarmen of schema | Bedienpaneel, *Tank* | Bepaalt welke temperatuur WattF moet aanpassen |
+| Wifi-deel en firmware van de airco | Onecta, gegevens van de gateway | Bepaalt lokaal of cloud |
+| Firmware van de omvormer | mySolarEdge of het scherm | 4.25.15 past bij wegvallende verbindingen |
+| Of er een extra SolarEdge-meter zit | Meterkast | Nodig voor een exportgrens |
+| Handleiding van je eigen Miele-machines | miele.nl, op typenummer | Schakelbaar stopcontact, startuitstel |
+| Stand-byverbruik van de tv's | Meetstekker, een nacht lang | Laat zien of de stand-by van de tv geld kost |
+
+## Wat niet gelukt is
+
+- [Discussie 683](https://github.com/WillCodeForCats/solaredge-modbus-multi/discussions/683) over slijtage van het geheugen in de omvormer was na meerdere pogingen niet te openen. Dat punt rust op de waarschuwing van Home Assistant.
+- Een [gids over alle manieren om SolarEdge uit te zetten](https://degroenenerds.nl/artikel/je-solaredge-omvormer-slim-uitzetten-via-modbus-of-een-app/) gaf bij de laatste controle een foutmelding. Er rust geen bewering meer op.
+- Veel pagina's zijn via een samenvatting gelezen, niet woord voor woord. Controleer registers en grenzen in de bron voordat er code komt die iets bedient.

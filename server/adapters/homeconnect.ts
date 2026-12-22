@@ -14,7 +14,7 @@ const ACTIVITY: Record<string, Activity> = {
 const PROGRAMS: Record<string, string> = { Eco50: 'Eco', Auto2: 'Auto', Quick45: 'Kort', Quick65: 'Kort', Intensiv70: 'Intensief', NightWash: 'Stil', Glas40: 'Glas', PreRinse: 'Voorspoelen' };
 const last = (key: string) => key.split('.').at(-1) ?? key;
 
-/** Bosch dishwasher through Home Connect. This is a cloud service: Bosch offers no local connection. */
+/** Bosch dishwasher through Home Connect. This is a cloud service: Bosch supports no official local connection. */
 export function homeconnect(options: { clientId: string; clientSecret?: string; appliance: string; base: string }, tokens: TokenStore): Adapter {
   let haId: string | null = null;
   let refused: { refresh: string; at: number } | null = null;
