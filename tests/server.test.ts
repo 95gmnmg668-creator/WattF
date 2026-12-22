@@ -1,0 +1,152 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp, isLocalName } from '../server/app.ts';
+import { loadConfig } from '../server/config.ts';
+import type { Sources } from '../server/engine.ts';
+import { History } from '../server/history.ts';
+import { startWattf, type Running } from '../server/setup.ts';
+import { combine } from '../server/sources/prices.ts';
+import { startFakeHome } from '../server/sim/devices.ts';
+import { houseAt } from '../server/sim/house.ts';
+import { HOUR, startOfDay } from '../shared/time.ts';
+import type { State } from '../shared/types.ts';
+import { at, market, MIDNIGHT, weather } from './helpers.ts';
+
+const folder = () => mkdtempSync(join(tmpdir(), 'wattf-'));
+const sources: Sources = {
+  market: async (from, to) => ({ slots: market(from, (to - from) / HOUR, () => 0.15), used: ['test'], failed: [], checked: 0, differs: 0 }),
+  weather: async () => weather(startOfDay(Date.now(), -14), 17 * 24)
+};
+const offline: Sources = { market: async () => ({ slots: [], used: [], failed: [], checked: 0, differs: 0 }), weather: async () => { throw new Error('geen internet'); } };
+
+let running: Running | undefined, close: (() => void) | undefined;
+afterEach(async () => { close?.(); await running?.stop(); running = close = undefined; });
+
+async function open(options: Parameters<typeof startWattf>[0]) {
+  running = await startWattf(options);
+  await running.engine.hub.poll(true);
+  const server = createApp(running.engine, folder());
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  close = () => { server.closeAllConnections(); server.close(); };
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    get: async () => (await fetch(`${base}/api/state`)).json() as Promise<State>,
+    put: (path: string, body: unknown, headers = {}) => fetch(base + path, { method: 'PUT', body: JSON.stringify(body), headers })
+  };
+}
+
+describe('demo', () => {
+  let app: Awaited<ReturnType<typeof open>>;
+  beforeEach(async () => { app = await open({ dir: folder(), sources }); });
+  const example = async (day: string | null, hour: number | null = null) => (await app.put('/api/demo', { day, hour })).json() as Promise<State>;
+
+  it('marks every device as imitated', async () => {
+    const { devices, demo } = await app.get();
+    expect(demo).not.toBeNull();
+    expect(devices).toHaveLength(19);
+    expect(devices.every((d) => d.simulated)).toBe(true);
+  });
+  it('warns during a cold and foggy evening', async () => {
+    const s = await example('mist', 17.5);
+    expect(s.plan).toMatchObject({ mood: 'wait', peak: { active: true } });
+    expect(s.plan.peak!.top).toBeCloseTo(1.18);
+    expect(s.money.perHour).toBeCloseTo((0.9 + 15 * 0.085) * 1.18, 1);
+    expect(s.weather!.code).toBe(45);
+  });
+  it('says to use surplus on a sunny afternoon', async () => {
+    const s = await example('zon', 13);
+    expect(s.plan.mood).toBe('use');
+    expect(s.money.exporting).toBe(true);
+  });
+  it('notices rooms that have been lit all day', async () => {
+    const s = await example('gewoon', 21.5);
+    expect(s.lights).toMatchObject({ names: ['Kamer A', 'Kamer B'], hours: 14 });
+    await app.put('/api/settings', { roomNames: { 'kamer-0': 'Robin' } });
+    expect((await app.get()).lights!.names).toEqual(['Robin', 'Kamer B']);
+  });
+  it('shows unknown instead of zero when the meter fails', async () => {
+    running!.fake!.broken.add('p1');
+    const far = Date.now() + HOUR;
+    expect(running!.engine.hub.devices(far).find((d) => d.id === 'p1')).toMatchObject({ availability: 'offline', report: {} });
+  });
+  it('keeps devices without a connection unknown', async () => {
+    expect((await app.get()).devices.find((d) => d.id === 'airfryer')).toMatchObject({ availability: 'unlinked', report: {}, seen: null });
+  });
+  it('refuses bad settings and other websites', async () => {
+    expect((await app.put('/api/settings', { worthDay: 'veel' })).status).toBe(400);
+    expect((await app.put('/api/settings', { iets: 1 })).status).toBe(400);
+    expect((await app.put('/api/settings', { home: false }, { origin: 'https://elders.example' })).status).toBe(403);
+    expect((await app.put('/api/demo', { day: 'maan', hour: 1 })).status).toBe(400);
+    expect((await app.get()).settings.home).toBe(true);
+  });
+});
+
+it('works without internet and says so', async () => {
+  const s = await (await open({ dir: folder(), sources: offline })).get();
+  expect(s.sources.every((x) => !x.ok)).toBe(true);
+  expect(s.money).toMatchObject({ perHour: null, soFar: null });
+});
+
+describe('own home', () => {
+  it('reads configured devices, never shares secrets and keeps settings', async () => {
+    const fake = await startFakeHome(() => houseAt(12, { temperature: 7, sun: 0 })), dir = folder();
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ devices: fake.config.devices.filter((d) => ['p1', 'lights', 'heatpump'].includes(d.id)) }));
+    const app = await open({ dir, sources });
+    const s = await app.get();
+    expect(s.demo).toBeNull();
+    expect(s.devices.map((d) => [d.id, d.simulated, d.availability])).toEqual([['p1', false, 'live'], ['heatpump', false, 'live'], ['lights', false, 'live']]);
+    expect(JSON.stringify(s)).not.toMatch(/voorbeeld|127\.0\.0\.1/);
+    expect((await app.put('/api/demo', { day: null, hour: null })).status).toBe(404);
+    await app.put('/api/settings', { contract: 'zonneplan' });
+    expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).contract).toBe('zonneplan');
+    await fake.close();
+  });
+  it('explains what is wrong with the configuration', () => {
+    const dir = folder();
+    writeFileSync(join(dir, 'config.json'), JSON.stringify({ devices: [{ id: 'x', kind: 'raket', name: 'X' }] }));
+    expect(() => loadConfig(dir)).toThrow(/config\.json klopt niet/);
+  });
+});
+
+describe('history', () => {
+  it('splits energy over quarters and survives a restart', () => {
+    const dir = folder(), first = new History(dir);
+    first.add({ at: at(10), imported: 100, exported: 5, sun: 50 });
+    first.add({ at: at(10.25), imported: 100.4, exported: 5, sun: 50.1 });
+    first.save();
+    const second = new History(dir);
+    second.add({ at: at(12.25), imported: 102.4, exported: 5, sun: null });
+    const quarters = second.quarters('2027-01-13');
+    expect(quarters).toHaveLength(9);
+    expect(quarters[0]).toMatchObject({ gap: false, sun: expect.closeTo(0.1) });
+    expect(quarters[1]).toMatchObject({ gap: true, sun: null });
+    expect(quarters.reduce((n, q) => n + q.imported, 0)).toBeCloseTo(2.4);
+  });
+  it('ignores a replaced meter', () => {
+    const h = new History(folder());
+    h.add({ at: at(1), imported: 5000, exported: 0, sun: null });
+    h.add({ at: at(1.1), imported: 3, exported: 0, sun: null });
+    expect(h.quarters('2027-01-13')).toEqual([]);
+  });
+  it('learns a daily pattern only from measured quarters', () => {
+    const h = new History(folder());
+    for (let i = 0; i <= 5 * 96; i++) h.add({ at: MIDNIGHT + (i * HOUR) / 4, imported: i * 0.1, exported: 0, sun: null });
+    expect(h.pattern(at(5 * 24 + 1))[9]).toBeCloseTo(0.4);
+    expect(new History(folder()).pattern(at(24)).every((x) => x === null)).toBe(true);
+  });
+});
+
+it('prefers exact prices, but trusts ANWB when they disagree', () => {
+  const exact = market(at(0), 3, () => 0.1743), anwb = [{ start: at(0), market: 0.17, allIn: 0.3 }, { start: at(1), market: 0.25, allIn: 0.38 }];
+  const r = combine(exact, anwb, null);
+  expect(r.slots.map((s) => s.market)).toEqual([0.1743, 0.25, 0.1743]);
+  expect(r).toMatchObject({ checked: 1, differs: 1, failed: ['EnergyZero'] });
+});
+
+it('only answers to names on the home network', () => {
+  expect(['localhost:4780', '192.168.1.5:4780', 'wattf.local', '[::1]:4780', 'wattf'].every((h) => isLocalName(h))).toBe(true);
+  expect(['kwaad.example', '', undefined, 'wattf.local.example.com'].some((h) => isLocalName(h))).toBe(false);
+});

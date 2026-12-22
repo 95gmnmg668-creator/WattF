@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { clock, euro } from '../../shared/format.ts';
+import { CONTRACTS } from '../../shared/tariff.ts';
+import type { Settings, State } from '../../shared/types.ts';
+import { Choice } from './Choice.tsx';
+import { DemoBar } from './DemoBar.tsx';
+
+const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
+
+export function SettingsScreen({ state, change, example }: { state: State; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
+  const { settings: s, contract, demo } = state;
+  return (
+    <div className="settings">
+      <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh.` : 'Elk uur dezelfde prijs.'}>
+        <select aria-label="Energiecontract" value={s.contract} onChange={(e) => change({ contract: e.target.value })}>
+          {CONTRACTS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="fixed">Vast tarief</option>
+        </select>
+      </Row>
+      {!contract.dynamic && (
+        <Row name="Vast tarief per kWh" note="Wat je betaalt, en wat je krijgt voor teruglevering.">
+          <Amount label="Afname" value={s.fixedBuy} save={(fixedBuy) => change({ fixedBuy })} /><Amount label="Teruglevering" value={s.fixedSell} save={(fixedSell) => change({ fixedSell })} />
+        </Row>
+      )}
+      <Row name="Is er iemand thuis?" note="Als je weg bent, geldt overdag de grens van de nacht.">
+        <Choice name="Is er iemand thuis?" value={s.home} pick={(home) => change({ home })} options={[{ value: true, label: 'Thuis' }, { value: false, label: 'Weg' }]} />
+      </Row>
+      <Row name="Overdag wachten vanaf" note="Zoveel moet het minstens schelen.">
+        <Choice name="Overdag wachten vanaf" value={s.worthDay} pick={(worthDay) => change({ worthDay })} options={amounts([0.1, 0.2, 0.5, 1])} />
+      </Row>
+      <Row name="’s Nachts wachten vanaf" note="Tussen 22:00 en 07:00.">
+        <Choice name="’s Nachts wachten vanaf" value={s.worthNight} pick={(worthNight) => change({ worthNight })} options={amounts([0.05, 0.1, 0.2])} />
+      </Row>
+      <Row name="Vaatwasser klaar voor" note="WattF raadt geen later moment aan.">
+        <Choice name="Vaatwasser klaar voor" value={s.dishwasherReady} pick={(dishwasherReady) => change({ dishwasherReady })} options={[{ value: 7, label: '07:00' }, { value: 17, label: '17:00' }, { value: null, label: 'Maakt niet uit' }]} />
+      </Row>
+      {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
+      {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
+    </div>
+  );
+}
+
+function Row({ name, note, children }: { name: string; note: string; children: React.ReactNode }) {
+  return <div className="row"><div><strong>{name}</strong><p>{note}</p></div><div className="controls">{children}</div></div>;
+}
+
+function Amount({ label, value, save }: { label: string; value: number; save: (value: number) => void }) {
+  const [text, setText] = useState(value.toFixed(2).replace('.', ','));
+  const commit = () => {
+    const n = Number(text.replace(',', '.'));
+    if (text.trim() && n >= 0 && n <= 5) save(n);
+    else setText(value.toFixed(2).replace('.', ','));
+  };
+  return <label className="field">{label}<input type="text" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>;
+}

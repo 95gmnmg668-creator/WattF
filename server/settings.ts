@@ -1,0 +1,33 @@
+import { join } from 'node:path';
+import { z } from 'zod';
+import { CONTRACTS } from '../shared/tariff.ts';
+import type { Settings } from '../shared/types.ts';
+import { readJson, writeSafely } from './tokens.ts';
+
+const euros = z.number().min(0).max(5);
+const schema = z.object({
+  contract: z.enum(['fixed', ...CONTRACTS.map((c) => c.id)] as [string, ...string[]]),
+  fixedBuy: euros, fixedSell: euros, home: z.boolean(), worthDay: euros, worthNight: euros,
+  dishwasherReady: z.number().int().min(0).max(23).nullable(),
+  roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
+}).strict();
+export const settingsPatch = schema.partial();
+
+export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.05, dishwasherReady: 7, roomNames: {} };
+
+export class SettingsStore {
+  current: Settings;
+  private path: string | null;
+
+  /** Without a directory the settings are kept in memory only, as in the demo. */
+  constructor(dir: string | null) {
+    this.path = dir && join(dir, 'settings.json');
+    const saved = settingsPatch.safeParse(this.path ? readJson(this.path) : undefined);
+    this.current = { ...DEFAULTS, ...(saved.success ? saved.data : {}) };
+  }
+
+  update(patch: Partial<Settings>) {
+    this.current = { ...this.current, ...patch };
+    if (this.path) writeSafely(this.path, JSON.stringify(this.current, null, 2));
+  }
+}

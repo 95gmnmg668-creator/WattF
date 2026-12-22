@@ -1,0 +1,24 @@
+{
+  "location": { "lat": 52.1, "lon": 5.2 },
+  "solarKwp": 5,
+  "devices": [
+    { "id": "p1", "kind": "grid", "name": "Slimme meter", "link": { "type": "homewizard", "host": "192.0.2.10" } },
+    { "id": "solar", "kind": "solar", "name": "Zonnepanelen", "link": { "type": "solaredge", "host": "192.0.2.11" } },
+    { "id": "lights", "kind": "lights", "name": "Verlichting", "link": { "type": "hue", "host": "192.0.2.12", "key": "van npm run pair" } },
+    { "id": "dishwasher", "kind": "dishwasher", "name": "Vaatwasser", "link": { "type": "homeconnect", "clientId": "van developer.home-connect.com" } },
+    { "id": "airco-1", "kind": "airco", "name": "Airco", "link": { "type": "daikin", "host": "192.0.2.13" } },
+    { "id": "tv-1", "kind": "tv", "name": "Tv", "link": { "type": "webos", "host": "192.0.2.14" } },
+    { "id": "ps5", "kind": "console", "name": "PlayStation 5", "link": { "type": "playstation", "host": "192.0.2.15" } },
+    { "id": "syncbox", "kind": "syncbox", "name": "Hue Sync Box", "link": { "type": "huesync", "host": "192.0.2.16", "token": "van npm run pair" } },
+    {
+      "id": "heatpump", "kind": "heatpump", "name": "Warmtepomp",
+      "link": {
+        "type": "homeassistant", "url": "http://homeassistant.local:8123", "token": "van je profiel in Home Assistant",
+        "entities": { "state": "climate.voorbeeld", "temperature": "sensor.voorbeeld_binnen", "target": "sensor.voorbeeld_ingesteld" }
+      }
+    },
+    { "id": "washer", "kind": "washer", "name": "Wasmachine", "link": { "type": "homewizard", "host": "192.0.2.17" }, "run": { "kwh": 0.9, "hours": 2 } },
+    { "id": "dryer", "kind": "dryer", "name": "Droger" },
+    { "id": "airfryer", "kind": "airfryer", "name": "Airfryer" }
+  ]
+}

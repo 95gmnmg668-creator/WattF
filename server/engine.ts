@@ -1,0 +1,199 @@
+import { HOUR, localDate, localHour, startOfDay } from '../shared/time.ts';
+import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
+import { estimatePrices } from '../shared/estimate.ts';
+import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
+import type { Device, Kind, LightNote, Load, Money, PriceSlot, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Config } from './config.ts';
+import { QUARTER, type History } from './history.ts';
+import type { Hub } from './hub.ts';
+import type { SettingsStore } from './settings.ts';
+import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, houseAt, typicalUse, type HouseState } from './sim/house.ts';
+import type { PriceResult } from './sources/prices.ts';
+
+/** One run of an appliance. Typical amounts; set your own in data/config.json. */
+const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
+  washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }, boiler: { kwh: 3.6, hours: 2 }
+};
+const LIGHTS_TOO_LONG = 6;
+
+export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: { lat: number; lon: number }): Promise<WeatherHour[]> }
+
+export class Engine {
+  readonly demo: { day: string | null; hour: number | null } | null;
+  readonly settings: SettingsStore;
+  hub!: Hub;
+  private config!: Config;
+  private sources: Sources;
+  private history: History | null;
+  private market: MarketSlot[] = [];
+  private weather: WeatherHour[] = [];
+  private status: Record<'prices' | 'weather', SourceStatus> = {
+    prices: { id: 'prices', name: 'Stroomprijzen', ok: false, at: null, detail: 'Nog niet opgehaald' },
+    weather: { id: 'weather', name: 'Weer', ok: false, at: null, detail: 'Nog niet opgehaald' }
+  };
+  private timer: NodeJS.Timeout | undefined;
+  private tried = { prices: 0, weather: 0 };
+  private clock: () => number;
+
+  constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; sources: Sources; clock?: () => number }) {
+    this.demo = options.demo ? { day: null, hour: null } : null;
+    this.settings = options.settings;
+    this.history = options.history;
+    this.sources = options.sources;
+    this.clock = options.clock ?? Date.now;
+  }
+
+  attach(config: Config, hub: Hub) {
+    this.config = config;
+    this.hub = hub;
+    if (this.history) hub.onRead((d) => { if (d.kind === 'grid') this.record(); });
+  }
+
+  start() {
+    this.timer = setInterval(() => { void this.refresh(); this.history?.save(); }, 60_000);
+    return this.refresh();
+  }
+
+  stop() { clearInterval(this.timer); this.history?.save(); }
+
+  /** Fetches prices and weather when they are due. Tomorrow's prices appear from about 13:00. */
+  async refresh() {
+    const now = this.clock();
+    const complete = this.market.some((s) => s.known && s.start >= startOfDay(now, 1) + 12 * HOUR), waiting = localHour(now) >= 12.9 && !complete;
+    const due = (id: 'prices' | 'weather', minutes: number) => now - this.tried[id] >= (this.status[id].ok ? minutes : 2) * 60_000;
+    await Promise.all([
+      due('prices', waiting ? 10 : 60) && this.update('prices', now, async () => {
+        const result = await this.sources.market(startOfDay(now, -14), startOfDay(now, 2));
+        if (!result.slots.some((s) => s.end > now)) throw new Error('geen prijzen voor vandaag');
+        this.market = result.slots;
+        return `${result.used.join(', ')}${result.checked ? `. ${result.checked} uur vergeleken met ANWB, ${result.differs || 'geen'} afwijkend` : ''}`;
+      }),
+      due('weather', 60) && this.update('weather', now, async () => {
+        this.weather = await this.sources.weather(this.config.location);
+        return 'Open-Meteo';
+      })
+    ]);
+  }
+
+  private async update(id: 'prices' | 'weather', now: number, work: () => Promise<string>) {
+    this.tried[id] = now;
+    try {
+      const detail = await work();
+      this.status[id] = { ...this.status[id], ok: true, at: now, detail };
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      console.warn(`${this.status[id].name}: ${detail}`);
+      this.status[id] = { ...this.status[id], ok: false, detail };
+    }
+  }
+
+  private record() {
+    const devices = this.hub.devices(), grid = devices.find((d) => d.kind === 'grid'), solar = devices.find((d) => d.kind === 'solar');
+    if (grid?.report.importKwh == null || !grid.seen) return;
+    this.history?.add({ at: grid.seen, imported: grid.report.importKwh, exported: grid.report.exportKwh ?? 0, sun: solar?.availability === 'live' ? solar.report.importKwh ?? null : null });
+  }
+
+  private example() { return this.demo?.day ? EXAMPLES[this.demo.day] : undefined; }
+
+  now(): number {
+    const day = this.example();
+    return day ? exampleMidnight() + (this.demo?.hour ?? day.hour) * HOUR : this.clock();
+  }
+
+  private skyAt(ms: number): WeatherHour | undefined { return this.weatherNow().find((w) => ms >= w.start && ms < w.start + HOUR); }
+
+  private weatherNow(): WeatherHour[] {
+    const day = this.example();
+    return day ? exampleWeather(day, exampleMidnight()) : this.weather;
+  }
+
+  /** The imagined household behind the imitated devices. */
+  house(): HouseState {
+    const now = this.now(), hour = localHour(now), day = this.example(), sky = this.skyAt(now);
+    const sun = day ? exampleSun(day, hour) : ((sky?.radiation ?? 0) / 1000) * (this.config?.solarKwp ?? 0) * PERFORMANCE;
+    return houseAt(hour, { temperature: day?.temperature ?? sky?.temperature ?? 7, sun });
+  }
+
+  /** Prices from local midnight until the end of tomorrow. Hours that are not published yet are estimated. */
+  private prices(now: number): PriceSlot[] {
+    const settings = this.settings.current, midnight = startOfDay(now), end = startOfDay(now, 2), day = this.example();
+    if (day) return exampleMarket(day, midnight, now, findContract(settings.contract)?.markup(yearOf(now)) ?? 0).map((s) => applyContract(s, settings));
+    const known = this.market.filter((s) => s.end > midnight && s.start < end), last = known.at(-1)?.end ?? midnight;
+    if (!findContract(settings.contract)) {
+      const hours = Array.from({ length: (end - midnight) / HOUR }, (_, i) => ({ start: midnight + i * HOUR, end: midnight + (i + 1) * HOUR, market: 0, known: true }));
+      return hours.map((s) => applyContract(s, settings));
+    }
+    return [...known, ...estimatePrices(last, end, this.market, this.weather)].map((s) => applyContract(s, settings));
+  }
+
+  state(): State {
+    const now = this.now(), settings = this.settings.current, prices = this.prices(now), devices = this.devices(now);
+    const grid = devices.find((d) => d.kind === 'grid'), solar = devices.find((d) => d.kind === 'solar');
+    const net = grid?.availability === 'live' && grid.report.power ? grid.report.power.value / 1000 : null;
+    const sunNow = !solar ? 0 : solar.availability === 'live' && solar.report.power ? solar.report.power.value / 1000 : null;
+
+    const pattern = this.history?.pattern(now), sky = new Map(this.weatherNow().map((w) => [w.start, w])), hourEnd = Math.floor(now / HOUR) * HOUR + HOUR;
+    const forecast: Forecast = (ms) => {
+      if (net != null && sunNow != null && ms >= now && ms < hourEnd) return { use: net + sunNow, sun: sunNow };
+      const hour = localHour(ms), w = sky.get(Math.floor(ms / HOUR) * HOUR);
+      return { use: pattern?.[Math.floor(hour)] ?? typicalUse(hour, w?.temperature ?? 7), sun: ((w?.radiation ?? 0) / 1000) * this.config.solarKwp * PERFORMANCE };
+    };
+
+    const runs = new Map(this.config.devices.map((d) => [d.id, d.run]));
+    const loads: Load[] = devices.flatMap((d) => {
+      const run = runs.get(d.id) ?? RUNS[d.kind];
+      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run }] : [];
+    });
+
+    const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
+    const contract = findContract(settings.contract), year = yearOf(now);
+    return {
+      now, demo: this.demo, settings,
+      contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
+      prices, weather: this.skyAt(now) ?? null,
+      money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
+      plan: makePlan(now, prices, forecast, loads, settings), devices,
+      rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
+      lights: this.lights(now, devices, prices),
+      sources: Object.values(this.status)
+    };
+  }
+
+  private devices(now: number): Device[] {
+    const devices = this.hub.devices();
+    if (!this.demo) return devices;
+    // the imagined household knows since when its lamps are on, a real bridge does not tell
+    const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));
+    return devices.map((d) => ({ ...d, seen: d.seen && now, report: { ...d.report, rooms: d.report.rooms?.map((r) => {
+      const hour = since.get(r.name);
+      return { ...r, since: r.on && hour != null ? startOfDay(now) + hour * HOUR : null };
+    }) } }));
+  }
+
+  private money(now: number, prices: PriceSlot[], forecast: Forecast, perHour: number | null, exporting: boolean): Money {
+    const midnight = startOfDay(now), end = startOfDay(now, 1);
+    const measured = new Map((this.history?.quarters(localDate(now)) ?? []).map((q) => [q.start, q]));
+    let soFar = 0, rest = 0, complete = true;
+    for (let at = midnight; at < end; at += QUARTER) {
+      const price = slotAt(prices, at);
+      if (!price) return { perHour, exporting, soFar: null, today: null, measured: false };
+      const flow = forecast(at), expected = costOf(flow.use - flow.sun, price) / 4, q = measured.get(at);
+      const past = Math.max(0, Math.min(1, (now - at) / QUARTER));
+      if (past > 0 && (!q || q.gap)) complete = false;
+      if (past > 0) soFar += q ? q.imported * price.buy - q.exported * price.sell : expected * past;
+      rest += expected * (1 - past);
+    }
+    return { perHour, exporting, soFar, today: soFar + rest, measured: complete && !!this.history };
+  }
+
+  private lights(now: number, devices: Device[], prices: PriceSlot[]): LightNote | null {
+    const names = this.settings.current.roomNames;
+    const rooms = devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? [])
+      .filter((r) => r.since != null && now - r.since >= LIGHTS_TOO_LONG * HOUR);
+    if (!rooms.length) return null;
+    const from = Math.min(...rooms.map((r) => r.since!)), kw = rooms.reduce((n, r) => n + r.watts, 0) / 1000;
+    let cost = 0;
+    for (const p of prices) cost += (Math.max(0, Math.min(now, p.end) - Math.max(from, p.start)) / HOUR) * kw * p.buy;
+    return { roomIds: rooms.map((r) => r.id), names: rooms.map((r) => names[r.id]?.trim() || r.name), hours: Math.floor((now - from) / HOUR), cost };
+  }
+}

@@ -1,0 +1,30 @@
+# Apparaten: uitlezen en later bedienen
+
+Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Geen enkele koppeling is met een echt apparaat getest. "Bedienen" beschrijft wat technisch kan. In WattF zit geen code die iets bedient.
+
+| Apparaat | Uitlezen | Weg | Later bedienen |
+|---|---|---|---|
+| HomeWizard P1 | Vermogen en meterstanden, gemeten | Lokaal, API v1 of v2 | Niet van toepassing |
+| SolarEdge-omvormer | Productie en totaal, gemeten | Lokaal, Modbus TCP | Vermogen begrenzen bestaat. Instellingen staan in flashgeheugen dat slijt bij vaak schrijven, en begrenzen kan raken aan afspraken met de netbeheerder. Eerst uitzoeken |
+| Daikin-warmtepomp en boiler | Temperatuur, stand | Home Assistant, dat de Daikin-cloud (Onecta) gebruikt | Temperatuur instellen via Home Assistant. Legionellacyclus en minimumtemperatuur blijven altijd bij de warmtepomp |
+| Daikin-airco | Aan of uit, temperaturen, bij nieuwere firmware ook vermogen | Lokaal, twee varianten | Aan, uit en temperatuur over dezelfde verbinding |
+| Bosch-vaatwasser | Stand, programma, resterende tijd, deur | Cloud, Home Connect. Bosch biedt geen lokale weg | Starten en uitgesteld starten. Vraagt een extra recht, en starten op afstand moet op de machine aanstaan |
+| Miele-wasmachine en -droger, niet slim | Alleen vermogen | Meetstekker | Niet mogelijk. WattF adviseert een moment |
+| Philips Hue | Lampen en helderheid per kamer. Verbruik is een schatting | Lokaal, API v2 | Aan, uit en dimmen met dezelfde sleutel |
+| Hue Sync Box | Aan of stand-by, verbruik geschat | Lokaal | Aan en uit |
+| LG-tv | Aan of stand-by, verbruik geschat | Lokaal, na toestemming op de tv | Uitzetten over dezelfde verbinding, aanzetten met Wake-on-LAN |
+| Apple TV | Afspelen of stand-by. Betrouwbaar weten of hij aanstaat kan volgens Home Assistant niet altijd | Home Assistant, lokaal | Slaapstand via Home Assistant |
+| PlayStation 5 | Aan of stand-by, verbruik geschat | Lokaal zoekbericht | Wekken en slaapstand kan met een PlayStation-aanmelding, via projecten zoals playactor |
+| Gamingcomputer | Vermogen | Meetstekker | Niet met een stekker uitschakelen, dat kan bestanden beschadigen |
+| Laptops | Niet, klein verbruik | Valt onder Overig | Niet nodig |
+| Airfryer | Vermogen | Meetstekker die 16 A aankan | Niet op afstand inschakelen, brandgevaar |
+
+Airfryer, PlayStation, computer, tv en vergelijkbare apparaten staan maar af en toe aan. Geen antwoord betekent daar "waarschijnlijk uit" en geen storing.
+
+## Bekeken open-sourceprojecten
+
+Gebruikt als onderdeel: React, Vite, Vitest, Zod, lgtv2 en ws (alle MIT).
+
+Gebruikt om protocollen te controleren, zonder code over te nemen: homewizard-energy-api, homebridge-daikin-local en homebridge-philips-hue-sync-box (MIT), homebridge-daikin-local-platform (Apache-2.0), playactor (ISC), ioBroker.homeconnect (MIT).
+
+Bekeken en niet gebruikt: EMHASS (MIT), Akkudoktor-EOS (Apache-2.0) en evcc (MIT, deels alleen voor sponsors). Ze maken plannen voor batterijen en laadpalen en zijn te zwaar voor de vraag "nu of later".

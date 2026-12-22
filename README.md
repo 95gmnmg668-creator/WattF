@@ -1,0 +1,50 @@
+# WattF
+
+**We don't F around.** Wat kost je stroom nu, en wat kun je eraan doen?
+
+WattF is een scherm voor een kleine tablet aan de muur. Een kleine computer in huis haalt de prijzen, het weer en de meetwaarden op. Er is geen account en geen abonnement nodig.
+
+![Het scherm Nu tijdens een dure avond](docs/images/nu.png)
+
+## Starten
+
+Je hebt [Node.js](https://nodejs.org) 22.18 of nieuwer nodig.
+
+```sh
+npm install
+npm start
+```
+
+Open daarna http://localhost:4780. Zonder instellingen start WattF met een **voorbeeldwoning**: de stroomprijzen en het weer zijn echt, de apparaten zijn nagebootst op je eigen computer. WattF maakt dan geen verbinding met apparaten in je huis.
+
+Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je op de tablet opent. Iedereen op je thuisnetwerk kan het scherm dan zien en de instellingen wijzigen, dus zet het niet open naar internet.
+
+Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
+
+## Wat is echt en wat niet
+
+| Onderdeel | Stand |
+|---|---|
+| Stroomprijzen, met ANWB Energie, Zonneplan, Energiedirect, NextEnergy, easyEnergy en Essent | Echt. Voor ANWB vergelijkt WattF de uitkomst met de prijzen van ANWB zelf |
+| Weer | Echt |
+| Prijzen die nog niet bekend zijn | Geschat uit eerdere dagen met vergelijkbaar weer |
+| Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten, nog nooit met echte |
+| Apparaten bedienen | Zit er niet in. [docs/devices.md](docs/devices.md) beschrijft hoe het zou kunnen |
+
+## Ontwikkelen
+
+```sh
+npm run dev        # met automatisch verversen
+npm run check      # types, lint en tests
+npm run e2e        # hele app in de browser, eerst: npx playwright install chromium
+npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
+```
+
+- `shared/`: rekenregels zonder netwerk, zoals tarieven, advies en prijsschatting.
+- `server/`: bronnen, koppelingen (`adapters/`), voorbeeldwoning (`sim/`) en de lokale server.
+- `web/`: het scherm. Kleuren en prijsgrenzen staan in `shared/bands.ts`, de vormgeving in `web/src/style.css`.
+- `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
+
+## Bronnen en licentie
+
+WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen.

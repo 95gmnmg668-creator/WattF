@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const go = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+const day = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+
+test.beforeEach(async ({ page, request }) => {
+  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, roomNames: {} } });
+  await request.put('/api/demo', { data: { day: null, hour: null } });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await expect(page.getByRole('heading')).toBeVisible();
+});
+
+test('shows a very expensive peak, what it costs and what to do', async ({ page }) => {
+  await day(page, 'Koud en mistig');
+  await expect(page.getByText('Zeer dure piek tot 00:00')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Wacht met je / })).toBeVisible();
+  await expect(page.locator('.versus').first()).toContainText('€5,08');
+  await expect(page.locator('[data-band="zeer-duur"]').first()).toBeAttached();
+});
+
+test('turns around on a sunny day', async ({ page }) => {
+  await day(page, 'Veel zon');
+  await expect(page.getByRole('heading', { name: 'Zet nu alles aan. Je hebt zon over.' })).toBeVisible();
+  await expect(page.locator('.versus').first()).toContainText('Gratis');
+});
+
+test('moves through the day with the slider', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  await page.getByRole('slider').fill('21.5');
+  await expect(page.getByText('Kamer A en Kamer B hebben het licht nog aan.')).toBeVisible();
+  await page.getByRole('button', { name: 'Regel ik' }).click();
+  await expect(page.getByText('hebben het licht nog aan')).toHaveCount(0);
+});
+
+test('names a room after a person', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  await go(page, 'Apparaten');
+  await page.getByRole('button', { name: /^Verlichting/ }).click();
+  await page.getByLabel('Kamer A is van').fill('Robin');
+  await page.getByLabel('Kamer A is van').press('Enter');
+  await page.getByRole('slider').fill('21.5');
+  await go(page, 'Nu');
+  await expect(page.getByText('Robin en Kamer B')).toBeVisible();
+});
+
+test('lists every device, and says what is unknown', async ({ page }) => {
+  await go(page, 'Apparaten');
+  await expect(page.locator('.list button')).toHaveCount(19);
+  await page.getByRole('button', { name: /^Airfryer/ }).click();
+  await expect(page.locator('.detail')).toContainText('Niet gekoppeld');
+  await page.getByRole('button', { name: /^Vaatwasser/ }).click();
+  await expect(page.locator('.detail')).toContainText('Home Connect, nagebootst');
+});
+
+test('calculates with another contract', async ({ page }) => {
+  await day(page, 'Koud en mistig');
+  await go(page, 'Instellingen');
+  await page.getByLabel('Energiecontract').selectOption('fixed');
+  await expect(page.getByText('Vast tarief per kWh')).toBeVisible();
+  await go(page, 'Nu');
+  await expect(page.getByText('Geen piek op komst')).toBeVisible();
+});
+
+test('says so when WattF stops answering', async ({ page }) => {
+  await page.route('**/api/state', (r) => r.abort());
+  await expect(page.getByRole('alert')).toHaveText('WattF antwoordt niet. Dit zijn oude gegevens.', { timeout: 8000 });
+});
+
+for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280], [390, 844]] as const) {
+  test(`fits a screen of ${width} by ${height}`, async ({ page }) => {
+    await day(page, 'Gewone dag');
+    await page.setViewportSize({ width, height });
+    for (const screen of ['Nu', 'Apparaten', 'Prijzen', 'Instellingen']) {
+      await go(page, screen);
+      const outside = await page.evaluate(() => {
+        const box = document.querySelector('.tablet')!.getBoundingClientRect();
+        return [...document.querySelectorAll('.tablet *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).length;
+      });
+      expect(outside).toBe(0);
+    }
+  });
+}
