@@ -5,4 +5,4 @@ Het scherm is React, de server is Node, beide in TypeScript. Rekenregels staan �
 
 Het eerdere idee van FastAPI met Python is niet gekozen, omdat dezelfde berekeningen dan in twee talen nodig zijn. Docker is niet nodig om te starten en kan later als verpakking.
 
-Koppelingen zijn losse bestanden met één functie, `read()`. Home Assistant is er één van en niet verplicht, zoals ADR 0001 in PR #1 voorstelt. De voorbeeldwoning spreekt dezelfde protocollen als echte apparaten, zodat de demo en de tests de echte koppelingen gebruiken.
+Koppelingen zijn losse bestanden met één functie, `read()`. Home Assistant is er één van en niet verplicht, zoals een eerder voorstel in PR #1 (ADR 0001) wel doet. De voorbeeldwoning spreekt dezelfde protocollen als echte apparaten, zodat de demo en de tests de echte koppelingen gebruiken.

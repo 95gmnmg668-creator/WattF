@@ -37,7 +37,8 @@ Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/me
 | Besparing op de verwarming | Geschat voor een gemiddeld, goed geïsoleerd huis. WattF vraagt eerst of het een halve graad warmer of koeler mag. In de voorbeeldwoning doet een ja iets met de nagebootste verwarming, met echte apparaten is het alleen advies |
 | Bespaard | Schatting, op het scherm Prijzen. Telt alleen de vaatwasser die rond het aangeraden tijdstip start, en de verwarming na een ja: wat starten kostte toen de tip verscheen, min wat het kostte toen hij echt startte. Boiler, was en droger tellen niet mee, want daar kan WattF niet zien of een tip is gevolgd. In de voorbeeldwoning is het huishouden verzonnen |
 | Vragen stellen | Typen of dicteren met het toetsenbord, vaste regels, geen taalmodel. Antwoorden komen uit dezelfde berekening als het scherm. Uitleg in [docs/spraak.md](docs/spraak.md) |
-| Apparaten bedienen | Zit er niet in. [docs/devices.md](docs/devices.md) beschrijft hoe het zou kunnen |
+| Apparaten bedienen | Zit er niet in. [docs/bedienen.md](docs/bedienen.md) beschrijft per apparaat hoe het zou kunnen |
+| Alle apparaten samen plannen | Rekenwerk in `shared/dayplan.ts`, nog niet aan het scherm gekoppeld. Wat het in een verzonnen huis oplevert staat in [research/README.md](research/README.md) |
 
 ## Ontwikkelen
 
@@ -53,6 +54,7 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 - `server/`: bronnen, koppelingen (`adapters/`), voorbeeldwoning (`sim/`) en de lokale server.
 - `web/`: het scherm. Kleuren en prijsgrenzen staan in `shared/bands.ts`, de vormgeving in `web/src/style.css`.
 - `preview/`: het voorbeeld zonder server, met dezelfde schermen en berekeningen. Het bevat het weer en de prijzen van het moment waarop je het maakt en ververst zichzelf niet. Daarna, of zonder internet, blijven de verzonnen voorbeelddagen over.
+- `research/`: rekent uit wat automatismes opleveren, met `npm run research`.
 - `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
 
 ## Bronnen en licentie

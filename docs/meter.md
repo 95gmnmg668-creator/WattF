@@ -13,7 +13,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 ## Eén keer klaarzetten
 
 1. Installeer [Node.js](https://nodejs.org) voor macOS.
-2. Download [WattF](https://github.com/95gmnmg668-creator/WattF/archive/refs/heads/claude/project-thread-w7d2iu.zip) en dubbelklik op het bestand.
+2. Download [WattF](https://github.com/95gmnmg668-creator/WattF/archive/refs/heads/main.zip) en dubbelklik op het bestand.
 3. Zet in de HomeWizard-app *Lokale API* aan: **Instellingen**, **Meters**, je P1-meter. Staat hij al aan, dan hoef je niets te doen.
 4. Zoek het IP-adres van de P1-meter op in je router. Bij een FRITZ!Box staat het op `fritz.box` onder **Thuisnetwerk**, **Netwerk**. De naam begint meestal met `p1meter`.
 5. Open **Terminal**. Typ `cd` en een spatie, sleep de map van WattF in het venster en druk op Enter.
