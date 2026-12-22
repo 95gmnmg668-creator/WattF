@@ -17,5 +17,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["shared", "server", "web", "tests", "e2e", "preview", "*.ts"]
+  "include": ["shared", "server", "web", "tests", "research", "e2e", "preview", "*.ts"]
 }
