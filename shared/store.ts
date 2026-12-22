@@ -8,6 +8,12 @@ export function extraCost(hour: Hour, power: number): number {
 }
 
 /**
+ * An hour as the devices see it when the solar inverter can be limited: feeding back never costs money, and the panels
+ * are off when taking power from the grid brings in money.
+ */
+export const steered = (hour: Hour): Hour => ({ ...hour, sell: Math.max(0, hour.sell), sun: hour.buy < 0 ? 0 : hour.sun });
+
+/**
  * Something that keeps heat: a water tank or the house itself. `level` is what it holds now, a temperature or kWh.
  * The plan picks a power per hour so that the level stays between `floor` and `ceiling` for the least money.
  */
@@ -17,6 +23,8 @@ export interface Store {
   ceiling: (index: number) => number;
   /** Powers the device can run at, in kW. 0 is always allowed. */
   powers: number[];
+  /** Highest power per hour, when something else takes part of the time. */
+  limit?: (index: number) => number;
   next: (level: number, power: number, index: number) => number;
   /** What one unit of level is still worth when the plan ends, in euros. */
   endValue: number;
@@ -42,11 +50,11 @@ export function planStore(store: Store, hours: Hour[]): StorePlan {
     const x = Math.max(0, Math.min(POINTS - 1, (level - low) / size)), k = Math.min(POINTS - 2, Math.floor(x));
     return row[k]! + (row[k + 1]! - row[k]!) * (x - k);
   };
-  const price = hours.map((h) => powers.map((p) => extraCost(h, p)));
+  const choice = hours.map((_, i) => powers.map((p) => Math.min(p, store.limit?.(i) ?? p))), price = hours.map((h, i) => choice[i]!.map((p) => extraCost(h, p)));
   const best = (level: number, i: number) => {
     let cost = Infinity, pick = 0, to = level;
     for (let a = 0; a < powers.length; a++) {
-      const next = store.next(level, powers[a]!, i);
+      const next = store.next(level, choice[i]![a]!, i);
       const outside = Math.max(0, store.floor(i) - next, next - store.ceiling(i));
       const total = price[i]![a]! + outside * OUTSIDE + at(value[i + 1]!, next);
       if (total < cost - 1e-9) { cost = total; pick = a; to = next; }
@@ -59,7 +67,7 @@ export function planStore(store: Store, hours: Hour[]): StorePlan {
   let level = store.level;
   for (let i = 0; i < n; i++) {
     const { pick, to } = best(level, i);
-    plan.powers.push(powers[pick]!); plan.levels.push(to); plan.cost += price[i]![pick]!;
+    plan.powers.push(choice[i]![pick]!); plan.levels.push(to); plan.cost += price[i]![pick]!;
     level = to;
   }
   return plan;

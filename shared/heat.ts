@@ -29,8 +29,8 @@ export function tankStore(tank: Tank, level: number, draw: number[], outside: nu
   const full = fullTank(tank), rest = tank.litres * WATER * (ROOM - MAINS);
   return {
     level, endValue, floor: () => tank.reserve * full, ceiling: () => full,
-    powers: [tank.power / 2, tank.power],
-    next: (now, power, i) => Math.min(full, now + power * heatPumpCop(outside[i]!, tank.target)) - draw[i]! - Math.max(0, now - rest) / tank.tau
+    powers: [tank.power / 4, tank.power / 2, tank.power],
+    next: (now, power, i) => now + power * heatPumpCop(outside[i]!, tank.target) - draw[i]! - Math.max(0, now - rest) / tank.tau
   };
 }
 
@@ -65,7 +65,7 @@ export function steadyPower(house: House, inside: number, target: number, outsid
 /** The house as a store, in degrees. `free` is the part of each hour the heat pump is not busy with hot water. */
 export function houseStore(house: House, level: number, band: { floor: (i: number) => number; ceiling: (i: number) => number }, sky: { outside: number[]; radiation: number[] }, free: number[], endValue: number): Store {
   return {
-    ...band, level, endValue, powers: [0.2, 0.4, 0.6, 0.8, 1].map((p) => p * house.power),
-    next: (now, power, i) => now + driftOf(house, now, sky.outside[i]!, sky.radiation[i]!) + heatOf(house, Math.min(power, house.power * free[i]!), sky.outside[i]!) / house.mass
+    ...band, level, endValue, powers: [0.2, 0.4, 0.6, 0.8, 1].map((p) => p * house.power), limit: (i) => house.power * free[i]!,
+    next: (now, power, i) => now + driftOf(house, now, sky.outside[i]!, sky.radiation[i]!) + heatOf(house, power, sky.outside[i]!) / house.mass
   };
 }

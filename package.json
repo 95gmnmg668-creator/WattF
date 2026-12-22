@@ -13,6 +13,7 @@
     "connect": "node server/connect.ts",
     "preview": "node preview/record.ts && vite build --config preview/vite.config.ts --logLevel warn",
     "backtest": "node server/backtest.ts",
+    "research": "node research/report.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

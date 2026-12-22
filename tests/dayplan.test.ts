@@ -102,5 +102,17 @@ describe('a day', () => {
     expect(plan.steps).toEqual([{ device: 'solar', action: 'limit', start: at(12), end: at(15), saving: expect.closeTo(3 * 2.7 * 0.08, 5), by: 'person' }]);
     expect(planDay({ hours, outside: cold, radiation: dark }).steps).toEqual([]);
   });
+  it('switches the panels off and uses power when that brings in money', () => {
+    const hours = make((h) => (h === 13 || h === 14 ? -0.3 : 0.25), { sun: (h) => (h >= 10 && h < 16 ? 3 : 0), sell: (h) => (h === 13 || h === 14 ? -0.42 : 0.12) });
+    const plan = planDay({ hours, outside: cold, radiation: dark, inverter: true, jobs: [job('dishwasher', { from: 8 })] });
+    expect(plan.steps).toContainEqual(expect.objectContaining({ device: 'dishwasher', start: at(13) }));
+    expect(plan.steps).toContainEqual(expect.objectContaining({ device: 'solar', action: 'off', start: at(13), end: at(15) }));
+  });
+  it('counts washing and drying as one decision', () => {
+    const plan = planDay({ hours: make((h) => (h >= 12 && h < 16 ? 0.05 : 0.3)), outside: cold, radiation: dark, jobs: [job('washer', { from: 8 }), job('dryer', { from: 10, after: 'washer' })] });
+    expect(plan.steps.map((s) => [s.device, s.start])).toEqual([['washer', at(12)], ['dryer', at(14)]]);
+    expect(plan.steps[0]!.saving).toBeCloseTo(0.5);
+    expect(plan.steps[1]!.saving).toBe(0);
+  });
   it('has nothing to do without prices', () => expect(planDay({ hours: [], outside: [], radiation: [] })).toEqual({ steps: [], load: {}, saving: 0 }));
 });

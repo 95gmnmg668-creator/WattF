@@ -1,7 +1,9 @@
 // Works out what every automation saves in a made-up house, on real prices and real weather. Run: npm run research
 import { writeFileSync } from 'node:fs';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { bestHours } from './hours.ts';
 import { period, RULES_2026, RULES_2027 } from './data.ts';
+import { priceHours, thresholds, waiting } from './runs.ts';
 import { DEFAULTS, simulate, type Options, type Result } from './simulate.ts';
 
 type Change = Partial<Options>;
@@ -27,64 +29,75 @@ function saving(change: Change, base: Change = {}, rows = year, key = '') {
   const before = heats && (base.heating ?? 'steady') === 'steady' ? steadyAt(after.heating.mean, base, rows, key) : run(base, rows, key);
   return before.cost - after.cost;
 }
-const out: Record<string, unknown> = {};
-const table = (name: string, rows: Record<string, number>) => {
-  out[name] = Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, Math.round(v * 10) / 10]));
-  console.log(`\n${name}`);
-  for (const [k, v] of Object.entries(rows)) console.log(`  ${k.padEnd(46)} ${v.toFixed(1).padStart(8)}`);
-};
-
-const base = run();
-table('Basis, euro per jaar', { totaal: base.cost, boiler: base.boiler.cost, 'boiler kWh': base.boiler.kwh, verwarming: base.heating.cost, 'verwarming kWh': base.heating.kwh, vaatwasser: base.dishwasher, wasmachine: base.washer, droger: base.dryer, 'zon kWh': base.sun, 'terug kWh': base.sold });
-table('Losse regels, besparing per jaar', {
-  'boiler: vaste tijd 03:00': saving({ boiler: 'night' }), 'boiler: vaste tijd 13:00': saving({ boiler: 'noon' }), 'boiler: goedkoopste uur': saving({ boiler: 'cheapest' }),
-  'boiler: goedkoopste uur nacht en dag': saving({ boiler: 'twice' }), 'boiler: vooruit plannen': saving({ boiler: 'plan' }),
-  'verwarming: nachtverlaging 2 graden': saving({ heating: 'setback' }), 'verwarming: halve graad op en af': saving({ heating: 'rule' }), 'verwarming: vooruit plannen': saving({ heating: 'plan' }),
-  'vaatwasser: timer 03:00': saving({ dishwasher: 'timer' }), 'vaatwasser: klaar om 07:00': saving({ dishwasher: 'morning' }), 'vaatwasser: klaar om 17:00': saving({ dishwasher: 'evening' }),
-  'was en droger: alleen als je thuis bent': saving({ laundry: 'plan' }), 'was op eigen timer, droger thuis': saving({ laundry: 'timer' }),
-  'omvormer: begrenzen op eigen verbruik': saving({ inverter: 'limit' }), 'omvormer: pauze bij negatieve teruglevering': saving({ inverter: 'pause' }), 'omvormer: pauze als afname geld oplevert': saving({ inverter: 'rare' }),
-  '10 watt sluipverbruik minder': saving({ standby: 0.01 }),
-  'airco zomer: planner tegenover thermostaat': run({ cooling: 'thermostat' }).cost - run({ cooling: 'plan' }).cost, 'airco zomer kost met thermostaat': run({ cooling: 'thermostat' }).cooling.cost,
-  'een graad lager stoken': run().cost - run({ comfort: 19 }).cost
-});
-
-const names = Object.keys(MEASURES), pairs: Record<string, number> = {};
-for (let a = 0; a < names.length; a++) for (let b = a + 1; b < names.length; b++) {
-  const x = MEASURES[names[a]!]!, y = MEASURES[names[b]!]!;
-  pairs[`${names[a]} + ${names[b]}`] = saving({ ...x, ...y }) - saving(x) - saving(y);
-}
-table('Paren: extra (+) of dubbel geteld (-)', pairs);
-table('Alles samen', {
-  'som van de losse regels': names.reduce((n, k) => n + saving(MEASURES[k]!), 0), 'alles samen': saving(all),
-  'alles samen, apparaten zien elkaar niet': saving({ ...all, blind: true }), 'met maximaal 5,7 kW (een fase)': saving({ ...all, maxPower: 5.7 }), 'met maximaal 3,5 kW': saving({ ...all, maxPower: 3.5 })
-});
+const names = Object.keys(MEASURES), round = (v: number) => Math.round(v * 10) / 10;
+type Out = Record<string, unknown>;
 
 const settings: Record<string, [Change, number?]> = {
-  basis: [{}], 'geen zonnepanelen': [{ kwp: 0 }], '3 kWp': [{ kwp: 3 }], '7 kWp': [{ kwp: 7 }], 'boiler 300 liter': [{ tank: { ...DEFAULTS.tank, litres: 300 } }],
+  'voorbeeldhuis': [{}], 'geen zonnepanelen': [{ kwp: 0 }], '3 kWp': [{ kwp: 3 }], '7 kWp': [{ kwp: 7 }], 'boiler 300 liter': [{ tank: { ...DEFAULTS.tank, litres: 300 } }],
+  'boiler op 60 graden': [{ tank: { ...DEFAULTS.tank, target: 60 } }], 'veel warm water': [{ hotWater: 10 }], 'altijd 60% warm water over': [{ tank: { ...DEFAULTS.tank, reserve: 0.6 } }],
   'licht huis': [{ house: { ...DEFAULTS.house, mass: 5 } }], 'zwaar huis met vloerverwarming': [{ house: { ...DEFAULTS.house, mass: 20 } }],
-  'slecht geisoleerd, radiatoren': [{ house: { ...DEFAULTS.house, loss: 0.26, water: 45, power: 4 } }],
-  'salderen nog aan (regels 2026)': [{ rules: RULES_2026 }], 'teruglevering zonder btw': [{ rules: { ...RULES_2027, sellVat: false } }],
-  'vast contract 0,25 / 0,06': [{ rules: { ...RULES_2027, fixed: { buy: 0.25, sell: 0.06 } } }],
+  'matig geïsoleerd, radiatoren': [{ house: { ...DEFAULTS.house, loss: 0.26, water: 45, power: 4 } }],
+  'verwarming mag 1 graad schuiven': [{ band: 1 }], 'verwarming mag 0,25 graad schuiven': [{ band: 0.25 }],
+  'salderen, regels van 2026': [{ rules: RULES_2026 }], 'teruglevering zonder btw': [{ rules: { ...RULES_2027, sellVat: false } }],
+  'vast contract 0,25 en 0,06': [{ rules: { ...RULES_2027, fixed: { buy: 0.25, sell: 0.06 } } }], 'nettarief per uur zoals 2029': [{ gridPrice: grid2029 }],
   'perfecte zonvoorspelling': [{ error: 0 }], 'slechte zonvoorspelling': [{ error: 0.6 }], 'jaar 2024': [{}, 2024], 'jaar 2025': [{}, 2025]
 };
-const grid: Record<string, Record<string, number>> = {};
-for (const [name, [change, y]] of Object.entries(settings)) {
-  const rows = y ? period(y) : year, key = y ? String(y) : '';
-  grid[name] = { kosten: run(change, rows, key).cost, ...Object.fromEntries(names.map((k) => [k, saving(MEASURES[k]!, change, rows, key)])), samen: saving(all, change, rows, key) };
+/** Rough: only the most expensive and the free hours are known from the draft decision, the rest is set to half. */
+function grid2029(month: number, hour: number) {
+  const winter = month >= 10 || month <= 3;
+  return 0.17 * (winter && hour >= 18 && hour < 22 ? 1 : !winter && hour >= 11 && hour < 17 ? 0 : 0.5);
 }
-console.log('\nAndere huizen, contracten en jaren\n  ' + ''.padEnd(34) + ['kosten', ...names, 'samen'].map((k) => k.slice(0, 9).padStart(10)).join(''));
-for (const [name, row] of Object.entries(grid)) console.log('  ' + name.padEnd(34) + Object.values(row).map((v) => v.toFixed(0).padStart(10)).join(''));
-out.settings = grid;
+const setting = (name: string): Out => {
+  const [change, y] = settings[name]!, rows = y ? period(y) : year, key = y ? String(y) : '';
+  return { [name]: { kosten: round(run(change, rows, key).cost), ...Object.fromEntries(names.map((k) => [k, round(saving(MEASURES[k]!, change, rows, key))])), samen: round(saving(all, change, rows, key)) } };
+};
+const measured = (rows: Record<string, number>) => Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, round(v)]));
 
-// when the money is made
-const smart = run(all), plain = steadyAt(smart.heating.mean, {}), perDay = Object.keys(plain.days).map((d) => ({ d, gain: plain.days[d]! - smart.days[d]!, cost: plain.days[d]! }));
-const sorted = [...perDay].sort((a, b) => b.gain - a.gain), total = perDay.reduce((n, d) => n + d.gain, 0);
-table('Verdeling over het jaar, alles samen', {
-  'totaal': total, 'beste 10 dagen samen': sorted.slice(0, 10).reduce((n, d) => n + d.gain, 0), 'beste 30 dagen samen': sorted.slice(0, 30).reduce((n, d) => n + d.gain, 0),
-  'dagen met meer dan 1 euro winst': perDay.filter((d) => d.gain > 1).length, 'dagen met minder dan 10 cent winst': perDay.filter((d) => d.gain < 0.1).length, 'dagen waarop het geld kostte': perDay.filter((d) => d.gain < -0.05).length
-});
-out.months = Object.fromEntries(Object.keys(plain.months).map((m) => [m, Math.round((plain.months[m]! - smart.months[m]!) * 10) / 10]));
-console.log('\nPer maand', out.months, '\nBeste dagen', sorted.slice(0, 8).map((d) => `${d.d} ${d.gain.toFixed(2)}`).join(', '));
-out.hours = bestHours(year);
-console.log('\nGoedkoopste uur om water te verwarmen', out.hours);
-writeFileSync(new URL('results.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');
+const parts: Record<string, () => Out> = {
+  basis: () => { const b = run(); return { basis: measured({ totaal: b.cost, boiler: b.boiler.cost, 'boiler kWh': b.boiler.kwh, verwarming: b.heating.cost, 'verwarming kWh': b.heating.kwh, vaatwasser: b.dishwasher, wasmachine: b.washer, droger: b.dryer, 'zon kWh': b.sun, 'terug kWh': b.sold }) }; },
+  boiler: () => ({ boiler: Object.fromEntries((['thermostat', 'night', 'noon', 'cheapest', 'sun', 'twice', 'plan'] as const).map((boiler) => { const r = run({ boiler }); return [boiler, measured({ besparing: saving({ boiler }), kWh: r.boiler.kwh, 'gemiddeld gevuld %': (r.boiler.mean / 9.304) * 100, 'laagste vulling %': (r.boiler.lowest / 9.304) * 100 })]; })) }),
+  los: () => ({ los: measured({
+    'nachtverlaging 2 graden': saving({ heating: 'setback' }), 'halve graad op en af in 6 goedkoopste en duurste uren': saving({ heating: 'rule' }), 'vaatwasser timer 03:00': saving({ dishwasher: 'timer' }), 'vaatwasser klaar om 07:00': saving({ dishwasher: 'morning' }),
+    'vaatwasser klaar om 17:00': saving({ dishwasher: 'evening' }), 'was alleen als je thuis bent': saving({ laundry: 'plan' }), 'was op eigen timer': saving({ laundry: 'timer' }), 'omvormer begrenzen': saving({ inverter: 'limit' }),
+    'omvormer pauze bij negatieve teruglevering': saving({ inverter: 'pause' }), 'omvormer pauze bij negatieve afname': saving({ inverter: 'rare' }), '10 watt minder sluipverbruik': saving({ standby: 0.01 }), 'een graad lager stoken': run().cost - run({ comfort: 19 }).cost
+  }) }),
+  airco: () => { const t = run({ cooling: 'thermostat' }), c = run({ cooling: 'plan' }), l = run({ cooling: 'thermostat', inverter: 'limit' }); return { airco: measured({ 'kosten thermostaat': t.cost - run().cost, 'kosten vooruit koelen': c.cost - run().cost, 'kWh thermostaat': t.cooling.kwh, 'kWh vooruit koelen': c.cooling.kwh, 'kosten thermostaat met begrensde omvormer': l.cost - run({ inverter: 'limit' }).cost }) }; },
+  paren: () => { const o: Record<string, number> = {}; for (let a = 0; a < names.length; a++) for (let b = a + 1; b < names.length; b++) { const x = MEASURES[names[a]!]!, y = MEASURES[names[b]!]!; o[`${names[a]} + ${names[b]}`] = saving({ ...x, ...y }) - saving(x) - saving(y); } return { paren: measured(o) }; },
+  samen: () => ({ samen: measured({ som: names.reduce((n, k) => n + saving(MEASURES[k]!), 0), samen: saving(all), 'zonder elkaar te zien': saving({ ...all, blind: true }), 'met simpele regels': saving({ ...all, boiler: 'twice', heating: 'rule' }), 'hoogste vermogen kW': run({ ...all, blind: true }).peak }) }),
+  verdeling: () => {
+    const smart = run(all), plain = steadyAt(smart.heating.mean, {}), gains = Object.keys(plain.days).map((d) => ({ d, gain: plain.days[d]! - smart.days[d]! })).sort((a, b) => b.gain - a.gain), sum = (l: typeof gains) => l.reduce((n, x) => n + x.gain, 0);
+    return { verdeling: measured({ totaal: sum(gains), 'beste 10 dagen': sum(gains.slice(0, 10)), 'beste 30 dagen': sum(gains.slice(0, 30)), 'dagen boven 1 euro': gains.filter((g) => g.gain > 1).length, 'dagen onder 10 cent': gains.filter((g) => g.gain < 0.1).length }), 'beste dagen': gains.slice(0, 8).map((g) => `${g.d}: ${g.gain.toFixed(2)}`), maanden: measured(Object.fromEntries(Object.keys(plain.months).map((m) => [m, plain.months[m]! - smart.months[m]!]))) };
+  },
+  weg: () => ({ weg: measured(Object.fromEntries([['een week in januari', '2026-01-10', '2026-01-16'], ['een weekend in januari', '2026-01-10', '2026-01-11'], ['een week in mei', '2026-05-09', '2026-05-15']].map(([n, from, to]) => [n, run({ away: { from: from!, to: to!, lower: false } }).cost - run({ away: { from: from!, to: to!, lower: true } }).cost]))) }),
+  tijden: () => {
+    const limits = [0, 0.05, 0.1, 0.2, 0.3, 0.5];
+    return { 'goedkoopste moment boiler': bestHours(year), prijzen: Object.fromEntries([undefined, 2025, 2024].map((y) => [y ?? 'afgelopen jaar', priceHours(period(y))])), wachten: {
+      'vaatwasser 20:00, klaar om 07:00': thresholds(waiting(year, { kwh: 1, hours: 2, ready: 20, latest: 11 }), limits), 'vaatwasser 20:00, klaar om 17:00': thresholds(waiting(year, { kwh: 1, hours: 2, ready: 20, latest: 21 }), limits),
+      'vaatwasser 09:00, klaar om 17:00': thresholds(waiting(year, { kwh: 1, hours: 2, ready: 9, latest: 8 }), limits), 'vaatwasser 13:00, klaar om 19:00': thresholds(waiting(year, { kwh: 1, hours: 2, ready: 13, latest: 6 }), limits),
+      'was 09:00, klaar om 18:00': thresholds(waiting(year, { kwh: 0.8, hours: 2, ready: 9, latest: 9 }), limits), 'droger 18:00, klaar om 22:00': thresholds(waiting(year, { kwh: 1.6, hours: 2, ready: 18, latest: 4 }), limits)
+    } };
+  }
+};
+
+if (isMainThread) {
+  const queue = [...Object.keys(parts).map((p) => ['part', p]), ...Object.keys(settings).map((p) => ['setting', p])], found = new Map<string, Out>();
+  const order = queue.map((q) => q.join());
+  const work = async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const mine = job;
+      await new Promise<void>((done, fail) => {
+        const w = new Worker(new URL(import.meta.url), { workerData: mine });
+        w.once('message', (m: Out) => found.set(mine.join(), m)); w.once('error', fail); w.once('exit', () => done());
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, work));
+  const out: Out = {}, homes: Out = {};
+  for (const id of order) Object.assign(id.startsWith('part') ? out : homes, found.get(id));
+  out.huizen = homes;
+  writeFileSync(new URL('results.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');
+  console.log(JSON.stringify(out, null, 1));
+} else {
+  const [kind, name] = workerData as [string, string];
+  parentPort!.postMessage(kind === 'part' ? parts[name]!() : setting(name));
+}

@@ -1,11 +1,11 @@
 import { driftOf, fullTank, heatOf, heatPumpCop, houseStore, steadyPower, tankStore, type House, type Tank } from '../shared/heat.ts';
 import { schedule, type Job } from '../shared/schedule.ts';
-import { extraCost, planStore, type Hour } from '../shared/store.ts';
+import { extraCost, planStore, steered, type Hour } from '../shared/store.ts';
 import { pricesOf, RULES_2027, type Row, type Rules } from './data.ts';
 
 /** A made-up household. Nothing here was measured in a real home. */
 export const BASE = [0.2, 0.2, 0.2, 0.2, 0.2, 0.25, 0.35, 0.45, 0.35, 0.3, 0.3, 0.3, 0.35, 0.3, 0.3, 0.3, 0.4, 0.7, 0.7, 0.5, 0.45, 0.45, 0.35, 0.25];
-const DRAW = [0, 0, 0, 0, 0, 0, 0.1, 0.27, 0.13, 0.03, 0.02, 0.02, 0.04, 0.02, 0.01, 0.01, 0.02, 0.05, 0.08, 0.05, 0.03, 0.08, 0.04, 0];
+export const DRAW = [0, 0, 0, 0, 0, 0, 0.1, 0.27, 0.13, 0.03, 0.02, 0.02, 0.04, 0.02, 0.01, 0.01, 0.02, 0.05, 0.08, 0.05, 0.03, 0.08, 0.04, 0];
 
 export interface Options {
   rules: Rules;
@@ -35,6 +35,8 @@ export interface Options {
   standby: number;
   /** Extra price per kWh for the grid, by month (1-12) and hour. */
   gridPrice?: (month: number, hour: number) => number;
+  /** Days without anyone home, first and last. `lower` lets the house and the hot water cool down until noon of the last day. */
+  away?: { from: string; to: string; lower: boolean };
 }
 
 export const DEFAULTS: Options = {
@@ -89,9 +91,9 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
     }
     const size = end - i, at = Array.from({ length: size }, (_, k) => i + k);
     const seen: Hour[] = at.map((j) => ({
-      start: period[j]!.start, buy: price[j]!.buy, sell: o.inverter === 'limit' ? Math.max(0, price[j]!.sell) : price[j]!.sell,
+      start: period[j]!.start, buy: price[j]!.buy, sell: price[j]!.sell,
       use: BASE[period[j]!.hour]!, sun: j === i ? sun[j]! : sun[j]! * wrong.get(period[j]!.date)!
-    }));
+    })).map((h) => (o.inverter === 'limit' ? steered(h) : h));
     const real: Hour = { start: row.start, buy: now.buy, sell: now.sell, use: BASE[row.hour]! - o.standby, sun: sun[i]! };
     const add = (powers: number[]) => { if (!o.blind) powers.forEach((p, k) => { if (seen[k]) seen[k]!.use += p; }); };
     for (const r of running) add(Array.from({ length: r.left }, () => r.power));
@@ -99,8 +101,10 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
     const cheap = [...seen].map((h) => Math.max(0.01, extraCost(h, 1))).sort((a, b) => a - b);
     const usual = cheap[Math.floor(cheap.length * 0.3)]!;
 
+    const gone = (j: number) => !!o.away && period[j]!.date >= o.away.from && period[j]!.date <= o.away.to;
+    const low = !!o.away?.lower && gone(i) && !(row.date === o.away.to && row.hour >= 12);
     // hot water
-    const draw = at.map((j) => o.hotWater * DRAW[period[j]!.hour]!);
+    const draw = at.map((j) => (gone(j) ? 0 : o.hotWater * DRAW[period[j]!.hour]!));
     const store = tankStore(o.tank, water, draw, outside, usual / heatPumpCop(row.outside, o.tank.target));
     let boiler = 0, boilerPlan: number[] = [];
     const tooCold = water < store.floor(0) + draw[0]!;
@@ -126,6 +130,7 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
       if (water + boiler * heatPumpCop(row.outside, o.tank.target) - draw[0]! >= full * 0.97) heatingWater = false;
     }
     // the last bit does not need the full hour
+    if (low) boiler = 0;
     boiler = Math.min(boiler, Math.max(0, (full - water + draw[0]!) / heatPumpCop(row.outside, o.tank.target)));
     if (boiler > 0 && !wasOn) result.boiler.starts++;
     wasOn = boiler > 0;
@@ -135,9 +140,9 @@ export function simulate(period: Row[], change: Partial<Options> = {}): Result {
 
     // heating
     const free = at.map((_, k) => 1 - Math.min(1, (o.boiler === 'plan' ? boilerPlan[k]! : k ? 0 : boiler) / o.tank.power));
-    const order = seen.slice(0, 24).map((h) => h.buy).sort((a, b) => a - b), low = order[5] ?? -1, top = order[order.length - 6] ?? 9;
-    const floorAt = (h: number) => (o.heating === 'setback' ? (h >= 23 || h < 6 ? o.comfort - 2 : o.comfort)
-      : o.heating === 'rule' ? o.comfort + (top - low < 0.05 ? 0 : now.buy <= low ? o.band : now.buy >= top ? -o.band : 0) : o.comfort);
+    const order = seen.slice(0, 24).map((h) => h.buy).sort((a, b) => a - b), bottom = order[5] ?? -1, top = order[order.length - 6] ?? 9;
+    const floorAt = (h: number) => low ? 15 : (o.heating === 'setback' ? (h >= 23 || h < 6 ? o.comfort - 2 : o.comfort)
+      : o.heating === 'rule' ? o.comfort + (top - bottom < 0.05 ? 0 : now.buy <= bottom ? o.band : now.buy >= top ? -o.band : 0) : o.comfort);
     let heat = 0;
     const season = row.outside < 16;
     if (season && o.heating === 'plan') {
