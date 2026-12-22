@@ -66,7 +66,7 @@ Hoe zeker iets is:
 | Altherma 3 R met `-E` in de naam van de binnenunit | WLAN-kaartje BRP069A78, [wordt met de unit meegeleverd](https://www.daikin.eu/content/dam/global-assets/internet-denv/catalogues_brochures/commercial/Daikin%20Altherma%203%20R%20Product%20Catalogue%20ECPEN22-786.pdf). Bij slecht bereik vervangt een losse wifi-module (BRP069A71) hem | HomeHub staat op de lijst, samen met een buitenunit ERGA-EV. De oude LAN-adapter staat er niet bij |
 | Altherma 3 R met `-D`, en `-CB` | LAN-adapter BRP069A61 of A62 | Die LAN-adapter zelf |
 
-**Voor de `-E`-serie is dus geen extra adapter nodig om te beginnen.** Het kaartje zit in het zakje met toebehoren en moet in de gleuf van het bedienpaneel zijn gestoken. Controleren kan zonder iets open te maken: het menu *Draadloze gateway* verschijnt alleen als het kaartje erin zit ([gebruikershandleiding](https://discoveryhomesltd.uk/wp-content/uploads/2026/02/Daikin-ASHP-EHBH_X-Operation-Manual.pdf)).
+**Voor de `-E`-serie is dus geen extra adapter nodig om te beginnen.** Het kaartje zit in het zakje met toebehoren en moet in de gleuf van het bedienpaneel zijn gestoken. Staat de warmtepomp al in de Onecta-app, dan is dit in orde. Anders is het te controleren zonder iets open te maken: het menu *Draadloze gateway* verschijnt alleen als het kaartje erin zit ([gebruikershandleiding](https://discoveryhomesltd.uk/wp-content/uploads/2026/02/Daikin-ASHP-EHBH_X-Operation-Manual.pdf)).
 
 De HomeHub vraagt op het bedienpaneel firmware 7.8.0 of hoger. Voor de slimme contacten noemt de [optielijst](https://www.daikin.es/content/dam/MDM/TechnicalDrawings/HEATING/EHB(H-X)-E(6V-9W)/en/EHBH-E(6V.9W).EHBX-E(6V.9W)_comb_3D130018D_EN.pdf) een relaisset, EKRELSG.
 
@@ -112,7 +112,7 @@ De HomeHub vraagt op het bedienpaneel firmware 7.8.0 of hoger. Voor de slimme co
 - De HomeHub neemt alleen veranderingen over, en Daikin raadt aan om de gewenste stand af en toe opnieuw te sturen. "Gedwongen uit" geldt bij airco's hooguit twee uur en is dan niet door bewoners te doorbreken. WattF gebruikt die stand dus niet.
 - Ervaring met de HomeHub in evcc: "aanbevolen aan" warmt de boiler niet altijd, en werkt volgens gebruikers niet als de pomp al verwarmt.
 
-**Nog onzeker:** of het WLAN-kaartje erin zit, welke firmware het bedienpaneel heeft, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. Dat tweede kan WattF na het koppelen zelf uitlezen.
+**Nog onzeker:** welke firmware het bedienpaneel heeft, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. Dat tweede kan WattF na het koppelen zelf uitlezen.
 
 **Bronnen:** [Daikin over de grenzen van de API](https://www.daikin.eu/en_us/product-group/control-systems/daikin-developer-portal.html), [welke modellen bij welke adapter horen](https://www.daikin.eu/en_us/product-group/control-systems/onecta/connectable-units.html), [handleiding HomeHub](https://www.daikin-ce.com/content/dam/document-library/Installer-reference-guide/heat/accessories/ekrhh/EKRHH_Installer%20reference%20guide_4PEN744838-1E_English.pdf), [handleiding LAN-adapter](https://www.daikin.hr/content/dam/document-library/Installer-reference-guide/ctrl/brp069a61/BRP069A61.BRP069A62_Installer%20reference%20guide_4PEN464229-1E_English.pdf), [lokale koppeling LAN-adapter](https://github.com/tadasdanielius/daikin_altherma) (MIT), [handleiding Altherma 3 R F](https://www.daikin.fr/content/dam/document-library/user%20reference%20guide/heat/Air%20to%20water%20heat%20pump%20low%20temperature/ebvz-d6v/EBVZ-D6V.EBVZ-D9W_User%20reference%20guide_4PEN643608-1B_English.pdf), [Daikin over legionella](https://www.daikin.eu/en_us/faq/how-does-the-anti-legionella-function-work.html), [Milieu Centraal](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/slim-verwarmen-met-een-warmtepomp/), [vergelijking van alle lokale wegen](https://blog.netk.nl/2025/daikin-altherma-3-local-control/), [ESPAltherma](https://github.com/raomin/ESPAltherma), [P1P2MQTT](https://github.com/Arnold-n/P1P2MQTT), [ervaringen in evcc](https://github.com/evcc-io/evcc/issues/20654), [waarde tijdelijk alleen lezen](https://github.com/jwillemsen/daikin_onecta/issues/616), [verdwenen aan-uitknop](https://github.com/jwillemsen/daikin_onecta/issues/873).
 
@@ -361,7 +361,6 @@ Dit kan alleen in huis worden vastgesteld. Per punt staat waarom het ertoe doet.
 
 | Wat | Waar je het vindt | Waarom |
 |---|---|---|
-| Of het WLAN-kaartje in de warmtepomp zit | Bedienpaneel, menu *Draadloze gateway* | Zonder kaartje geen Onecta |
 | Firmware van het bedienpaneel | Bedienpaneel, informatie | 7.8.0 of hoger is nodig voor de HomeHub |
 | Hoe de boiler is ingesteld: nawarmen of schema | Bedienpaneel, *Tank*, of na het koppelen via Onecta | Bij een schema kan WattF de temperatuur waarschijnlijk niet aanpassen |
 | Wifi-deel en firmware van de airco | Onecta, gegevens van de gateway | Bepaalt lokaal of cloud |
