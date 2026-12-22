@@ -83,7 +83,7 @@ describe('advice', () => {
   });
   it('expects the cost of each hour from use, sun and price', () => {
     const { ring } = makePlan(at(10), day(() => 0.3), (ms) => ({ use: 0.5, sun: ms < at(12) ? 1.5 : 0 }), loads, settings());
-    expect(ring[0]).toMatchObject({ exporting: true });
+    expect(ring[0]).toMatchObject({ exporting: true, use: 0.5 });
     expect(ring[0]!.cost).toBeCloseTo(-0.17);
     expect(ring[2]).toMatchObject({ exporting: false });
     expect(ring[2]!.cost).toBeCloseTo(0.15);

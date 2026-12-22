@@ -134,10 +134,20 @@ test('shows the tariff of now and of the hour under the finger on the first scre
   await day(page, 'Gewone dag');
   await go(page, 'Nu');
   const rate = page.locator('.dial .rate'), now = await rate.textContent();
-  expect(now).toMatch(/^€\d,\d\d per kWh$/);
+  expect(now).toMatch(/Tarief €\d,\d\d per kWh$/);
   await page.getByRole('slider', { name: 'Bekijk een later uur' }).focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   await expect(rate).not.toHaveText(now!);
+});
+
+test('shows the use of now in a ring of its own, and the expected use of a later hour', async ({ page }) => {
+  await day(page, 'Koud en mistig');
+  await expect(page.locator('.dial').getByText('Verbruik 2,2 kW')).toBeVisible();
+  const length = async () => Number.parseFloat((await page.locator('.dial .use').getAttribute('stroke-dasharray'))!), now = await length();
+  expect(now).toBeCloseTo(43.5, 0);
+  await page.getByRole('slider', { name: 'Bekijk een later uur' }).focus();
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(length).toBeLessThan(now);
 });
 
 test('gives one tip at a time, with the best moment for the dishwasher', async ({ page }) => {

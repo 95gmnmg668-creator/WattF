@@ -114,6 +114,8 @@ export interface Slice {
   /** Expected euros per hour with the expected use and sun; negative when you earn. */
   cost: number;
   exporting: boolean;
+  /** Expected use inside the house in kW. */
+  use: number;
 }
 
 export type Mood = 'use' | 'wait' | 'fine';

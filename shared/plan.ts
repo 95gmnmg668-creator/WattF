@@ -98,7 +98,7 @@ export function makePlan(now: number, prices: PriceSlot[], forecast: Forecast, l
   const ring = prices.filter((p) => p.end > now && p.start < Math.floor(now / HOUR) * HOUR + 24 * HOUR)
     .map((p) => {
       const flow = forecast(Math.max(now, p.start)), net = flow.use - flow.sun;
-      return { start: p.start, end: p.end, price: extra(p), known: p.known, cost: costOf(net, p), exporting: net < 0 };
+      return { start: p.start, end: p.end, price: extra(p), known: p.known, cost: costOf(net, p), exporting: net < 0, use: flow.use };
     });
 
   return {

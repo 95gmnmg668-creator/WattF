@@ -2,12 +2,14 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { bandOf, colorOf, sizeOf } from '../../shared/bands.ts';
 import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
-import { clock, euro } from '../../shared/format.ts';
+import { clock, euro, watts } from '../../shared/format.ts';
 import { House } from './House.tsx';
 import { Moon } from './Moon.tsx';
 import { coverOf, isWet, momentAt } from './Sky.tsx';
 
 const INNER = 172, C = 270, HOURS = 12;
+/** Use in watts that fills the inner ring; the same every day, so a longer line always means more. */
+const FULL = 5000;
 
 /** The same places as on an ordinary clock: 12 at the top, 3 on the right. */
 const point = (hour: number, radius: number) => {
@@ -107,30 +109,36 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   const at = later ? later.start : now, tariff = state.prices.find((p) => at >= p.start && at < p.end);
   const rate = tariff && `${tariff.known ? '' : 'rond '}${euro(tariff.buy)} per kWh`;
+  // unknown use stays unknown: an empty ring and the word, not zero
+  const use = later ? later.use * 1000 : state.use, usage = `Verbruik ${use == null ? 'onbekend' : watts(use)}`;
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} />
-      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
-        {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
-        <text x={!weather ? 270 : later ? 294 : 306} y="191" className="time">{time}</text>
+      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende 12 uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
+        {weather && <g transform={`translate(${later ? 186 : 222} 186)`} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
+        <text x={!weather ? 270 : later ? 297 : 306} y="195" className={later ? 'time span' : 'time'}>{time}</text>
         {turn.map((s) => {
           // what has passed is left out, so the ring starts at now
           const begin = Math.max(now, s.start), from = localHour(begin), length = (s.end - begin) / HOUR;
           return length > 0.1 && <path key={s.start} d={ring(from, from + length, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} data-size={sizeOf(s.price).toFixed(1)} />;
         })}
+        <circle className="track" cx={C} cy={C} r="154" />
+        {use != null && <circle className="use" cx={C} cy={C} r="154" transform={`rotate(-90 ${C} ${C})`} pathLength={100} strokeDasharray={`${Math.min(100, Math.max(0.1, (use / FULL) * 100)).toFixed(1)} 200`} />}
         <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
           const mark = i + 1, [x, y] = point(mark, 246).split(' '), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
           if (away < 0.8) return null;
           return mark % 3 ? <path key={mark} d={`M${point(mark, 240)}L${point(mark, 252)}`} /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
         })}</g>
         <g className="hand">
-          <path d={`M${point(hour, INNER - 10)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
+          <path d={`M${point(hour, INNER - 5)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
           <circle cx={nowX} cy={nowY} r="23" fill="#fff" /><text x={nowX} y={Number(nowY) + 7}>nu</text>
         </g>
-        <text x="270" y="232">{label}</text>
-        <text x="270" y={cost == null ? 282 : 294} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
-        {cost != null && <text x="270" y="323">{later ? 'per uur, geschat' : 'per uur'}</text>}
-        {rate && <text x="270" y="364" className="rate">{rate}</text>}
+        <text x="270" y="230">{label}</text>
+        <text x="270" y={cost == null ? 278 : 288} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
+        {cost != null && <text x="270" y="314">{later ? 'per uur, geschat' : 'per uur'}</text>}
+        {/* each ring with its own colour and name */}
+        {rate && <text x="270" y="351" className="legend rate"><tspan fill={colorOf(tariff.buy)}>●</tspan> Tarief {rate}</text>}
+        <text x="270" y="381" className="legend"><tspan className="dot">●</tspan> {usage}</text>
       </svg>
       {turn.length > 1 && (
         <>
