@@ -80,6 +80,10 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
 
 test('follows the weather outside', async ({ page }) => {
   await day(page, 'Nacht');
+  // the moon in the sky and the one in the clock are equally full
+  const lit = await page.locator('[data-lit]').evaluateAll((all) => all.map((e) => e.getAttribute('data-lit')));
+  expect(lit).toHaveLength(2);
+  expect(lit[0]).toBe(lit[1]);
   const sky = page.locator('.sky');
   await expect(sky).toHaveAttribute('data-look', 'night');
   for (const [name, look] of [['Veel zon', 'clear'], ['Gewone dag', 'cloudy'], ['Koud en mistig', 'fog'], ['Regen', 'rain']] as const) {

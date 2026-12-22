@@ -4,6 +4,8 @@ import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
 import { clock, euro } from '../../shared/format.ts';
 import { House } from './House.tsx';
+import { Moon } from './Moon.tsx';
+import { momentAt } from './Sky.tsx';
 
 const INNER = 172, C = 270, HOURS = 12;
 
@@ -20,10 +22,10 @@ function ring(from: number, to: number, size: number): string {
   return `M${point(a, INNER)}L${point(a, outer)}${arc(outer, 1, a, z)}L${point(z, INNER)}${arc(INNER, 0, z, a)}Z`;
 }
 
-function Weather({ weather }: { weather: WeatherHour }) {
+function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
   const { code, isDay } = weather, wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95, snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
   if (code === 45 || code === 48) return <path d="M-18 -10h28M-10 0h28M-18 10h28" stroke="#fff" strokeWidth="5" strokeLinecap="round" />;
-  if (code <= 1) return isDay ? <circle r="17" fill="#ffd23f" /> : <path d="M5 -17A17 17 0 1 0 17 5A14 14 0 0 1 5 -17Z" fill="#fff" />;
+  if (code <= 1) return isDay ? <circle r="17" fill="#ffd23f" /> : <Moon date={date} r={17} />;
   return (
     <g transform={wet || snow ? 'translate(0 -6)' : undefined}>
       <path d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" fill="#fff" />
@@ -104,7 +106,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
     <div className="dial">
       <House state={state} seen={later ? seen : null} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. Het is ${clock(now)}. De ring toont de prijs in de komende 12 uur.`} viewBox="0 0 540 540">
-        {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} /></g>}
+        {weather && <g transform={`translate(${later ? 176 : 222} 182)`} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
         <text x={!weather ? 270 : later ? 294 : 306} y="191" className="time">{time}</text>
         {turn.map((s) => {
           // what has passed is left out, so the ring starts at now

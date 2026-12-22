@@ -1,5 +1,7 @@
+import { moonPhase } from '../../shared/moon.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
+import { Moon } from './Moon.tsx';
 import { lookOutside, momentAt } from './Sky.tsx';
 
 const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
@@ -37,7 +39,7 @@ export function House({ state, seen }: { state: State; seen: number | null }) {
         <circle r="78" opacity="0.1" /><circle r="50" opacity="0.18" /><circle r="26" />
       </g>
       <g className="moon" style={{ transform: arc(moment.moon), opacity: look !== 'night' ? 0 : (moment.weather?.code ?? 0) <= 2 ? 1 : 0.35 }}>
-        <circle r="46" opacity="0.07" /><path d="M8 -25A26 26 0 1 0 25 8A21 21 0 0 1 8 -25Z" />
+        <circle r="46" opacity={0.03 + 0.07 * moonPhase(moment.date).lit} /><Moon date={moment.date} r={26} />
       </g>
       {/* from far to near: a ridge, the hill with the house, and dark ground close by */}
       <path className="hill far" d="M-900 660V560Q-600 500 -330 566T150 560T560 548T1000 572T1700 540V660Z" />

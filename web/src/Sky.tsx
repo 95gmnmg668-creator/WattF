@@ -8,6 +8,8 @@ export interface Moment extends Pick<State, 'now' | 'weather'> {
   sun: number;
   /** The same for the moon, which comes up when the sun is gone. */
   moon: number;
+  /** The date for the phase of the moon. Example days have a made-up date, so those use today's moon. */
+  date: number;
   /** Just after sunrise or in the last two hours before sunset. */
   low: boolean;
 }
@@ -21,7 +23,7 @@ export function momentAt(state: State, seen: number | null): Moment {
   const half = Math.min(9, Math.max(3, dusk - noon));
   // a later hour shows where the sun ends up in it, so in the last hour of the day it touches the hills
   const at = hour + (later ? 0.8 : 0), middle = noon + 12;
-  return { now, weather: later ?? state.weather, sun: (at - noon) / half, moon: ((at < noon ? at + 24 : at) - middle) / (12 - half), low: hour > dusk - 2.1 || hour < noon - half + 1.1 };
+  return { now, weather: later ?? state.weather, sun: (at - noon) / half, moon: ((at < noon ? at + 24 : at) - middle) / (12 - half), date: state.demo?.day ? Date.now() + now - state.now : now, low: hour > dusk - 2.1 || hour < noon - half + 1.1 };
 }
 
 type Look = 'night' | 'clear' | 'partly' | 'low' | 'cloudy' | 'fog' | 'rain' | 'snow';
