@@ -62,6 +62,7 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
   .scene :is(.sun, .moon) { transition: transform 0.9s ease-out, opacity 0.9s ease, fill 0.9s ease; }
   .layer { transition: opacity 0.9s ease, fill 0.9s ease; }
   .dial .use { transition: stroke-dasharray 0.4s ease; }
+  .dial .bolt { transition: transform 0.4s ease; }
   .dial path[data-band] { transition: opacity 0.25s; }
 }
 .below { display: none; }
@@ -76,7 +77,8 @@ nav [aria-current] { background: #16181d; color: #fff; }
 
 .now { position: relative; flex: 1; min-width: 0; padding: 1.5rem 1.75rem 1.5rem 0; display: flex; align-items: center; justify-content: center; gap: 1.625rem; }
 .dial { position: relative; flex: none; width: 27.5rem; aspect-ratio: 1; align-self: flex-start; margin: -0.5rem 0.5rem 0 2.75rem; font-size: 20px; }
-.dial svg { position: relative; display: block; width: 100%; height: 100%; }
+/* the labels on the ring stick out a little */
+.dial svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
 /* sweeping along the ring must not scroll the page */
 .turn { position: absolute; inset: 0; border-radius: 50%; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .middle { position: absolute; inset: 23%; border-radius: 50%; }
@@ -89,7 +91,6 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
 .dial .span { font-size: 21px; }
 .dial .legend { font-size: 19px; font-variant-numeric: tabular-nums; }
-.dial .dot { fill: #7cc8ff; }
 .dial :is(.track, .use) { fill: none; stroke: rgb(255 255 255 / 0.12); stroke-width: 12; }
 .dial .use { stroke: #7cc8ff; stroke-linecap: round; }
 .dial .unknown { font-size: 44px; }

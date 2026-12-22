@@ -40,6 +40,15 @@ function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
   );
 }
 
+/** Sits on the tariff ring, so the ring says itself what it is about. */
+function Label({ at, text }: { at: number; text: string }) {
+  const width = Math.max(46, text.length * 12 + 20);
+  return <g transform={`translate(${point(at, 246)})`}><rect x={-width / 2} y="-21" width={width} height="42" rx="21" fill="#fff" /><text y="7">{text}</text></g>;
+}
+
+/** The same sign at the end of the inner ring and next to the amount of power. */
+const Bolt = ({ r }: { r: number }) => <><circle r={r} fill="#7cc8ff" /><path transform={`scale(${r / 16})`} d="M2 -11L-7 2H-1L-2 11L7 -2H1Z" fill="#10202e" /></>;
+
 /** Start of the later hour someone is looking at, or null for now. */
 export interface Seen { seen: number | null; see: (start: number | null) => void }
 
@@ -104,13 +113,12 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const turn = plan.ring.filter((s) => s.start < current!.start + HOURS * HOUR);
   const { index, handlers } = useTurn(turn, { seen, see }), later = index > 0 ? turn[index]! : null;
   const weather = later ? state.outlook.find((w) => w.start === later.start) : state.weather;
-  const [nowX, nowY] = point(hour, 246).split(' ');
   const cost = later ? later.cost : money.perHour, label = later ? caption(later.cost, later.exporting, 'dan') : cost == null ? 'Kosten nu' : caption(cost, money.exporting, 'nu');
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   const at = later ? later.start : now, tariff = state.prices.find((p) => at >= p.start && at < p.end);
   const rate = tariff && `${tariff.known ? '' : 'rond '}${euro(tariff.buy)} per kWh`;
   // unknown use stays unknown: an empty ring and the word, not zero
-  const use = later ? later.use * 1000 : state.use, usage = `Verbruik ${use == null ? 'onbekend' : watts(use)}`;
+  const use = later ? later.use * 1000 : state.use, filled = Math.min(100, Math.max(0.1, ((use ?? 0) / FULL) * 100)), usage = `Verbruik ${use == null ? 'onbekend' : watts(use)}`;
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} />
@@ -123,22 +131,25 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
           return length > 0.1 && <path key={s.start} d={ring(from, from + length, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} data-size={sizeOf(s.price).toFixed(1)} />;
         })}
         <circle className="track" cx={C} cy={C} r="154" />
-        {use != null && <circle className="use" cx={C} cy={C} r="154" transform={`rotate(-90 ${C} ${C})`} pathLength={100} strokeDasharray={`${Math.min(100, Math.max(0.1, (use / FULL) * 100)).toFixed(1)} 200`} />}
+        {use != null && <circle className="use" cx={C} cy={C} r="154" transform={`rotate(-90 ${C} ${C})`} pathLength={100} strokeDasharray={`${filled.toFixed(1)} 200`} />}
+        {use != null && <g className="bolt" style={{ transform: `translate(${C}px, ${C}px) rotate(${filled * 3.6}deg) translate(0px, -154px) rotate(${-filled * 3.6}deg)` }}><Bolt r={16} /></g>}
         <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
           const mark = i + 1, [x, y] = point(mark, 246).split(' '), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
-          if (away < 0.8) return null;
+          if (away < 0.8 || (later && Math.abs(((localHour(later.start) + 0.5 - mark + 30) % HOURS) - 6) < 0.8)) return null;
           return mark % 3 ? <path key={mark} d={`M${point(mark, 240)}L${point(mark, 252)}`} /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
         })}</g>
         <g className="hand">
           <path d={`M${point(hour, INNER - 5)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
-          <circle cx={nowX} cy={nowY} r="23" fill="#fff" /><text x={nowX} y={Number(nowY) + 7}>nu</text>
+          <Label at={hour} text={rate && !later ? `nu ${euro(tariff.buy)}` : 'nu'} />
+          {rate && later && <Label at={localHour(later.start) + 0.5} text={euro(tariff.buy)} />}
         </g>
         <text x="270" y="230">{label}</text>
         <text x="270" y={cost == null ? 278 : 288} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
         {cost != null && <text x="270" y="314">{later ? 'per uur, geschat' : 'per uur'}</text>}
         {/* each ring with its own colour and name */}
         {rate && <text x="270" y="351" className="legend rate"><tspan fill={colorOf(tariff.buy)}>●</tspan> Tarief {rate}</text>}
-        <text x="270" y="381" className="legend"><tspan className="dot">●</tspan> {usage}</text>
+        <text x="280" y="381" className="legend">{usage}</text>
+        <g transform={`translate(${268 - usage.length * 5} 374)`}><Bolt r={9} /></g>
       </svg>
       {turn.length > 1 && (
         <>

@@ -37,7 +37,9 @@ test('reads like an ordinary clock', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.locator('.dial .time')).toHaveText('13:00');
   const middle = async (what: string) => { const b = (await page.locator('.dial').getByText(what, { exact: true }).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
-  const [top, right, bottom, left, nu] = [await middle('12'), await middle('3'), await middle('6'), await middle('9'), await middle('nu')];
+  const label = async () => { const b = (await page.locator('.dial .hand text').boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; };
+  await expect(page.locator('.dial .hand text')).toHaveText(/^nu €\d,\d\d$/);
+  const [top, right, bottom, left, nu] = [await middle('12'), await middle('3'), await middle('6'), await middle('9'), await label()];
   expect(right[0]).toBeGreaterThan(top[0]);
   expect(left[0]).toBeLessThan(top[0]);
   expect(bottom[1]).toBeGreaterThan(top[1]);
