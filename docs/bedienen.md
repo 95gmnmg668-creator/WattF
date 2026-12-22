@@ -59,6 +59,19 @@ Hoe zeker iets is:
 
 **Keuze:** zit er al een LAN-adapter in, dan is die lokaal en zonder dagbudget. Anders begin met Onecta. Dat kost niets extra en doet alles wat de boiler nodig heeft. Koop de HomeHub pas als blijkt dat het dagbudget of de cloud echt in de weg zit.
 
+### Per bouwjaar: welke adapter
+
+| Serie | Voor de Onecta-app | Lokaal via Daikin |
+|---|---|---|
+| Altherma 3 R met `-E` in de naam van de binnenunit | WLAN-kaartje BRP069A78, [wordt met de unit meegeleverd](https://www.daikin.eu/content/dam/global-assets/internet-denv/catalogues_brochures/commercial/Daikin%20Altherma%203%20R%20Product%20Catalogue%20ECPEN22-786.pdf). Bij slecht bereik vervangt een losse wifi-module (BRP069A71) hem | HomeHub staat op de lijst, samen met een buitenunit ERGA-EV. De oude LAN-adapter staat er niet bij |
+| Altherma 3 R met `-D`, en `-CB` | LAN-adapter BRP069A61 of A62 | Die LAN-adapter zelf |
+
+**Voor de `-E`-serie is dus geen extra adapter nodig om te beginnen.** Het kaartje zit in het zakje met toebehoren en moet in de gleuf van het bedienpaneel zijn gestoken. Controleren kan zonder iets open te maken: het menu *Draadloze gateway* verschijnt alleen als het kaartje erin zit ([gebruikershandleiding](https://discoveryhomesltd.uk/wp-content/uploads/2026/02/Daikin-ASHP-EHBH_X-Operation-Manual.pdf)).
+
+De HomeHub vraagt op het bedienpaneel firmware 7.8.0 of hoger. Voor de slimme contacten noemt de [optielijst](https://www.daikin.es/content/dam/MDM/TechnicalDrawings/HEATING/EHB(H-X)-E(6V-9W)/en/EHBH-E(6V.9W).EHBX-E(6V.9W)_comb_3D130018D_EN.pdf) een relaisset, EKRELSG.
+
+**Madoka-thermostaat (BRC1HHD).** Dit is een kamerthermostaat met een draad naar de warmtepomp. Hij heeft bluetooth voor updates en instellingen, geen wifi. WattF koppelt er dus niet mee, maar met de warmtepomp zelf. Regelt de Madoka de warmtepomp, dan is de kamertemperatuur de waarde die WattF via Onecta zou aanpassen *(afgeleid)*. In een bewaard antwoord met die regeling was de kamertemperatuur te wijzigen van 12 tot 30 °C in stappen van 0,5 °C *(nagelezen in code)*. De bewoner die aan de Madoka draait, wint altijd.
+
 ### Wat WattF moet bouwen
 
 - Rechtstreeks koppelen met de Onecta-cloud, zodat Home Assistant niet nodig is. [daikin-controller-cloud](https://github.com/Apollon77/daikin-controller-cloud) (MIT, Node) past bij WattF.
@@ -74,7 +87,8 @@ Hoe zeker iets is:
 
 1. Een account maken op `developer.cloud.daikineurope.com`, met dezelfde aanmelding als in de Onecta-app.
 2. Daar een app registreren en twee sleutels aan WattF geven. Het terugkeeradres moet met `https` beginnen en mag niet `localhost` zijn.
-3. Op het typeplaatje de modelnaam van binnen- en buitenunit opzoeken. Daarmee is duidelijk welke andere wegen openstaan.
+3. De modelnaam van binnen- en buitenunit opzoeken, op het typeplaatje of de offerte. Daarmee is duidelijk welke andere wegen openstaan.
+4. Aan de installateur vragen om de boiler op *alleen nawarmen* te zetten. Bij een schema kan WattF hem waarschijnlijk niet bijsturen.
 
 ### Grenzen die in de code horen
 
@@ -82,7 +96,9 @@ Hoe zeker iets is:
 - **Moment van de cyclus:** Milieu Centraal raadt aan om die tussen 10:00 en 16:00 of tussen 21:00 en 07:00 te zetten. Dat is een eenmalige instelling op de warmtepomp, geen taak voor WattF.
 - **Ondergrens:** Milieu Centraal noemt 50 tot 55 °C voor dagelijks gebruik en wekelijks boven 60 °C. Een vergelijkbaar project gebruikt 50 °C normaal, 45 °C verlaagd en 43 °C als bodem. Lager dan dat is geen goed idee zonder dat de cyclus aantoonbaar werkt.
 - **Versneld opwarmen is de dure stand.** Volgens de handleiding helpt het elektrische element dan mee. Voor "even goedkoop bijwarmen" dus gewoon de temperatuur hoger zetten, niet versneld opwarmen.
-- **Boven ongeveer 53 tot 55 °C** kan het element ook meehelpen, afhankelijk van model en instelling. Warmte opslaan boven die grens levert daardoor minder op.
+- **Boven 55 °C helpt het element mee, bij kou al boven 50 °C.** Dat schrijft Daikin in de [installateurshandleiding](https://www.daikin.nl/content/dam/document-library/Installer-reference-guide/heat/EHBH-D6V,%20EHBH-D9W,%20EHBX-D6V,%20EHBX-D9W,%20ERGA04-08DV,%20ERGA04-08DVA_4PNL496758-1B_2019_10_Installer%20reference%20guide_Dutch.pdf) van de `-D`-serie, die daarom een instelling onder 55 °C aanraadt. De handleiding van de `-E`-serie was niet te openen. WattF warmt bij kou dus niet verder op dan 50 °C.
+- **Losse boiler met eigen element.** De EKHWS-D3V3-boilers hebben een element van 3 kW in het vat zelf, op een eigen groep. Het vat mag tot 75 °C, maar dat haalt de warmtepomp niet alleen. Springt het element bij, dan is dat op de P1-meter te zien als een sprong van ongeveer 3 kW *(afgeleid)*. WattF kan zo waarschuwen dat er duur wordt opgewarmd.
+- **Wat een grote boiler oplevert:** een vat van 300 liter (292 liter water) van 45 naar 50 °C brengen kost ongeveer 1,7 kWh warmte. Met een warmtepomp die er 2,5 keer zijn stroom uit haalt is dat 0,7 kWh stroom, met het element 1,7 kWh *(afgeleid, de 2,5 is een aanname)*. Het vat zelf verliest volgens het [gegevensblad](https://www.puntoenergiaitalia.com/attachment/1229-ds-daikin-altherma-ekhws-d3v3-enpdf) 1,6 kWh warmte per etmaal, dus een paar uur eerder opwarmen kost bijna niets extra.
 - Verwarming bijsturen via een kleine verschuiving van de watertemperatuur, niet via aan en uit. Vaak schakelen is slecht voor de compressor: de makers van de cloudkoppeling raden minstens tien minuten ertussen aan.
 
 ### Wat anderen al maakten
@@ -96,7 +112,7 @@ Hoe zeker iets is:
 - De HomeHub neemt alleen veranderingen over, en Daikin raadt aan om de gewenste stand af en toe opnieuw te sturen. "Gedwongen uit" geldt bij airco's hooguit twee uur en is dan niet door bewoners te doorbreken. WattF gebruikt die stand dus niet.
 - Ervaring met de HomeHub in evcc: "aanbevolen aan" warmt de boiler niet altijd, en werkt volgens gebruikers niet als de pomp al verwarmt.
 
-**Nog onzeker:** welk model het is, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. Dat tweede kan WattF na het koppelen zelf uitlezen.
+**Nog onzeker:** of het WLAN-kaartje erin zit, welke firmware het bedienpaneel heeft, en of de installateur de boiler op "alleen nawarmen" of op een schema zette. Dat tweede kan WattF na het koppelen zelf uitlezen.
 
 **Bronnen:** [Daikin over de grenzen van de API](https://www.daikin.eu/en_us/product-group/control-systems/daikin-developer-portal.html), [welke modellen bij welke adapter horen](https://www.daikin.eu/en_us/product-group/control-systems/onecta/connectable-units.html), [handleiding HomeHub](https://www.daikin-ce.com/content/dam/document-library/Installer-reference-guide/heat/accessories/ekrhh/EKRHH_Installer%20reference%20guide_4PEN744838-1E_English.pdf), [handleiding LAN-adapter](https://www.daikin.hr/content/dam/document-library/Installer-reference-guide/ctrl/brp069a61/BRP069A61.BRP069A62_Installer%20reference%20guide_4PEN464229-1E_English.pdf), [lokale koppeling LAN-adapter](https://github.com/tadasdanielius/daikin_altherma) (MIT), [handleiding Altherma 3 R F](https://www.daikin.fr/content/dam/document-library/user%20reference%20guide/heat/Air%20to%20water%20heat%20pump%20low%20temperature/ebvz-d6v/EBVZ-D6V.EBVZ-D9W_User%20reference%20guide_4PEN643608-1B_English.pdf), [Daikin over legionella](https://www.daikin.eu/en_us/faq/how-does-the-anti-legionella-function-work.html), [Milieu Centraal](https://www.milieucentraal.nl/energie-besparen/duurzaam-verwarmen-en-koelen/slim-verwarmen-met-een-warmtepomp/), [vergelijking van alle lokale wegen](https://blog.netk.nl/2025/daikin-altherma-3-local-control/), [ESPAltherma](https://github.com/raomin/ESPAltherma), [P1P2MQTT](https://github.com/Arnold-n/P1P2MQTT), [ervaringen in evcc](https://github.com/evcc-io/evcc/issues/20654), [waarde tijdelijk alleen lezen](https://github.com/jwillemsen/daikin_onecta/issues/616), [verdwenen aan-uitknop](https://github.com/jwillemsen/daikin_onecta/issues/873).
 
@@ -345,7 +361,8 @@ Dit kan alleen in huis worden vastgesteld. Per punt staat waarom het ertoe doet.
 
 | Wat | Waar je het vindt | Waarom |
 |---|---|---|
-| Model van de warmtepomp en welke adapter erin zit | Typeplaatje op de binnen- en buitenunit | Bepaalt of het volledig lokaal kan |
+| Of het WLAN-kaartje in de warmtepomp zit | Bedienpaneel, menu *Draadloze gateway* | Zonder kaartje geen Onecta |
+| Firmware van het bedienpaneel | Bedienpaneel, informatie | 7.8.0 of hoger is nodig voor de HomeHub |
 | Hoe de boiler is ingesteld: nawarmen of schema | Bedienpaneel, *Tank*, of na het koppelen via Onecta | Bij een schema kan WattF de temperatuur waarschijnlijk niet aanpassen |
 | Wifi-deel en firmware van de airco | Onecta, gegevens van de gateway | Bepaalt lokaal of cloud |
 | Firmware van de omvormer | mySolarEdge of het scherm | 4.25.15 past bij wegvallende verbindingen |
