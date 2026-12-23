@@ -77,20 +77,20 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
 
   const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
   // the joke about the lamps is the first to go when there is something to know about outside
-  // bad weather is no moment for a joke, unless it is about snow
-  const wink = remark && enjoyed !== today && (!outside.some((w) => w.severe && w.kind !== 'snow') || remark.id === 'clock') ? remark : null;
-  const note = lights && !wink && !outside.length && calm && closed !== today ? lights : null;
+  const note = lights && !outside.length && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
-  const general = !plan.tips.length || plan.mood !== 'fine' || !!note || !!wink ? [null] : [];
+  const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
   const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating ? ['heating' as const] : [])];
   const usual = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
   // what cannot wait goes first
   const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...usual, ...sky.filter((t) => !first.includes(t))];
   const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
+  // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
+  const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || praised || state.agenda.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
+  const wink = !busy && enjoyed !== today ? remark : null;
   const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now);
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
-  // on a phone there is no room for both, and now that everything is cheap the amounts can wait
-  const rows = cloud || (wink && !shown && calm) ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+  const rows = cloud ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
     : fresh && price != null ? [{ label: 'Nu', cost: fresh.now, price }, { label: capital(moment(fresh.at, now)), cost: fresh.later, price: plan.ring.find((s) => s.start <= fresh.at && s.end > fresh.at)?.price ?? price }]
     : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
@@ -124,13 +124,7 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
             <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
-        {wink && !shown && (
-          <div className="note">
-            <strong>{wink.title}</strong>
-            <p>{wink.text}</p>
-            <button type="button" onClick={enjoy}>{wink.button}</button>
-          </div>
-        )}
+        {wink && <p className="wink">{wink.title}{wink.text && ` ${wink.text}`} <button type="button" onClick={enjoy}>{wink.button}</button></p>}
         {note && !shown && (
           <div className="note">
             <strong>{list(note.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>

@@ -412,13 +412,27 @@ test('loads a newer version of the screen by itself, but not while someone is bu
   expect(loads).toBe(1);
 });
 
-test('winks on a day that is too nice to stay inside, until someone taps it away', async ({ page }) => {
+test('winks only when there is nothing else to say, until someone taps it away', async ({ page }) => {
+  let quiet = false;
   await page.request.put('/api/settings', { data: { tipsOff: [] } });
-  await day(page, 'Veel zon');
-  await expect(page.getByText('Lunch je vandaag buiten?')).toBeVisible();
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch(), state = await response.json() as { plan: object; now: number };
+    const remark = { id: 'work', title: 'Lunch je vandaag buiten?', text: null, button: 'Zeker' };
+    await route.fulfill({ response, json: { ...state, remark, ...(quiet && { plan: { ...state.plan, tips: [], peak: null, mood: 'fine' }, sky: [], shower: null, heating: null, finish: null, agenda: [], lights: null, outside: [] }) } });
+  });
+  await page.reload();
+  // an appointment, a tip or the lamps go first
+  await expect(page.locator('.dial .time')).toBeVisible();
+  await page.request.put('/api/demo', { data: { day: 'regen', hour: 15 } });
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Agenda' })).toBeVisible();
+  await expect(page.locator('.wink')).toHaveCount(0);
+  quiet = true;
+  await expect(page.locator('.wink')).toContainText('Lunch je vandaag buiten?', { timeout: 10_000 });
+  await expect(page.locator('.versus')).toHaveCount(2);
   await page.getByRole('button', { name: 'Zeker' }).click();
-  await expect(page.getByText('Lunch je vandaag buiten?')).toHaveCount(0);
+  await expect(page.locator('.wink')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.dial .time')).toBeVisible();
-  await expect(page.getByText('Lunch je vandaag buiten?')).toHaveCount(0);
+  await expect(page.locator('.wink')).toHaveCount(0);
 });

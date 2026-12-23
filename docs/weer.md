@@ -34,7 +34,7 @@ Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. R
 | Vorst | Vanaf 12:00, als het de komende nacht -3 graden of kouder wordt en de vorige nacht niet |
 | Vertrek | Bij een afspraak binnen twee uur, als het onderweg regent of glad of mistig is. De agenda is nog verzonnen |
 
-**Opmerkingen.** Een knipoog zonder bedrag, hooguit één per dag en weg te tikken. Elke dag staat er een andere tekst, net als bij de weertips. Bij slecht weer blijven ze weg, behalve bij sneeuw. De grenzen zijn een eigen keuze, en WattF kent geen vrije dagen of roosters.
+**Opmerkingen.** Een knipoog zonder bedrag, in één kleine regel onder de bedragen. Hij wijkt voor alles: er staat alleen iets als er geen tip, piek, slecht weer, afspraak, melding van de vaatwasser of opmerking over de lampen is. Sneeuw, gewone regen en mist tellen hier niet als slecht weer. Hooguit één per dag, weg te tikken, en gewone opmerkingen hooguit één dag op drie. Alleen een mooi weekend, sneeuw en de klok komen altijd in aanmerking. Elke keer staat er een andere tekst. De grenzen zijn een eigen keuze, en WattF kent geen vrije dagen of roosters.
 
 | Opmerking | Wanneer |
 |---|---|
@@ -44,7 +44,7 @@ Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. R
 | Koud en zonnig | De hele middag hooguit 5 graden, droog en zonnig |
 | Vliegerweer | September tot en met november, een droge middag met 25 tot 50 km/u wind |
 | Mist | Het is nu mistig |
-| Grauwe dag | Oktober tot en met maart, een grijze natte middag, hooguit één dag op drie |
+| Grauwe dag | Oktober tot en met maart, een grijze natte middag |
 | Klok | De dag voor zomertijd of wintertijd |
 | Meer licht | 22 tot en met 27 december |
 

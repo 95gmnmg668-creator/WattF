@@ -1,10 +1,12 @@
 import { isIce, isSnow, rainOf } from './outside.ts';
-import { HOUR, localDate, localHour, ofTheDay, startOfDay } from './time.ts';
+import { HOUR, localDate, localHour, startOfDay } from './time.ts';
 import type { WeatherHour } from './types.ts';
 
 type Occasion = 'weekend' | 'beach' | 'work' | 'snow' | 'skate' | 'crisp' | 'kite' | 'fog' | 'grey' | 'clock' | 'light';
-/** A wink about the day outside, once a day at most. Nothing depends on it. */
-export interface Remark { id: Occasion; title: string; text: string; button: string }
+/** A wink about the day outside, once a day at most. Nothing depends on it, so it gives way to everything else. */
+export interface Remark { id: Occasion; title: string; /** Only when someone has to know more. */ text: string | null; button: string }
+/** These are special enough to come every time. The rest only comes one day in three. */
+const SPECIAL: Occasion[] = ['weekend', 'snow', 'clock'];
 
 /** Per occasion what it may say, with the answer on the button. */
 const WORDS: Record<Occasion, readonly [title: string, button: string][]> = {
@@ -52,12 +54,15 @@ function afternoon(weather: WeatherHour[], midnight: number, now: number): Weath
   return hours.length >= 2 ? hours : [];
 }
 const all = (hours: WeatherHour[], is: (w: WeatherHour) => boolean) => hours.length > 0 && hours.every(is);
-const top = (hours: WeatherHour[]) => Math.round(Math.max(...hours.map((w) => w.temperature)));
-const degrees = (n: number) => (n === 1 || n === -1 ? `${n} graad` : `${n} graden`).replace('-', '−');
 
 export function remarkOf(now: number, weather: WeatherHour[]): Remark | null {
   const hour = localHour(now), midnight = startOfDay(now), weekday = new Date(midnight + 12 * HOUR).getUTCDay(), [, month, date] = localDate(now).split('-').map(Number) as [number, number, number];
-  const say = (id: Occasion, text: string): Remark => { const [title, button] = ofTheDay(WORDS[id], now); return { id, title, text, button }; };
+  const say = (id: Occasion, text: string | null = null): Remark | null => {
+    const day = Math.round(midnight / (24 * HOUR)), special = SPECIAL.includes(id), words = WORDS[id];
+    if (!special && day % 3) return null;
+    const [title, button] = words[(special ? day : day / 3) % words.length]!;
+    return { id, title, text, button };
+  };
   if (hour < 8 || hour >= 21) return null;
 
   // a day of 23 or 25 hours
@@ -66,19 +71,18 @@ export function remarkOf(now: number, weather: WeatherHour[]): Remark | null {
 
   if (weekday === 4 || weekday === 5) {
     const [saturday, sunday] = [6, 7].map((d) => afternoon(weather, startOfDay(now, d - weekday), now)) as [WeatherHour[], WeatherHour[]];
-    if (all(saturday, lovely) && all(sunday, lovely)) return say('weekend', `Het blijft droog en zonnig, met zaterdag ${top(saturday)} en zondag ${top(sunday)} graden.`);
+    if (all(saturday, lovely) && all(sunday, lovely)) return say('weekend');
   }
   const today = afternoon(weather, midnight, now), current = weather.find((w) => now >= w.start && now < w.start + HOUR);
-  if (all(today, lovely)) return say(weekday === 0 || weekday === 6 ? 'beach' : 'work', `Het wordt vandaag ${top(today)} graden, met veel zon.`);
+  if (all(today, lovely)) return say(weekday === 0 || weekday === 6 ? 'beach' : 'work');
 
-  if (current && isSnow(current)) return say('snow', 'Het sneeuwt nu.');
+  if (current && isSnow(current)) return say('snow');
   const before = weather.filter((w) => w.start >= now - 72 * HOUR && w.start < now);
-  if (before.length >= 70 && all(before, (w) => w.temperature < 0) && before.reduce((sum, w) => sum + w.temperature, 0) / before.length <= -3) return say('skate', 'Het vriest al drie dagen. Ga alleen het ijs op als het is vrijgegeven.');
-  if (all(today, (w) => w.code <= 2 && dry(w) && w.temperature <= 5 && w.wind < 29)) return say('crisp', `Het wordt ${degrees(top(today))}, droog en met veel zon.`);
-  if (month >= 9 && month <= 11 && all(today, (w) => dry(w) && !foggy(w) && w.wind >= 25 && w.wind < 50 && (w.gusts ?? 0) < 75)) return say('kite', 'Het blijft vanmiddag droog en het waait flink.');
-  if (current && foggy(current)) return say('fog', 'Het is mistig.');
-  if (month === 12 && date >= 22 && date <= 27) return say('light', 'Sinds de kortste dag, rond 21 december, worden de dagen weer langer.');
-  // there are many of these, so not every day
-  if ((month >= 10 || month <= 3) && Math.round(midnight / (24 * HOUR)) % 3 === 0 && all(today, (w) => w.code >= 3) && today.filter((w) => rainOf(w) != null).length >= Math.min(4, today.length)) return say('grey', 'Het blijft vanmiddag grijs en nat.');
+  if (before.length >= 70 && all(before, (w) => w.temperature < 0) && before.reduce((sum, w) => sum + w.temperature, 0) / before.length <= -3) return say('skate', 'Ga alleen het ijs op als het is vrijgegeven.');
+  if (all(today, (w) => w.code <= 2 && dry(w) && w.temperature <= 5 && w.wind < 29)) return say('crisp');
+  if (month >= 9 && month <= 11 && all(today, (w) => dry(w) && !foggy(w) && w.wind >= 25 && w.wind < 50 && (w.gusts ?? 0) < 75)) return say('kite');
+  if (current && foggy(current)) return say('fog');
+  if (month === 12 && date >= 22 && date <= 27) return say('light');
+  if ((month >= 10 || month <= 3) && all(today, (w) => w.code >= 3) && today.filter((w) => rainOf(w) != null).length >= Math.min(4, today.length)) return say('grey');
   return null;
 }
