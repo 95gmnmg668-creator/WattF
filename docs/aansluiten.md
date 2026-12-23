@@ -31,18 +31,20 @@ Sleutels komen in `data/`. Deel die map met niemand.
 
 ## Bosch-vaatwasser koppelen
 
-De vaatwasser moet al in de Home Connect-app staan. Stap 1 tot en met 3 en het inloggen met de code zijn gewone webpagina's, dus dat kan waarschijnlijk ook op een iPhone. Dat is niet uitgeprobeerd. WattF zelf draait op een computer die aan blijft. Een telefoon kan dat niet.
+De vaatwasser moet al in de Home Connect-app staan. Stap 1 tot en met 3 en het inloggen met de code zijn gewone webpagina's, dus dat kan waarschijnlijk ook op een iPhone. In een browser op een Mac is het gelukt. WattF zelf draait op een computer die aan blijft. Een telefoon kan dat niet.
 
 1. Maak een gratis account op [developer.home-connect.com](https://developer.home-connect.com/user/register).
 2. [Registreer een applicatie](https://developer.home-connect.com/applications/add). Kies bij *OAuth Flow* voor **Device Flow**. Vul bij *Home Connect User Account for Testing* het e-mailadres van je Home Connect-app in, in kleine letters. Laat *Redirect URI* leeg en vink niets extra's aan.
 3. Kopieer de *Client ID*, log uit bij de ontwikkelaarspagina en wacht een kwartier. Eerder werkt de koppeling vaak nog niet.
 4. Start op de computer `npm run connect`, kies de vaatwasser en vul de Client ID in.
 5. WattF vraagt of het de vaatwasser zelf mag starten. Enter betekent alleen meekijken.
-6. Open de link die WattF toont, vul de code in en log in met het account van je Home Connect-app. De code is ongeveer vijf minuten geldig.
+6. Open de link die WattF toont, vul de code in en log in met het account van je Home Connect-app. WattF zegt hoe lang de code geldig is.
 
-**Mag WattF starten?** Zet *Start op afstand* op de machine dan op handmatig, niet op permanent. Je kiest een programma, sluit de deur en drukt op *Start op afstand*. Na enkele minuten plant WattF het goedkoopste moment. Dat geldt voor één beurt. Of extra opties, zoals een halve lading, bewaard blijven bij een start door WattF, is niet zeker.
+Meldt Home Connect *Token refers to an unknown account*, log dan in de Home Connect-app opnieuw in met het account waarmee je toestemming gaf, en kijk of de vaatwasser daar staat. Bij de eerste proef werkte het daarna.
 
-Dit is alleen getest met een nagebootste vaatwasser. Blijf er de eerste keer bij. Uitzetten kan door `control` in `data/config.json` op `false` te zetten en WattF opnieuw te starten.
+**Mag WattF starten?** Zet *Start op afstand* op de machine dan op handmatig, niet op permanent. Je kiest een programma, sluit de deur en drukt op *Start op afstand*. Na enkele minuten plant WattF het goedkoopste moment. Dat geldt voor één beurt. Gekozen extra's, zoals *Extra droog*, stuurt WattF mee. Dat laatste is alleen met een nagebootste machine getest.
+
+Eén start op een echte vaatwasser is gelukt. Het zelf kiezen van het moment is alleen met een nagebootste vaatwasser getest. Blijf er de eerste keer bij. Uitzetten kan door `control` in `data/config.json` op `false` te zetten en WattF opnieuw te starten.
 
 ## SolarEdge verbreekt de verbinding
 

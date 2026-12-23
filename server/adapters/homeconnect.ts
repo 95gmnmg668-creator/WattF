@@ -10,7 +10,7 @@ const program = z.object({ data: z.object({ key: z.string(), options: z.array(z.
 const ACTIVITY: Record<string, Activity> = {
   Inactive: 'off', Ready: 'on', DelayedStart: 'ready', Run: 'running', Pause: 'running', ActionRequired: 'unknown', Finished: 'finished', Error: 'unknown', Aborting: 'unknown'
 };
-const PROGRAMS: Record<string, string> = { Eco50: 'Eco', Auto2: 'Auto', Quick45: 'Kort', Quick65: 'Kort', Intensiv70: 'Intensief', NightWash: 'Stil', Glas40: 'Glas', PreRinse: 'Voorspoelen' };
+const PROGRAMS: Record<string, string> = { Eco50: 'Eco', Auto2: 'Auto', Quick45: 'Kort', Quick65: 'Kort', Kurz60: 'Kort', Intensiv70: 'Intensief', NightWash: 'Stil', Glas40: 'Glas', PreRinse: 'Voorspoelen' };
 export const last = (key: string) => key.split('.').at(-1) ?? key;
 
 /** "BSH.Common.Status.DoorState" with value "….Open" becomes DoorState: Open. */
