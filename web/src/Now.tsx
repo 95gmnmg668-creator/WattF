@@ -8,6 +8,7 @@ import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types
 import { Ask } from './Ask.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import { Face } from './Face.tsx';
+import { praise, usePraise } from './praise.ts';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
@@ -69,7 +70,7 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
 }
 
 export function Now({ state, seen, see, answer, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
   const { outside, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState<string | null>(storage.read);
   const close = () => { storage.write(today); setClosed(today); };
@@ -125,8 +126,9 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
           </div>
         )}
       </section></>}
-      {(finish || state.agenda.length > 0) && <div className="agenda">
-        {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={dishes} />}
+      {(finish || praised || state.agenda.length > 0) && <div className="agenda">
+        {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank(); dishes(t); }} />}
+        {!finish && praised && <div className="finish" role="status"><Face mood="trots" /><p>{praise(state.settings.unloader)}</p></div>}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
       </div>}
       <p className="source">{source(state)}</p>

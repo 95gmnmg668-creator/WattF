@@ -62,7 +62,7 @@ export class OnectaControl {
     update({});
     if (this.session.left() < COST) return refuse('Daikin laat vandaag bijna geen verzoeken meer toe. Gebruik de Onecta-app of de afstandsbediening');
     let target: Target | null;
-    try { target = await this.look(at); } catch { return refuse('Daikin antwoordt niet. Er is niets veranderd'); }
+    try { target = await this.look(); } catch { return refuse('Daikin antwoordt niet. Er is niets veranderd'); }
     // what Daikin just said may differ from what is on the screen
     await this.options.looked?.();
     const reason = this.obstacle(target, wish);
@@ -113,7 +113,7 @@ export class OnectaControl {
     for (const moment of CHECKS) {
       await this.wait(Math.max(0, sent + moment - this.now()));
       if (this.closed) return;
-      try { last = await this.look(this.now()); } catch { continue; }
+      try { last = await this.look(); } catch { continue; }
       const done = !!last?.up && reached(last, wish);
       if (done) log.save({ ...command, status: 'confirmed' });
       await this.options.looked?.();
@@ -123,7 +123,7 @@ export class OnectaControl {
     log.save({ ...command, status: 'failed', reason: `${now}. Kijk in de Onecta-app of het toch is aangekomen` });
   }
 
-  private async look(from: number) { return targetIn(await this.session.since(from), this.options.part, this.options.gateway); }
+  private async look() { return targetIn(await this.session.fresh(), this.options.part, this.options.gateway); }
   private wait(ms: number): Promise<void> { return this.options.wait?.(ms) ?? new Promise((r) => { setTimeout(r, ms).unref(); }); }
   private now() { return (this.options.clock ?? Date.now)(); }
 }
