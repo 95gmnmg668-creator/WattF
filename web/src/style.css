@@ -189,6 +189,9 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .start strong { font-size: 1.1875rem; line-height: 1.25; }
 .start button { width: 100%; min-height: max(44px, 3.25rem); padding: 0.375rem 0.875rem; display: block; border-radius: 0.625rem; background: #16181d; color: #fff; font-size: 1.0625rem; font-weight: 600; text-align: center; }
 .start button.second { background: rgb(22 24 29 / 0.08); color: inherit; }
+.start .programs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.start .programs button { width: auto; min-height: 44px; padding: 0.25rem 0.875rem; background: rgb(22 24 29 / 0.08); color: inherit; font-size: 1rem; }
+.start .programs button[aria-pressed='true'] { background: none; box-shadow: inset 0 0 0 2px #16181d; }
 .start button:disabled { opacity: 0.55; cursor: default; }
 .learning { margin: 1.5rem 0; display: grid; gap: 0.625rem; justify-items: start; }
 .learning p { line-height: 1.4; }

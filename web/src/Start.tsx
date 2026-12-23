@@ -11,7 +11,7 @@ const RECENT = 10 * 60_000;
 
 /** The start button of the dishwasher: first shows what would start, and only a second tap starts it. */
 export function Start({ device, now, refresh }: { device: Device; now: number; refresh: () => void }) {
-  const [shown, setShown] = useState<StartLook | null>(null), [busy, setBusy] = useState<'look' | 'start' | null>(null), [wrong, setWrong] = useState<string | null>(null);
+  const [shown, setShown] = useState<StartLook | null>(null), [picked, setPicked] = useState<string | null>(null), [busy, setBusy] = useState<'look' | 'start' | null>(null), [wrong, setWrong] = useState<string | null>(null);
   const { activity } = device.report, last = device.control?.last, recent = last?.action === 'start' && now - last.at < RECENT ? last : null;
   useEffect(() => {
     if (!shown) return;
@@ -20,7 +20,7 @@ export function Start({ device, now, refresh }: { device: Device; now: number; r
   }, [shown]);
 
   const see = async () => {
-    setBusy('look'); setWrong(null);
+    setBusy('look'); setWrong(null); setPicked(null);
     const found = await look(device.id);
     if (typeof found === 'string') { setWrong(found); setShown(null); } else setShown(found);
     setBusy(null);
@@ -36,13 +36,21 @@ export function Start({ device, now, refresh }: { device: Device; now: number; r
   if (activity === 'running') return null;
   if (activity === 'ready') return <div className="start"><p>Toch nu starten? Dat kan op de vaatwasser zelf.</p></div>;
   if (shown && shown.obstacle == null) {
-    const { name, extras, hours, later, program } = shown;
+    const { programs, suggested, tonight, machine } = shown, find = (id: string | null) => programs.find((p) => p.id === id);
+    const current = find(picked) ?? find(suggested)!, { id, name, extras, dry, hours, exact } = current, waiting = (picked == null && find(tonight)) || current, { later } = waiting;
     return (
       <div className="start" role="group" aria-label="Bevestig de start">
         <strong>{name}{extras.length > 0 && ` met ${list(extras)}`} starten?</strong>
-        {hours != null && <p>Klaar rond {clock(now + hours * HOUR)}.</p>}
-        <button type="button" onClick={() => void go(program, null)}>Start nu</button>
-        {later && <button type="button" className="second" onClick={() => void go(program, later.at)}>{capital(at(later.at, now))}, scheelt ± {euro(later.gain)}</button>}
+        {machine && machine !== name && <p>Op de vaatwasser staat nu {machine}. WattF maakt er {name} van.</p>}
+        {!dry && <p>Extra droog kan niet bij {name}.</p>}
+        {hours != null && <p>Klaar rond {clock(now + hours * HOUR)}{!exact && ', naar schatting'}.</p>}
+        {programs.length > 1 && (
+          <div className="programs" role="group" aria-label="Programma">
+            {programs.map((p) => <button key={p.id} type="button" aria-pressed={p === current} onClick={() => setPicked(p.id)}>{p.name}</button>)}
+          </div>
+        )}
+        <button type="button" onClick={() => void go(id, null)}>Start nu</button>
+        {later && <button type="button" className="second" onClick={() => void go(waiting.id, later.at)}>{capital(at(later.at, now))}{waiting !== current && ` met ${list([waiting.name, ...waiting.extras])}`}, scheelt ± {euro(later.gain)}</button>}
         <button type="button" className="second" onClick={() => setShown(null)}>Toch niet</button>
       </div>
     );

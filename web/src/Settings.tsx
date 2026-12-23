@@ -53,7 +53,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
       <Row name="Vaatwasser klaar voor" note={`Later alleen als stroom tot dan minstens ${euro(EXTREME)} per kWh kost.`}>
         <Choice name="Vaatwasser klaar voor" value={s.dishwasherReady} pick={(dishwasherReady) => change({ dishwasherReady })} options={[{ value: 7, label: '07:00' }, { value: 17, label: '17:00' }, { value: null, label: 'Maakt niet uit' }]} />
       </Row>
-      <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen.">
+      <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen. De startknop doet dat altijd, want die bevestig je zelf.">
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
       {state.background && (

@@ -33,6 +33,8 @@ async function machine() {
     state: 'Ready', door: 'Closed', allowed: true, local: false, program: 'Dishcare.Dishwasher.Program.Eco50' as string | null, longest: 86_400, seconds: 4 * 3600,
     /** A delay that someone set on the machine before, and what it does now. */
     kept: 0, delay: 0, extras: [] as string[],
+    /** The programs it offers, each with its extra options. */
+    offers: { Eco50: ['ExtraDry', 'HalfLoad'], Auto2: ['ExtraDry', 'HalfLoad', 'VarioSpeedPlus'], Kurz60: [], Intensiv70: ['ExtraDry'], MachineCare: [] } as Record<string, string[]>, broken: '', asked: [] as string[],
     /** How it answers a start: do it, refuse it with a status, do it without an answer, or stay silent and do nothing. */
     onStart: 'do' as 'do' | number | 'lose answer' | 'ignore', writes: [] as { method: string; path: string; body: unknown }[], reads: 0, scopes: [] as string[], base: ''
   };
@@ -52,12 +54,14 @@ async function machine() {
       if (m.onStart !== 'ignore') { m.delay = options.find((o) => o.key.endsWith('StartInRelative'))?.value ?? m.kept; m.state = m.delay ? 'DelayedStart' : 'Run'; }
       return m.onStart === 'do' ? res.writeHead(204).end() : req.socket.destroy();
     }
-    m.reads++;
+    m.reads++; m.asked.push(path.split('/VOORBEELD-1')[1] ?? path);
     if (path.endsWith('/status')) return send({ data: { status: [
       { key: 'BSH.Common.Status.OperationState', value: `BSH.Common.EnumType.OperationState.${m.state}` }, { key: 'BSH.Common.Status.DoorState', value: `BSH.Common.EnumType.DoorState.${m.door}` },
       { key: 'BSH.Common.Status.RemoteControlStartAllowed', value: m.allowed }, { key: 'BSH.Common.Status.RemoteControlActive', value: true }, { key: 'BSH.Common.Status.LocalControlActive', value: m.local }
     ] } });
-    if (path.includes('/programs/available/')) return send({ data: { key: m.program, options: m.longest ? [{ key: 'BSH.Common.Option.StartInRelative', constraints: { min: 0, max: m.longest, stepsize: 60 } }, { key: 'Dishcare.Dishwasher.Option.ExtraDry' }] : [] } });
+    if (path.endsWith('/programs/available')) return send({ data: { programs: Object.keys(m.offers).map((key) => ({ key: `Dishcare.Dishwasher.Program.${key}`, constraints: { execution: 'selectandstart' } })) } });
+    if (m.broken && path.endsWith(m.broken)) return send({ error: {} }, 409);
+    if (path.includes('/programs/available/')) return send({ data: { key: m.program, options: m.longest ? [{ key: 'BSH.Common.Option.StartInRelative', constraints: { min: 0, max: m.longest, stepsize: 60 } }, ...(m.offers[path.split('.').at(-1)!] ?? []).map((o) => ({ key: `Dishcare.Dishwasher.Option.${o}` }))] : [] } });
     if (path.includes('/programs/')) return m.program ? send({ data: { key: m.program, options: [{ key: 'BSH.Common.Option.RemainingProgramTime', value: m.seconds }, { key: 'BSH.Common.Option.StartInRelative', value: m.delay }, ...m.extras.map((key) => ({ key, value: true }))] } }) : send({ error: {} }, 404);
     return send({ data: { homeappliances: [{ haId: 'VOORBEELD-1', type: 'Dishwasher', connected: true }] } });
   })(); });
@@ -196,47 +200,46 @@ describe('starting the dishwasher', () => {
 });
 
 describe('the start button on the screen', () => {
-  async function button(cheaper: Cheaper = () => null) {
-    const m = await machine(), options = { clientId: 'x', appliance: 'Dishwasher', base: m.base }, log = new CommandLog(null), clock = { now: at(10) };
+  async function button(cheaper: Cheaper = () => null, hour = 10) {
+    const m = await machine(), options = { clientId: 'x', appliance: 'Dishwasher', base: m.base }, log = new CommandLog(null), clock = { now: at(hour) };
     let done = () => undefined as void;
     const finished = new Promise<void>((r) => { done = r; });
     const b = new StartButton({ device: 'dishwasher', machine: homeConnectDishwasher(options, loggedIn()), log, cheaper, clock: () => clock.now, wait: async () => undefined, done });
-    const look = async () => { const seen = await b.look(); if (seen.obstacle != null) throw new Error(seen.obstacle); return seen; };
+    const look = async () => { const seen = await b.look(); if (seen.obstacle != null) throw new Error(seen.obstacle); return { ...seen, program: seen.suggested, first: seen.programs.find((p) => p.id === seen.suggested)!, get: (name: string) => seen.programs.find((p) => p.name === name)! }; };
     return { m, b, log, clock, finished, look, last: () => log.last('dishwasher') };
   }
   it('shows the program first and starts it only after a second tap', async () => {
     const { m, b, look, finished, last } = await button();
-    m.extras = ['Dishcare.Dishwasher.Option.ExtraDry'];
     m.kept = 38_695;
     const seen = await look();
-    expect(seen).toMatchObject({ name: 'Eco', extras: ['Extra droog'], hours: 4, later: null });
+    expect(seen).toMatchObject({ machine: 'Eco', first: { name: 'Auto', extras: ['Extra droog'], dry: true, exact: false, later: null } });
     expect(m.writes).toEqual([]);
     expect(await b.start(seen.program, null)).toMatchObject({ by: 'person', status: 'sent' });
     await finished;
     // zero is sent too, or the machine falls back on an older delay
-    expect(m.writes.map((w) => w.body)).toEqual([{ data: { key: 'Dishcare.Dishwasher.Program.Eco50', options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry', value: true }, { key: 'BSH.Common.Option.StartInRelative', value: 0, unit: 'seconds' }] } }]);
+    expect(m.writes.map((w) => w.body)).toEqual([{ data: { key: 'Dishcare.Dishwasher.Program.Auto2', options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry', value: true }, { key: 'BSH.Common.Option.StartInRelative', value: 0, unit: 'seconds' }] } }]);
     expect(m.state).toBe('Run');
     expect(last()!.status).toBe('confirmed');
   });
   it('offers a cheaper moment that the machine can wait for', async () => {
     const { m, b, look, finished, last } = await button(() => ({ at: at(13), gain: 0.2 }));
     const seen = await look();
-    expect(seen.later).toEqual({ at: at(13), gain: 0.2 });
+    expect(seen.first.later).toEqual({ at: at(13), gain: 0.2 });
     await b.start(seen.program, at(13));
     await finished;
     expect(m).toMatchObject({ state: 'DelayedStart', delay: 3 * 3600 });
     expect(last()!.status).toBe('confirmed');
     const short = await button(() => ({ at: at(13), gain: 0.2 }));
     short.m.longest = 3600;
-    expect((await short.look()).later).toBeNull();
+    expect((await short.look()).first.later).toBeNull();
   });
   it.each<[string, string, (m: Awaited<ReturnType<typeof machine>>) => void]>([
     ['the button is off', 'Druk op de vaatwasser op Start op afstand.', (m) => { m.allowed = false; }],
     ['the button is off and the door is open', 'Druk op de vaatwasser op Start op afstand en doe de deur dicht.', (m) => { m.allowed = false; m.door = 'Open'; }],
     ['the door is open', 'De deur staat nog open. Doe hem dicht.', (m) => { m.door = 'Open'; }],
-    ['it is off', 'De vaatwasser staat uit. Zet hem aan en kies een programma.', (m) => { m.state = 'Inactive'; m.allowed = false; }],
+    ['it is off', 'De vaatwasser staat uit. Zet hem aan.', (m) => { m.state = 'Inactive'; m.allowed = false; }],
     ['it already runs', 'De vaatwasser is al bezig.', (m) => { m.state = 'Run'; }],
-    ['no program was chosen', 'Kies eerst een programma op de vaatwasser.', (m) => { m.program = null; }]
+    ['no program was chosen', 'Kies eerst een programma op de vaatwasser.', (m) => { m.program = null; m.offers = {}; }]
   ])('explains what to do when %s', async (_name, text, change) => {
     const { m, b, look } = await button(), { program } = await look();
     change(m);
@@ -269,6 +272,57 @@ describe('the start button on the screen', () => {
     for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); }
     await expect(gone.b.look()).rejects.toThrow('antwoordt niet');
   });
+  it('proposes Eco at night and Auto by day, and takes another one after a tap', async () => {
+    for (const [hour, name] of [[6.9, 'Eco'], [7, 'Auto'], [22.9, 'Auto'], [23, 'Eco']] as const) expect((await (await button(undefined, hour)).look()).first.name).toBe(name);
+    const { m, b, look, finished } = await button(), seen = await look();
+    expect(seen.programs.map((p) => p.name)).toEqual(['Auto', 'Eco', 'Snel 60°', 'Intensief']);
+    await b.start(seen.get('Intensief').id, null);
+    await finished;
+    expect(m.writes[0]!.body).toMatchObject({ data: { key: 'Dishcare.Dishwasher.Program.Intensiv70', options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry', value: true }, { value: 0 }] } });
+  });
+  it('never sends extra dry to a program that does not have it, and says so', async () => {
+    const { m, b, look, finished } = await button(), quick = (await look()).get('Snel 60°');
+    expect(quick).toMatchObject({ dry: false, extras: [] });
+    await b.start(quick.id, null);
+    await finished;
+    expect(m.writes[0]!.body).toEqual({ data: { key: 'Dishcare.Dishwasher.Program.Kurz60', options: [{ key: 'BSH.Common.Option.StartInRelative', value: 0, unit: 'seconds' }] } });
+  });
+  it('keeps the extras from the machine where the program has them', async () => {
+    const { m, look } = await button();
+    m.extras = ['Dishcare.Dishwasher.Option.HalfLoad'];
+    const seen = await look();
+    expect(seen.get('Auto').extras).toEqual(['Extra droog', 'Halve belading']);
+    expect(seen.get('Intensief').extras).toEqual(['Extra droog']);
+  });
+  it('counts with the time of each program, and offers the night with Eco', async () => {
+    const hours: number[] = [], { m, b, look, finished } = await button((h) => { hours.push(h); return { at: at(26), gain: 0.3 }; }, 20);
+    m.extras = ['Dishcare.Dishwasher.Option.ExtraDry'];
+    const seen = await look(), eco = seen.get('Eco');
+    expect(hours).toEqual([2.5, 4, 1.5, 2.75]);
+    // only the program on the machine has a time of its own
+    expect([eco.exact, seen.first.exact]).toEqual([true, false]);
+    expect(seen).toMatchObject({ first: { name: 'Auto' }, tonight: eco.id });
+    await b.start(eco.id, at(26));
+    await finished;
+    expect(m).toMatchObject({ state: 'DelayedStart', delay: 6 * 3600 });
+    expect((await (await button(() => ({ at: at(13), gain: 0.3 }))).look()).tonight).toBeNull();
+  });
+  it('asks Bosch about each program only once, and does without one that fails', async () => {
+    const { m, look } = await button();
+    m.broken = 'Kurz60';
+    expect((await look()).programs.map((p) => p.name)).toEqual(['Auto', 'Eco', 'Intensief']);
+    m.broken = '';
+    const before = m.asked.length;
+    await look(); await look();
+    // status, selected and the list each time, and once more the one that failed
+    expect(m.asked.length - before).toBe(7);
+    expect(m.asked.some((p) => p.endsWith('MachineCare'))).toBe(false);
+  });
+  it('sends nothing for a program that no screen was shown', async () => {
+    const { m, b } = await button();
+    await expect(b.start('iets', null)).rejects.toThrow('Kijk het nog even na');
+    expect(m.writes).toEqual([]);
+  });
 
   async function app(allowed: boolean) {
     const m = await machine(), home = await startFakeHome(() => houseAt(12, { temperature: 7, sun: 0 })), dir = mkdtempSync(join(tmpdir(), 'wattf-')), p1 = home.config.devices[0]!.link as { host: string };
@@ -291,11 +345,11 @@ describe('the start button on the screen', () => {
     expect(device().control).toMatchObject({ start: true });
     expect((await send('POST', '/api/look', { device: 'dishwasher' }, {})).status).toBe(401);
     expect((await send('POST', '/api/look', { device: 'washer' })).status).toBe(404);
-    const seen = await send('POST', '/api/look', { device: 'dishwasher' }), { program } = seen.body as Extract<StartLook, { obstacle: null }>, wish = { device: 'dishwasher', program, at: null };
+    const seen = await send('POST', '/api/look', { device: 'dishwasher' }), { suggested: program } = seen.body as Extract<StartLook, { obstacle: null }>, wish = { device: 'dishwasher', program, at: null };
     expect((await send('PUT', '/api/start', wish, {})).status).toBe(401);
     expect((await send('PUT', '/api/start', wish, { cookie, origin: 'http://ergens.anders' })).status).toBe(403);
     expect((await send('PUT', '/api/start', { ...wish, at: 'nu' })).status).toBe(400);
-    expect(await send('PUT', '/api/start', { ...wish, program: 'iets anders' })).toMatchObject({ status: 409, body: { error: expect.stringContaining('ander programma') } });
+    expect(await send('PUT', '/api/start', { ...wish, program: 'iets anders' })).toMatchObject({ status: 409, body: { error: expect.stringContaining('Kijk het nog even na') } });
     expect(m.writes).toEqual([]);
     const done = await send('PUT', '/api/start', wish);
     expect(done.status).toBe(200);

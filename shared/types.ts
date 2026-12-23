@@ -82,17 +82,32 @@ export interface Recognition {
   result: 'learned' | 'mixed' | 'nothing' | null;
 }
 
-/** What the start button would start, or what someone has to do first. */
-export type StartLook = { obstacle: string } | {
-  obstacle: null;
+/** One program that the start button can start. */
+export interface StartProgram {
   /** Belongs to exactly this program with these extras. */
-  program: string;
+  id: string;
   name: string;
   extras: string[];
-  /** null when the machine does not tell. */
+  /** Whether it runs with extra dry. */
+  dry: boolean;
+  /** null when nobody knows. */
   hours: number | null;
+  /** The machine itself told how long it takes, otherwise it is an estimate. */
+  exact: boolean;
   /** A cheaper moment, only as a suggestion. */
   later: { at: number; gain: number } | null;
+}
+
+/** What the start button can start, or what someone has to do first. */
+export type StartLook = { obstacle: string } | {
+  obstacle: null;
+  programs: StartProgram[];
+  /** Id of the program that is proposed. */
+  suggested: string;
+  /** Id of the program for a cheaper moment at night, as long as nobody picked one. */
+  tonight: string | null;
+  /** Name of the program that is on the machine now. */
+  machine: string | null;
 };
 
 /** `sent` means that the device accepted it, `confirmed` that the device itself reports the new state. */

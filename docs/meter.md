@@ -48,9 +48,11 @@ Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende
 
 **Starten vanaf het scherm**
 
-1. Kies op de vaatwasser een programma, druk op *Start op afstand* en doe de deur dicht.
-2. Open in WattF **Apparaten**, dan **Vaatwasser**, en tik op *Start*. Je ziet welk programma klaarstaat. Er gebeurt nog niets.
-3. Tik op *Start nu*. Is er een moment dat duidelijk goedkoper is, dan kun je ook dat kiezen. De vaatwasser telt dan zelf af.
+1. Zet de vaatwasser aan, druk op *Start op afstand* en doe de deur dicht.
+2. Open in WattF **Apparaten**, dan **Vaatwasser**, en tik op *Start*. WattF stelt Auto voor, en tussen 23:00 en 07:00 Eco. Met een tik kies je een ander programma. Staat er op de vaatwasser zelf iets anders, dan zie je dat erbij. Er gebeurt nog niets.
+3. Tik op *Start nu*. Is er een moment dat duidelijk goedkoper is, dan kun je ook dat kiezen. De vaatwasser telt dan zelf af. Valt dat moment in de nacht en koos je zelf geen programma, dan is het met Eco.
+
+*Extra droog* gaat altijd mee. Heeft een programma dat niet, dan zegt WattF dat en start het zonder. Andere opties die op de vaatwasser aanstaan blijven aan als het programma ze heeft. De vaatwasser vertelt alleen hoe lang zijn eigen gekozen programma duurt, bij de andere rekent WattF met een schatting.
 
 Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Stoppen kan alleen op de vaatwasser zelf. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
 

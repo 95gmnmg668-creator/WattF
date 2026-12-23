@@ -339,11 +339,12 @@ export class Engine {
     const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null || water.heats === 'schedule' ? null
       : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
     this.follow(now, devices, plan);
-    const forDishwasher = (hours: number) => {
+    const forDishwasher = (hours: number, night = settings.dishwasherNight) => {
       const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
-      return makePlan(now, prices, forecast, [{ id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true }], settings);
+      return makePlan(now, prices, forecast, [{ id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true }], { ...settings, dishwasherNight: night });
     };
-    this.cheaperFor = (hours) => { const tip = forDishwasher(hours).tips[0]; return tip ? { at: tip.at, gain: tip.gain } : null; };
+    // someone confirms this moment, so it may be at night
+    this.cheaperFor = (hours) => { const tip = forDishwasher(hours, true).tips[0]; return tip ? { at: tip.at, gain: tip.gain } : null; };
     this.momentFor = (hours) => {
       const { advice, tips } = forDishwasher(hours), hour = localHour(now);
       if (tips[0]) return tips[0].at;
