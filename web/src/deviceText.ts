@@ -15,7 +15,7 @@ const LINK: Partial<Record<Kind, string>> = {
 };
 const CONTROL: Partial<Record<Kind, string>> = {
   grid: 'Niet van toepassing, meet alleen', solar: 'Begrenzen is technisch mogelijk, eerst uitzoeken of het mag',
-  heatpump: 'Temperatuur, via Daikin Onecta', boiler: 'Temperatuur, via Daikin Onecta', airco: 'Aan, uit en temperatuur', dishwasher: 'Starten en later starten, via Home Connect',
+  heatpump: 'Temperatuur, via Daikin Onecta', boiler: 'Temperatuur, via Daikin Onecta', airco: 'Aan, uit en temperatuur', dishwasher: 'Starten, later starten en stoppen, via Home Connect',
   oven: 'Beter niet op afstand', other: 'Nog niet uitgezocht',
   washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Uitzetten', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
   syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
@@ -30,6 +30,9 @@ const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd'
 /** Used now and then: no answer is normal for these and does not mean that something is broken. */
 const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer', 'oven', 'other']);
 
+/** Someone stopped the program from the screen less than an hour ago. The machine itself then says that it is finished. */
+export const stopped = ({ control, seen }: Device) => control?.last?.action === 'stop' && !!control.last.washing && control.last.status === 'confirmed' && (seen ?? 0) - control.last.at < 3_600_000;
+
 export function status(d: Device): string {
   const guess = d.recognise?.guess;
   if (d.recognise?.recording) return 'Neemt op';
@@ -41,8 +44,9 @@ export function status(d: Device): string {
   if (d.kind === 'grid' && report.power) return report.power.value < 0 ? 'Teruglevering' : 'Afname';
   if ((d.kind === 'boiler' || d.kind === 'heatpump') && report.temperature != null) return degrees(report.temperature);
   if (d.kind === 'lights' && report.rooms) { const lit = report.rooms.filter((r) => r.on).length; return lit ? `${lit} ${lit === 1 ? 'kamer' : 'kamers'} aan` : 'Uit'; }
-  if (report.program) return `Bezig met ${report.program}`;
+  if (report.program && report.activity !== 'ready') return `Bezig met ${report.program}`;
   if (d.kind === 'dishwasher' && report.activity === 'on') return 'Staat klaar';
+  if (report.activity === 'finished' && stopped(d)) return 'Gestopt';
   if (report.mode) return MODES[report.mode];
   if (report.activity) return ACTIVITY[report.activity];
   // a metering plug only knows the power, so conclude no more than that
@@ -70,7 +74,7 @@ export function details(d: Device, state: State): [string, string][] {
   add('Ingesteld', report.target != null && degrees(report.target));
   add('Warmt op', d.kind === 'boiler' && (report.activity === 'off' && d.via === 'Daikin Onecta' ? 'Nee, warm water staat uit' : report.heats && HEATS[report.heats]));
   add('Start vanzelf', report.startsAt != null && moment(report.startsAt, state.now));
-  add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
+  add(report.activity === 'ready' ? 'Duurt' : 'Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
   if (advice && !(d.recognise?.guess?.likely && d.recognise.guess.busy)) {
     const tip = state.plan.tips.find((t) => t.id === advice.id);
     // the start button itself offers the cheaper moment, for the program that was chosen
@@ -85,7 +89,7 @@ export function details(d: Device, state: State): [string, string][] {
   add('Legionellacyclus', d.kind === 'boiler' && 'Regelt de warmtepomp zelf. WattF verandert daar niets aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
-  if (d.control?.start) add('Bedienen', 'Start alleen als iemand het hier bevestigt');
+  if (d.control?.start) add('Bedienen', 'Start en stopt alleen als iemand het hier bevestigt');
   else if (d.kind === 'dishwasher' && !d.control && d.via === 'Home Connect' && !d.simulated) add('Bedienen', 'Starten staat uit. Aanzetten kan op je Mac met npm run meter -- vaatwasser');
   else if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
   else if (d.control && (d.kind === 'airco' || d.kind === 'heatpump' || d.kind === 'boiler')) {

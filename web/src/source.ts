@@ -33,6 +33,12 @@ export async function confirmStart(device: string, program: string, at: number |
   return !res ? 'WattF antwoordt niet. Kijk op de vaatwasser of hij gestart is.' : res.ok ? null : reason(res);
 }
 
+/** Stops the program, or takes back a start that still waits. null when it was sent, otherwise what went wrong. */
+export async function confirmStop(device: string, washing: boolean): Promise<string | null> {
+  const res = await fetch('/api/stop', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device, washing }), signal: AbortSignal.timeout(80_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet. Kijk op de vaatwasser of hij gestopt is.' : res.ok ? null : reason(res);
+}
+
 const reason = async (res: Response) => ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `WattF gaf status ${res.status}.`;
 
 /** The preview chooses from the weather it carries along. WattF itself fetches the weather of the town in its settings. */
