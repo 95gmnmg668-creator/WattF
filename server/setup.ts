@@ -22,6 +22,7 @@ import { startFakeHome, type FakeHome } from './sim/devices.ts';
 import { fetchMarket } from './sources/prices.ts';
 import { fetchWeather } from './sources/weather.ts';
 import { fileTokens, type TokenStore } from './tokens.ts';
+import type { VersionWatch } from './version.ts';
 
 /** Operates only what someone turned on, in data/config.json or in the settings, so by default nothing. */
 function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenStore, log: CommandLog) {
@@ -50,7 +51,7 @@ export interface Running { engine: Engine; fake: FakeHome | null; /** null in th
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
  * connection to any device in your home.
  */
-export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather }, clock, only, awake, mac = new KeepAwake() }: { mac?: KeepAwake; dir?: string; sources?: Sources; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
+export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather }, clock, only, awake, mac = new KeepAwake(), version }: { mac?: KeepAwake; /** Left out in tests: it asks GitHub. */ version?: VersionWatch; dir?: string; sources?: Sources; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
   const own = only ?? loadConfig(dir), demo = !own;
   const engine = new Engine({ demo, settings: new SettingsStore(demo ? null : dir), history: demo ? null : new History(dir), savings: new Savings(demo ? null : dir, (clock ?? Date.now)()), sources, clock });
   const fake = demo ? await startFakeHome(() => engine.house()) : null;
@@ -70,8 +71,9 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
     engine.background = (now) => ({ missed: readings.missedToday(now), mac: mac.possible, awake: mac.on });
   }
   if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
+  if (version) { engine.version = () => version.current; version.start(); }
   await engine.start();
   // a recording that someone started goes on when the phone locks
   hub.start(awake && ((kind) => awake() || !!engine.recogniser?.recording || (settings.current.keepReading && BACKGROUND.has(kind))));
-  return { engine, fake, access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
+  return { engine, fake, access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
 }

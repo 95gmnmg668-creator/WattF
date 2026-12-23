@@ -225,6 +225,8 @@ export interface Settings {
   tipsOff: SkyKind[];
   /** Who empties the dishwasher, or nothing. */
   unloader: string;
+  /** Ids of the devices as someone put them on the screen. Devices that are not in it come last. */
+  deviceOrder: string[];
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
@@ -346,6 +348,9 @@ export interface SourceStatus { id: string; name: string; ok: boolean; at: numbe
 /** `mac`: whether WattF can keep this computer awake. `awake`: whether it does so now. */
 export interface Background { missed: number; mac: boolean; awake: boolean }
 
+/** The version of WattF itself. `newest` is null while nobody knows whether there is a newer one. */
+export interface Version { at: number; newest: boolean | null }
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null } | null;
@@ -385,4 +390,6 @@ export interface State {
   /** There are Daikin devices that WattF can operate, if someone turns that on in the settings. */
   climate: boolean;
   sources: SourceStatus[];
+  /** null when WattF does not know its own version. */
+  version: Version | null;
 }

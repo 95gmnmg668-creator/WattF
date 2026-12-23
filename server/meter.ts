@@ -22,6 +22,7 @@ import { codeLines, serve } from './serve.ts';
 import { startWattf } from './setup.ts';
 import { fileTokens, readJson, writeSafely } from './tokens.ts';
 import { linkTvs, type Tv } from './tvs.ts';
+import { VersionWatch } from './version.ts';
 
 /** Without a screen that asks for this long, WattF reads only what the settings allow. */
 const ASLEEP_AFTER = 120_000;
@@ -78,10 +79,10 @@ export async function knownAircos(boiler: Boiler, dir: string, before: Airco[] =
   }
 }
 
-interface MeterOptions { /** Names of appliances that someone added. */ extra?: string[]; dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null; /** LG televisions. */ tvs?: Tv[] }
+interface MeterOptions { /** Names of appliances that someone added. */ extra?: string[]; dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null; /** LG televisions. */ tvs?: Tv[]; version?: VersionWatch }
 
 /** WattF with the P1 meter, and the dishwasher, the boiler, the lamps and the televisions if someone linked them. A data/config.json with other devices is not used. */
-export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, aircos = [], bridge, extra = [], tvs = [] }: MeterOptions = {}) {
+export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, aircos = [], bridge, extra = [], tvs = [], version }: MeterOptions = {}) {
   let seen = -Infinity;
   const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base, dishwasher.button) } : d));
   const { litres, ...login } = boiler ?? {}, onecta = { type: 'onecta', ...login };
@@ -90,7 +91,7 @@ export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), 
     ...aircos.map(({ gateway, name }, i) => ({ id: `airco-${gateway.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`, kind: 'airco', name: /airco/i.test(name) ? name : `Airco ${name || i + 1}`, link: { ...onecta, part: 'airco', gateway } }))] : [];
   const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...extra.flatMap((name) => ownAppliance(name) ?? []), ...tank, ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : []),
     ...tvs.map(({ name, ...link }, i) => ({ id: `tv-${i + 1}`, kind: 'tv', name, link: { type: 'webos', ...link } }))] });
-  const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
+  const running = await startWattf({ dir, sources, only, version, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
 }
 
@@ -174,7 +175,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tvs = given === 'tv' ? await linkTvs(saved?.tvs ?? [], fileTokens(join(dir, 'tokens.json')), { ask, say: console.log }) : saved?.tvs ?? [];
   const aircos = boiler && await knownAircos(boiler, dir, saved?.aircos);
   writeSafely(file, JSON.stringify({ host, dishwasher, boiler, aircos, lamps: !!bridge, extra, tvs }));
-  const running = await startMeter(host, { dishwasher, boiler, aircos, bridge, extra, tvs });
+  const running = await startMeter(host, { dishwasher, boiler, aircos, bridge, extra, tvs, version: new VersionWatch() });
   const others = [dishwasher && 'je vaatwasser via Home Connect op internet', boiler && `je boiler${aircos?.length ? ', airco’s' : ''} en verwarming via Daikin op internet`, bridge && 'je lampen', tvs.length > 0 && 'je LG-tv’s'].filter((o) => !!o);
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
     `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Prijzen en weer komen van internet.`,

@@ -19,6 +19,10 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
   await expect(page.locator('[data-band="zeer-duur"]').first()).toBeAttached();
 });
 
+test('says at the bottom left which version this is', async ({ page }) => {
+  await expect(page.locator('.source')).toContainText(/Versie \d+ [a-z]+ \d\d:\d\d/);
+});
+
 test('turns around on a sunny day', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByRole('heading', { name: 'Zet nu alles aan. Je hebt zon over.' })).toBeVisible();
@@ -109,7 +113,7 @@ test('names a room after a person', async ({ page }) => {
 
 test('lists every device, and says what is unknown', async ({ page }) => {
   await go(page, 'Apparaten');
-  await expect(page.locator('.list button')).toHaveCount(20);
+  await expect(page.locator('.list .item')).toHaveCount(20);
   await page.getByRole('button', { name: /^Airfryer/ }).click();
   await expect(page.locator('.detail')).toContainText('Niet gekoppeld');
   await page.getByRole('button', { name: /^Vaatwasser/ }).click();

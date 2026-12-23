@@ -8,7 +8,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 - WattF vraagt alleen gegevens op. Het verandert niets aan de meter, start de vaatwasser alleen als jij dat aanzet en op het scherm bevestigt, en laat de boiler, verwarming en airco's met rust, tot je [bedienen](#daikin-bedienen) zelf aanzet. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt. Een [LG-tv](#je-lg-tvs-erbij) gaat alleen uit na een tik, en alleen als je dat bij het koppelen toestaat.
 - De meter en wat je via Daikin koppelt, leest WattF ook als er geen scherm openstaat. Dat staat bij Instellingen onder **Blijven lezen** en is daar uit te zetten. Dan stopt het lezen twee minuten nadat het laatste scherm dicht is. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt dan nog door tot hij klaar is.
 - De vaatwasser, de lampen en de tv's leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
-- Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
+- Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet. Eén keer per uur vraagt WattF aan GitHub of er een nieuwere versie is. Daarbij gaat niets over je huis mee.
 - Het scherm opent alleen op je Mac en op je eigen netwerk. Een ander toestel moet eerst één keer een code invullen.
 
 ## Eén keer klaarzetten
@@ -176,6 +176,8 @@ Dit is nog niet op een echte Mac geprobeerd.
 | De schermen Prijzen en Instellingen | De agendabalk. Die heeft nog geen echte agenda |
 
 ## Bijwerken
+
+Linksonder op het scherm Nu staat welke versie je hebt, met de dag en tijd waarop die is gemaakt. Staat er *er is een nieuwere*, dan kun je bijwerken. Staat er alleen de versie, dan kon WattF het nog niet nakijken.
 
 Je metingen en het IP-adres staan in de map `data`. Die neem je mee.
 

@@ -11,7 +11,7 @@ import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Background, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
@@ -90,6 +90,8 @@ export class Engine {
   finish: FinishWatch | null = null;
   /** Reading on while no screen is open, when that is a choice. */
   background: ((now: number) => Background) | null = null;
+  /** Which version of WattF this is. */
+  version: () => Version | null = () => null;
   private momentFor: Moment = () => null;
   private cheaperFor: Cheaper = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
@@ -401,7 +403,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: Object.values(this.status)
+      sources: Object.values(this.status), version: this.version()
     };
   }
 
