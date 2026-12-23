@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { moodOf } from '../../shared/dishes.ts';
-import { ago, at, capital, clock, euro, lasting, list, moment, period } from '../../shared/format.ts';
+import { ago, at, capital, clock, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Outside } from '../../shared/outside.ts';
 import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
@@ -138,7 +138,7 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
         {!finish && praised && <div className="finish" role="status"><Face mood="trots" /><p>{praise(state.settings.unloader)}</p></div>}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
       </div>}
-      <p className="source">{source(state)}</p>
+      <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
     </div>
   );
 }
