@@ -1,4 +1,6 @@
 import type { WeatherNote } from './outside.ts';
+import type { NiceDay } from './nice.ts';
+import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
@@ -167,6 +169,8 @@ export interface WeatherHour {
   gusts?: number;
   /** How far someone can see, in metres. */
   sight?: number;
+  /** Relative humidity in percent. */
+  humidity?: number;
   isDay: boolean;
 }
 
@@ -191,6 +195,8 @@ export interface Settings {
   keepAwake: boolean;
   /** Someone may operate what is linked through Daikin. */
   operateDaikin: boolean;
+  /** Tips about the weather that someone does not want to see. */
+  tipsOff: SkyKind[];
   /** Who empties the dishwasher, or nothing. */
   unloader: string;
   /** Person per room id. */
@@ -327,6 +333,9 @@ export interface State {
   outlook: WeatherHour[];
   /** Rain and bad weather ahead, the most important first. */
   outside: WeatherNote[];
+  /** What to do because of the weather, the most urgent first. */
+  sky: SkyTip[];
+  nice: NiceDay | null;
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;

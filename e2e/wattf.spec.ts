@@ -4,7 +4,7 @@ const go = (page: Page, name: string) => page.getByRole('navigation').getByRole(
 const day = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 test.beforeEach(async ({ page, request }) => {
-  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, dishwasherReady: 7, dishwasherNight: false, roomNames: {} } });
+  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, dishwasherReady: 7, dishwasherNight: false, tipsOff: [], roomNames: {} } });
   await request.put('/api/demo', { data: { day: null, hour: null } });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -22,6 +22,7 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
 test('turns around on a sunny day', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByRole('heading', { name: 'Zet nu alles aan. Je hebt zon over.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Helaas' }).click();
   await expect(page.locator('.versus').first()).toContainText('Gratis');
 });
 
@@ -364,4 +365,60 @@ test('starts the dishwasher only after a second tap', async ({ page }) => {
   await expect(page.locator('.detail').getByText('Bezig met Eco')).toBeVisible();
   await expect(page.locator('.start')).toHaveCount(0);
   expect(started).toEqual([{ device: 'dishwasher', program: 'eco', at: null }]);
+});
+
+test('shows a tip about the weather, and leaves it out when someone does not want it', async ({ page }) => {
+  await day(page, 'Regen');
+  await page.locator('.demobar').getByRole('slider').fill('17.5');
+  await expect(page.getByRole('heading', { name: 'Doe je ramen dicht.' })).toBeVisible();
+  await go(page, 'Instellingen');
+  await page.getByRole('group', { name: 'Weertips' }).getByRole('button', { name: 'Ramen dicht' }).click();
+  await expect(page.getByRole('group', { name: 'Weertips' }).getByRole('button', { name: 'Ramen dicht' })).toHaveAttribute('aria-pressed', 'false');
+  await go(page, 'Nu');
+  await expect(page.getByRole('heading', { name: 'Doe je ramen dicht.' })).toHaveCount(0);
+});
+
+test('tells that the laundry can go outside once the washing machine is done', async ({ page }) => {
+  await day(page, 'Gewone dag');
+  await expect(page.getByRole('heading', { name: /buiten/ })).toHaveCount(0);
+  await page.locator('.demobar').getByRole('slider').fill('9.5');
+  await expect(page.getByRole('heading', { name: 'Je was kan straks naar buiten.' })).toBeVisible();
+  await page.locator('.demobar').getByRole('slider').fill('11');
+  await expect(page.getByRole('heading', { name: 'Hang je was buiten.' })).toBeVisible();
+});
+
+test('loads a newer version of the screen by itself, but not while someone is busy', async ({ page }) => {
+  let version = 'oud', loads = 0;
+  page.on('load', () => loads++);
+  await page.clock.install();
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'x-wattf-version': version } });
+  });
+  const later = async (seconds: number) => { for (let i = 0; i < seconds; i += 5) { const answer = page.waitForResponse('**/api/state'); await page.clock.runFor(5100); await answer; } };
+  await page.reload();
+  await expect(page.getByRole('heading')).toBeVisible();
+  loads = 0;
+  version = 'nieuw';
+  await go(page, 'Instellingen');
+  await page.getByLabel('Energiecontract').focus();
+  await later(80);
+  expect(loads).toBe(0);
+  await page.getByLabel('Energiecontract').blur();
+  await later(5);
+  await expect.poll(() => loads).toBe(1);
+  // and only once
+  await expect(page.getByRole('heading')).toBeVisible();
+  await later(80);
+  expect(loads).toBe(1);
+});
+
+test('winks on a day that is too nice to stay inside, until someone taps it away', async ({ page }) => {
+  await day(page, 'Veel zon');
+  await expect(page.getByText('Strandweer. Of moet je weer werken?')).toBeVisible();
+  await page.getByRole('button', { name: 'Helaas' }).click();
+  await expect(page.getByText('Strandweer.')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.dial .time')).toBeVisible();
+  await expect(page.getByText('Strandweer.')).toHaveCount(0);
 });

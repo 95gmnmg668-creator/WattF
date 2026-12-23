@@ -20,3 +20,23 @@ Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/do
 Gladheid door bevriezing van een natte weg staat er niet bij. Daarvoor is de temperatuur van de weg nodig, en die geeft de bron niet.
 
 In de tekening zie je motregen, regen en harde regen aan de druppels, en harde wind en storm aan de windvlagen en de bomen.
+
+## Tips door het weer
+
+Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. Ramen dicht en eerder vertrekken gaan voor, daarna de was. Elke tip is uit te zetten bij Instellingen, Weertips. Een tip die geld bespaart, verschijnt pas vanaf € 0,10. WattF bedient hier niets voor.
+
+| Tip | Wanneer |
+|---|---|
+| Was buiten | De wasmachine draait of is hooguit drie uur klaar, en de was droogt voordat het gaat regenen, hard waait of donker wordt |
+| Zon op komst | Vanaf 13:00, als de prijzen van morgen bekend zijn, er morgen minstens twee uur veel zon is (350 W/m²) en wassen dan goedkoper is |
+| Kou op komst | Vanaf 12:00, als het morgen gemiddeld minstens 3 graden kouder is en hooguit 8 graden, en er een warmtepomp is |
+| Ramen dicht | Drie uur voor stormachtige wind, zware windstoten, onweer of harde regen |
+| Vertrek | Bij een afspraak binnen twee uur, als het onderweg regent of glad of mistig is. De agenda is nog verzonnen |
+
+**Mooi weer.** Een knipoog zonder bedrag, één keer per dag weg te tikken. Hij komt tussen 8 en 21 uur, als het van 11 tot 17 uur steeds 23 tot 33 graden is, droog, zonnig en met minder dan windkracht 5. Op donderdag en vrijdag gaat hij over het hele weekend, in het weekend over het strand en doordeweeks over werken. De grenzen zijn een eigen keuze. WattF kent geen vrije dagen of roosters.
+
+**De was.** Hoe snel water verdampt, volgt uit temperatuur, luchtvochtigheid, wind en zon, met de formule van Penman zoals Shuttleworth die in 1993 opschreef voor open water. De wind in een tuin telt voor de helft van de verwachting. Dat een volle waslijn droog is na 1 mm verdamping is een eigen schatting, niet gemeten. De besparing is wat de droger op dat moment zou kosten. Met zonnepanelen is dat op een zonnige dag vaak bijna niets, en dan verschijnt de tip niet.
+
+Of de wasmachine klaar is, komt uit het [herkennen](herkennen.md) via de meter, dus alleen als hij is opgenomen en de herkenning zeker genoeg is. Zonder bekende eindtijd rekent WattF met twee uur.
+
+**De kou.** Het bedrag komt uit een gemiddeld huis met een warmtepomp, niet uit je eigen verbruik.

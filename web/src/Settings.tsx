@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
 import { PLACES } from '../../shared/places.ts';
+import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import type { Settings, State } from '../../shared/types.ts';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
 
+const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', leave: 'Vertrek', nice: 'Mooi weer' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example }: { state: State; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
@@ -55,6 +57,11 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
       </Row>
       <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen. De startknop doet dat altijd, want die bevestig je zelf.">
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
+      </Row>
+      <Row name="Weertips" note="Tik een tip uit die je niet wilt zien. De regel met het weer blijft staan.">
+        <div className="choice several" role="group" aria-label="Weertips">
+          {SKY_TIPS.map((id) => <button key={id} type="button" aria-pressed={!s.tipsOff.includes(id)} onClick={() => change({ tipsOff: s.tipsOff.includes(id) ? s.tipsOff.filter((x) => x !== id) : [...s.tipsOff, id] })}>{TIPS[id]}</button>)}
+        </div>
       </Row>
       {state.devices.some((d) => d.kind === 'dishwasher' && !d.simulated && d.availability !== 'unlinked') && (
         <Row name="Wie ruimt de vaatwasser uit?" note="Staat bij de melding op Nu, en krijgt een compliment na het uitruimen. De naam blijft op je eigen computer. Leeg laten mag.">
