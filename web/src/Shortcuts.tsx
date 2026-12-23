@@ -9,6 +9,7 @@ import { look } from './Downstairs.tsx';
 import { confirmStart, look as lookAt } from './source.ts';
 import { stops } from './Stop.tsx';
 import { going, waits } from './Toggle.tsx';
+import { useUpright } from './upright.ts';
 
 const ICONS: Record<Shortcut['kind'], string> = {
   lamps: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.1 1.4 1.1 2.3h5.2c0-.9.4-1.7 1.1-2.3A6 6 0 0 0 12 3z',
@@ -88,9 +89,9 @@ function DishwasherCircle({ of: { device, kind, name }, state, say, open, refres
   return <Circle kind={kind} label={ready ? `Start ${name.toLowerCase()} op Auto met Extra droog` : name} on={null} busy={busy || sent} able={device.availability === 'live'} state={ready ? 'asks' : undefined} word={ready ? 'start?' : undefined} tap={() => void (ready ? start(ready) : see())} />;
 }
 
-/** The round buttons on the first screen, for what someone does every day. */
+/** The round buttons on the first screen, for what someone does every day. On a narrow screen they wait behind three dots, so that the drawing stays free. */
 export function Shortcuts({ state, lamp, climate, open, refresh }: { state: State; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; open: (device: string) => void; refresh: () => void }) {
-  const [said, say] = useState<string | null>(null), [closed, close] = useState<string | null>(null), shown = chosen(state.devices, state.settings, state.now);
+  const [said, say] = useState<string | null>(null), [closed, close] = useState<string | null>(null), [unfolded, unfold] = useState(false), narrow = useUpright(), shown = chosen(state.devices, state.settings, state.now);
   useEffect(() => {
     if (!said) return;
     const forget = setTimeout(() => say(null), ARMED);
@@ -100,11 +101,12 @@ export function Shortcuts({ state, lamp, climate, open, refresh }: { state: Stat
   const failed = shown.map(({ kind, device }) => wrong(kind === 'lamps' ? device.control!.failed?.find((c) => c.part === DOWNSTAIRS) : device.control!.last, state.now)).find((c) => c && c.id !== closed);
   const text = said ?? (failed ? `Niet gelukt. ${failed.reason}.` : null);
   return (
-    <div className="shortcuts" role="group" aria-label="Snel bedienen">
-      {shown.map((s) => {
+    <div className="shortcuts">
+      {narrow && <button type="button" className="dots" aria-label="Snel bedienen" aria-expanded={unfolded} onClick={() => { unfold(!unfolded); say(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></button>}
+      {(!narrow || unfolded) && <div className="circles" role="group" aria-label="Snel bedienen">{shown.map((s) => {
         const tell = { of: s, state, say, open };
         return s.kind === 'lamps' ? <LampsCircle key={s.id} {...tell} set={lamp} /> : s.kind === 'airco' ? <AircoCircle key={s.id} {...tell} several={shown.filter((x) => x.kind === 'airco').length > 1} set={climate} /> : <DishwasherCircle key={s.id} {...tell} refresh={refresh} />;
-      })}
+      })}</div>}
       <div role="status">{text && <p onClick={() => { if (said) say(null); else if (failed) close(failed.id); }}>{text}</p>}</div>
     </div>
   );

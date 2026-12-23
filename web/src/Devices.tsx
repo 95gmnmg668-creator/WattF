@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { watts } from '../../shared/format.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
@@ -13,10 +13,9 @@ import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
 import { details, power, status, stopped } from './deviceText.ts';
 import { going, Toggle, waits } from './Toggle.tsx';
+import { useUpright } from './upright.ts';
 import { useSort } from './useSort.ts';
 
-const upright = matchMedia('(max-aspect-ratio: 1/1)');
-const onTurn = (changed: () => void) => { upright.addEventListener('change', changed); return () => upright.removeEventListener('change', changed); };
 
 type Switch = (device: string, lamp: string, on: boolean) => Promise<void>;
 type Off = (device: string) => Promise<void>;
@@ -24,7 +23,7 @@ type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
 export function Devices({ state, id, open, change, learn, lamp, climate, boost, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
-  const phone = useSyncExternalStore(onTurn, () => upright.matches);
+  const phone = useUpright();
   // the new order shows at once, also while WattF is still saving it
   const [placed, setPlaced] = useState<string[] | null>(null), saving = useRef(0), list = useRef<HTMLDivElement>(null);
   const order = placed ?? state.settings.deviceOrder, { operate, look } = split(arrange(state.devices, order)), devices = [...operate, ...look];

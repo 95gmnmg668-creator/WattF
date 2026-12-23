@@ -28,11 +28,15 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     });
     const server = createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked);
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-    const go = (to: string) => page.getByRole('navigation').getByRole('button', { name: to, exact: true }).click(), row = page.getByRole('group', { name: 'Snel bedienen' }), said = row.getByRole('status');
+    const go = (to: string) => page.getByRole('navigation').getByRole('button', { name: to, exact: true }).click(), row = page.getByRole('group', { name: 'Snel bedienen' }), said = page.locator('.shortcuts').getByRole('status');
+    // on a phone the circles wait behind three dots
+    const unfold = async () => { if (name === 'phone') await page.getByRole('button', { name: 'Snel bedienen' }).click({ timeout: 15_000 }); };
     const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rondjes-${name}-${what}.png` }); };
     try {
       await page.setViewportSize({ width, height });
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+      if (name === 'phone') { await expect(page.getByRole('button', { name: 'Snel bedienen' })).toBeVisible({ timeout: 15_000 }); await expect(row).toHaveCount(0); await shot('dicht'); }
+      await unfold();
       await expect(row.getByRole('switch', { name: 'Lampen beneden' })).toBeChecked({ timeout: 15_000 });
       // without the setting for the Daikin there is nothing to operate
       await expect(row.getByRole('button').or(row.getByRole('switch'))).toHaveCount(2);
@@ -47,6 +51,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       const season = page.getByRole('group', { name: 'Airco aanzetten' });
       await season.getByRole('button', { name: 'Koelen' }).click();
       await go('Nu');
+      await unfold();
 
       const airco = row.getByRole('switch', { name: 'Airco Woonkamer' });
       await expect(airco).not.toBeChecked();
@@ -86,18 +91,20 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await go('Instellingen');
       await when('Airco Zolder', 'Altijd').click();
       await go('Nu');
+      await unfold();
       await expect(row.locator('button')).toHaveCount(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toContainText('onder');
       await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toContainText('boven');
       // below the drawing, so nothing stands in front of the house
-      if (name === 'phone') expect(await page.evaluate(() => document.querySelector('.shortcuts button')!.getBoundingClientRect().top - document.querySelector('.dial')!.getBoundingClientRect().bottom)).toBeGreaterThan(40);
+      if (name === 'phone') expect(await page.evaluate(() => document.querySelector('.circles button')!.getBoundingClientRect().top - document.querySelector('.dial')!.getBoundingClientRect().bottom)).toBeGreaterThan(40);
       await shot('vier');
       await go('Instellingen');
       await choice.getByRole('switch', { name: 'Vaatwasser' }).click();
       await when('Airco Woonkamer', 'Uit').click();
       await when('Airco Zolder', 'Altijd').click();
       await go('Nu');
+      await unfold();
       await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toBeVisible();
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toHaveCount(0);
       await expect(row.getByRole('button', { name: /vaatwasser/i })).toHaveCount(0);

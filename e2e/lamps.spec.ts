@@ -141,6 +141,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     try {
       await page.setViewportSize({ width, height });
       await page.goto(url);
+      const unfold = async () => { if (name === 'phone') await page.getByRole('button', { name: 'Snel bedienen' }).click({ timeout: 15_000 }); };
+      await unfold();
       // the first time someone says once which rooms are downstairs
       await page.getByRole('button', { name: 'Lampen beneden, kies eerst de kamers' }).click({ timeout: 15_000 });
       await page.getByRole('button', { name: 'Kies wat beneden is' }).click();
@@ -151,6 +153,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(page.getByRole('button', { name: 'Zet beneden uit' })).toBeEnabled();
       await shot('lampen');
       await page.getByRole('navigation').getByRole('button', { name: 'Nu', exact: true }).click();
+      await unfold();
       const widget = page.getByRole('switch', { name: 'Lampen beneden' });
       await expect(widget).toBeChecked();
       await shot('aan');
