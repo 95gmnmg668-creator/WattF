@@ -137,6 +137,8 @@ export type StartLook = { obstacle: string } | {
   suggested: string;
   /** Id of the program for a cheaper moment at night, as long as nobody picked one. */
   tonight: string | null;
+  /** Id of Auto with extra dry, for who wants no choice. null when the machine cannot do that now. */
+  quick: string | null;
   /** Name of the program that is on the machine now. */
   machine: string | null;
 };
@@ -231,6 +233,8 @@ export interface Settings {
   deviceOrder: string[];
   /** Ids of the rooms with lamps that are downstairs, or null as long as nobody picked them. */
   downstairs: string[] | null;
+  /** Which round buttons stand on the first screen, or null as long as nobody chose. */
+  shortcuts: string[] | null;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }

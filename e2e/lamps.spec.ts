@@ -142,7 +142,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.setViewportSize({ width, height });
       await page.goto(url);
       // the first time someone says once which rooms are downstairs
-      await page.getByRole('button', { name: 'Beneden Kies de kamers' }).click({ timeout: 15_000 });
+      await page.getByRole('button', { name: 'Lampen beneden, kies eerst de kamers' }).click({ timeout: 15_000 });
       await page.getByRole('button', { name: 'Kies wat beneden is' }).click();
       await expect(page.getByRole('checkbox', { name: 'Tuin' })).toHaveCount(0);
       for (const room of ['Keuken', 'Hal', 'Eetkamer', 'Bijkeuken']) await page.getByRole('checkbox', { name: room, exact: true }).check();
@@ -152,21 +152,21 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('lampen');
       await page.getByRole('navigation').getByRole('button', { name: 'Nu', exact: true }).click();
       const widget = page.getByRole('switch', { name: 'Lampen beneden' });
-      await expect(widget).toContainText('6 lampen aan');
+      await expect(widget).toBeChecked();
       await shot('aan');
       await widget.click();
       await expect(widget).not.toBeChecked({ timeout: 500 });
       await settled(page);
-      await expect(widget).toContainText('Uit');
+      await expect(widget).not.toBeChecked();
       expect(burning()).toEqual(['Ezel', 'Terras']);
       await shot('uit');
       await widget.click();
       await settled(page);
-      await expect(widget).toContainText('6 lampen aan');
+      await expect(widget).toBeChecked();
       expect(burning()).toEqual(before);
       bridge.onSwitch = 'error';
       await widget.click();
-      await expect(widget).toContainText('Niet gelukt', { timeout: 10_000 });
+      await expect(page.locator('.shortcuts [role=status]')).toContainText('Niet gelukt', { timeout: 10_000 });
       await expect(widget).toBeChecked();
     } finally { await close(); }
   });

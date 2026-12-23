@@ -4,6 +4,7 @@ import { EXTREME } from '../../shared/plan.ts';
 import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
+import { chosen, MOST, possible } from '../../shared/shortcuts.ts';
 import type { Settings, State } from '../../shared/types.ts';
 import { CalendarRow } from './CalendarRow.tsx';
 import { Choice } from './Choice.tsx';
@@ -14,7 +15,7 @@ const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op koms
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
-  const { settings: s, contract, demo } = state;
+  const { settings: s, contract, demo } = state, round = possible(state.devices), shown = chosen(state.devices, s.shortcuts).map((x) => x.id);
   return (
     <div className="settings">
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
@@ -59,6 +60,13 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen. De startknop doet dat altijd, want die bevestig je zelf.">
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
+      {round.length > 0 && (
+        <Row name="Knoppen op Nu" note={`Kies er hooguit ${MOST}. De vaatwasser start met twee tikken, altijd op Auto met Extra droog.`}>
+          <div className="choice several" role="group" aria-label="Knoppen op Nu">
+            {round.map(({ id, name }) => <button key={id} type="button" aria-pressed={shown.includes(id)} disabled={!shown.includes(id) && shown.length >= MOST} onClick={() => change({ shortcuts: shown.includes(id) ? shown.filter((x) => x !== id) : [...shown, id] })}>{name}</button>)}
+          </div>
+        </Row>
+      )}
       <Row name="Weertips" note="Tik een tip uit die je niet wilt zien. De regel met het weer blijft staan.">
         <div className="choice several" role="group" aria-label="Weertips">
           {SKY_TIPS.map((id) => <button key={id} type="button" aria-pressed={!s.tipsOff.includes(id)} onClick={() => change({ tipsOff: s.tipsOff.includes(id) ? s.tipsOff.filter((x) => x !== id) : [...s.tipsOff, id] })}>{TIPS[id]}</button>)}

@@ -11,7 +11,8 @@ import { CommandLog } from '../server/control/log.ts';
 import { checkBridge, tryLamp } from '../server/lamps.ts';
 import { startWattf } from '../server/setup.ts';
 import { downstairs, isOutside } from '../shared/lights.ts';
-import type { LampGroup } from '../shared/types.ts';
+import { chosen } from '../shared/shortcuts.ts';
+import type { Device, LampGroup } from '../shared/types.ts';
 import { startBridge } from './bridge.ts';
 
 const open: { close(): void }[] = [];
@@ -206,5 +207,23 @@ describe('on the screen', () => {
     const { b, tap } = await app(true);
     expect(await Promise.all([tap({ device: 'lights', lamp: 'a', on: false }), tap({ device: 'lights', lamp: 'b', on: true })])).toEqual([200, 200]);
     expect(b.lamps.slice(0, 2).map((l) => l.on)).toEqual([false, true]);
+  });
+});
+
+describe('the round buttons', () => {
+  const device = (id: string, kind: Device['kind'], name: string, more: Partial<Device> = {}): Device => ({ id, kind, name, via: '', availability: 'live', simulated: false, seen: 1, problem: null, report: {}, control: { last: null }, ...more });
+  const group = (id: string): LampGroup => ({ id, name: id, type: 'room', lamps: [id] });
+  const all = [device('zolder', 'airco', 'Airco Zolder'), device('kamer', 'airco', 'Airco Woonkamer'), device('vaat', 'dishwasher', 'Vaatwasser', { control: { last: null, start: true } }), device('licht', 'lights', 'Verlichting', { report: { lamps: [], groups: [group('a'), group('b')] } })];
+  const ids = (devices: Device[], picked: string[] | null) => chosen(devices, picked).map((s) => s.id);
+  it('starts with what is downstairs, and shows no more than three', () => {
+    expect(ids(all, null)).toEqual(['downstairs', 'vaat', 'kamer']);
+    expect(ids(all, ['zolder', 'vaat'])).toEqual(['vaat', 'zolder']);
+    expect(ids(all, ['downstairs', 'vaat', 'zolder', 'kamer'])).toHaveLength(3);
+    expect(ids(all, [])).toEqual([]);
+  });
+  it('does not guess between air conditioners, and offers only what someone may operate', () => {
+    expect(ids([all[0]!, device('gang', 'airco', 'Airco Gang')], null)).toEqual([]);
+    expect(ids([all[0]!], null)).toEqual(['zolder']);
+    expect(ids(all.map((d) => ({ ...d, control: undefined })), null)).toEqual([]);
   });
 });

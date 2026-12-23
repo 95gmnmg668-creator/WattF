@@ -1,6 +1,4 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -20,63 +18,13 @@ import { startWattf } from '../server/setup.ts';
 import { memoryTokens } from '../server/tokens.ts';
 import type { Device, StartLook, State } from '../shared/types.ts';
 import { MIDNIGHT, at, market, weather } from './helpers.ts';
+import { startMachine } from './machine.ts';
 
 const MINUTE = 60_000;
-const open: Server[] = [];
-afterEach(() => { for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); } vi.restoreAllMocks(); });
+const open: { close(): void }[] = [];
+afterEach(() => { for (const s of open.splice(0)) s.close(); vi.restoreAllMocks(); });
 
-const text = async (req: IncomingMessage) => { let body = ''; for await (const part of req) body += String(part); return body; };
-
-/** An imitated Bosch dishwasher that remembers its state, as far as the documentation describes it. */
-async function machine() {
-  const m = {
-    state: 'Ready', door: 'Closed', allowed: true, local: false, program: 'Dishcare.Dishwasher.Program.Eco50' as string | null, longest: 86_400, seconds: 4 * 3600,
-    /** A delay that someone set on the machine before, and what it does now. */
-    kept: 0, delay: 0, extras: [] as string[],
-    /** The programs it offers, each with its extra options. */
-    offers: { Eco50: ['ExtraDry', 'HalfLoad'], Auto2: ['ExtraDry', 'HalfLoad', 'VarioSpeedPlus'], Kurz60: [], Intensiv70: ['ExtraDry'], MachineCare: [] } as Record<string, string[]>, broken: '', asked: [] as string[],
-    /** How it answers a start: do it, refuse it with a status, do it without an answer, or stay silent and do nothing. */
-    onStop: 'do' as 'do' | number | 'lose answer' | 'ignore', /** How many answers it says that it is still stopping. */ pumping: 0,
-    onStart: 'do' as 'do' | number | 'lose answer' | 'ignore', writes: [] as { method: string; path: string; body: unknown }[], reads: 0, scopes: [] as string[], base: ''
-  };
-  const server = createServer((req, res) => { void (async () => {
-    const path = decodeURIComponent(req.url!), body = await text(req);
-    const send = (data: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data)); };
-    if (path.startsWith('/security')) {
-      const form = new URLSearchParams(body);
-      if (form.has('scope')) m.scopes.push(form.get('scope')!);
-      return send(path.includes('device_authorization') ? { device_code: 'd', user_code: 'ABCD', verification_uri: 'https://voorbeeld.test', expires_in: 300, interval: 0 } : { access_token: 'a', refresh_token: 'r', expires_in: 86_400 });
-    }
-    if (req.method !== 'GET') {
-      m.writes.push({ method: req.method!, path, body: body ? JSON.parse(body) : null });
-      if (req.method === 'DELETE') {
-        if (typeof m.onStop === 'number') return send({ error: {} }, m.onStop);
-        if (m.onStop !== 'ignore') m.state = m.state === 'Run' ? 'Aborting' : 'Ready';
-        return m.onStop === 'do' ? res.writeHead(204).end() : req.socket.destroy();
-      }
-      if (typeof m.onStart === 'number') return send({ error: {} }, m.onStart);
-      const options = (JSON.parse(body) as { data: { options: { key: string; value: number }[] } }).data.options;
-      // a real machine falls back on the delay it still had
-      if (m.onStart !== 'ignore') { m.delay = options.find((o) => o.key.endsWith('StartInRelative'))?.value ?? m.kept; m.state = m.delay ? 'DelayedStart' : 'Run'; }
-      return m.onStart === 'do' ? res.writeHead(204).end() : req.socket.destroy();
-    }
-    m.reads++; m.asked.push(path.split('/VOORBEELD-1')[1] ?? path);
-    if (path.endsWith('/status') && m.state === 'Aborting' && m.pumping-- <= 0) m.state = 'Finished';
-    if (path.endsWith('/status')) return send({ data: { status: [
-      { key: 'BSH.Common.Status.OperationState', value: `BSH.Common.EnumType.OperationState.${m.state}` }, { key: 'BSH.Common.Status.DoorState', value: `BSH.Common.EnumType.DoorState.${m.door}` },
-      { key: 'BSH.Common.Status.RemoteControlStartAllowed', value: m.allowed }, { key: 'BSH.Common.Status.RemoteControlActive', value: true }, { key: 'BSH.Common.Status.LocalControlActive', value: m.local }
-    ] } });
-    if (path.endsWith('/programs/available')) return send({ data: { programs: Object.keys(m.offers).map((key) => ({ key: `Dishcare.Dishwasher.Program.${key}`, constraints: { execution: 'selectandstart' } })) } });
-    if (m.broken && path.endsWith(m.broken)) return send({ error: {} }, 409);
-    if (path.includes('/programs/available/')) return send({ data: { key: m.program, options: m.longest ? [{ key: 'BSH.Common.Option.StartInRelative', constraints: { min: 0, max: m.longest, stepsize: 60 } }, ...(m.offers[path.split('.').at(-1)!] ?? []).map((o) => ({ key: `Dishcare.Dishwasher.Option.${o}` }))] : [] } });
-    if (path.includes('/programs/')) return m.program ? send({ data: { key: m.program, options: [{ key: 'BSH.Common.Option.RemainingProgramTime', value: m.seconds }, { key: 'BSH.Common.Option.StartInRelative', value: m.delay }, ...m.extras.map((key) => ({ key, value: true }))] } }) : send({ error: {} }, 404);
-    return send({ data: { homeappliances: [{ haId: 'VOORBEELD-1', type: 'Dishwasher', connected: true }] } });
-  })(); });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  open.push(server);
-  m.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return m;
-}
+const machine = async () => { const m = await startMachine(); open.push(m); return m; };
 
 const loggedIn = () => memoryTokens({ homeconnect: { access: 'a', refresh: 'r', expires: Date.now() + 86_400_000 } });
 
@@ -273,6 +221,17 @@ describe('the start button on the screen', () => {
     expect(m.state).toBe('Run');
     expect(last()!.status).toBe('confirmed');
   });
+  it('knows Auto with only extra dry for the round button, also at night and whatever else is set on the machine', async () => {
+    const { m, b, finished } = await button();
+    m.extras = ['Dishcare.Dishwasher.Option.HalfLoad'];
+    const seen = await b.look() as Extract<StartLook, { obstacle: null }>;
+    await b.start(seen.quick!, null);
+    await finished;
+    expect((m.writes[0]!.body as { data: { key: string; options: { key: string }[] } }).data).toMatchObject({ key: 'Dishcare.Dishwasher.Program.Auto2', options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry' }, { key: 'BSH.Common.Option.StartInRelative' }] });
+    const without = await button();
+    without.m.offers = { Eco50: ['ExtraDry'], Auto2: [] };
+    expect(await without.b.look()).toMatchObject({ quick: null });
+  });
   it('offers a cheaper moment that the machine can wait for', async () => {
     const { m, b, look, finished, last } = await button(() => ({ at: at(13), gain: 0.2 }));
     const seen = await look();
@@ -321,7 +280,7 @@ describe('the start button on the screen', () => {
     m.onStart = 'do';
     expect((await b.start(program, null)).status).toBe('sent');
     const gone = await button();
-    for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); }
+    for (const s of open.splice(0)) s.close();
     await expect(gone.b.look()).rejects.toThrow('antwoordt niet');
   });
   it('proposes Eco at night and Auto by day, and takes another one after a tap', async () => {

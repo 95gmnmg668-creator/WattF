@@ -18,9 +18,16 @@ Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan d
 
 Kies één keer bij **Verlichting** welke kamers beneden zijn. Heb je in de Hue-app een zone die Beneden heet, dan neemt WattF die over. De keuze blijft op je Mac, in de map `data`.
 
-Daarna staat er op het scherm **Nu** een knop voor alle lampen beneden, en ook bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
+Daarna staat er op het scherm **Nu** een rond knopje met een lampje voor alle lampen beneden. Licht betekent aan, doorzichtig betekent uit. Dezelfde knop staat bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
 
 Kamers die in de Hue-app buiten zijn, zoals een tuin of terras, doen nooit mee.
+
+### De ronde knopjes op Nu
+
+Naast de lampen kunnen er knopjes staan voor de vaatwasser en een airco, hooguit drie samen. Kies ze bij **Instellingen**, **Knoppen op Nu**.
+
+- **Vaatwasser**: de eerste tik kijkt of hij kan starten en zegt anders wat er mist. Pas de tweede tik start, altijd op Auto met Extra droog. Tik je binnen tien seconden niet nog eens, dan gebeurt er niets. Loopt hij, dan staat de resterende tijd in het knopje en opent een tik het apparaat.
+- **Airco**: aan en uit, met de stand die hij het laatst had. Dit knopje is er alleen als **Daikin bedienen** aanstaat.
 
 WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
 
