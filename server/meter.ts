@@ -23,10 +23,13 @@ export async function checkMeter(host: string) {
   if (product_type !== 'HWE-P1') throw new Error('op dit adres zit geen P1-meter');
 }
 
-/** WattF with the P1 meter as its only device. A data/config.json with other devices is not used. */
+/** When these run is a choice, so WattF can say when to wait. They have no link: nothing is read from them. */
+const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }];
+
+/** WattF with the P1 meter as the only device it reads. A data/config.json with other devices is not used. */
 export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now }: { dir?: string; sources?: Sources; now?: () => number } = {}) {
   let seen = -Infinity;
-  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }] });
+  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...HOUSEHOLD] });
   const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
 }

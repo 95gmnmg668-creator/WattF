@@ -32,6 +32,8 @@ function advice({ plan }: State): string {
   if (!plan.ring.length) return 'Ik kan je nu geen advies geven.';
   if (plan.mood === 'wait') return `Wacht met je ${list(plan.group.names)}.`;
   if (plan.mood === 'use') return 'Zet nu alles aan. Je hebt zon over.';
+  // without any device to wait for, a peak is still a peak
+  if (plan.peak?.active && !plan.group.names.length) return 'Wacht met grote apparaten.';
   return bandOf(plan.ring[0]!.price) === BANDS[0] ? 'Je kunt nu alles aanzetten.' : 'Wachten scheelt nu weinig.';
 }
 
