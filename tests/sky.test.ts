@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR } from '../shared/time.ts';
 import type { State } from '../shared/types.ts';
-import { coverOf, lookOutside, momentAt, starlight, sunlight } from '../web/src/Sky.tsx';
+import { coverOf, lookOutside, momentAt, moonlight, starlight, sunlight } from '../web/src/Sky.tsx';
 import { coverFrom, letSunThrough } from '../server/sources/weather.ts';
 import { at, weather } from './helpers.ts';
 
@@ -38,7 +38,7 @@ describe('how much of the sky is covered', () => {
   it('tells light, half and heavy cloud apart', () => {
     expect([0.1, 0.3, 0.6, 0.95].map((c) => look(3, c))).toEqual([[0.1, 'clear'], [0.3, 'clear'], [0.6, 'partly'], [0.95, 'cloudy']]);
   });
-  it('shows no stars or moon by day, in fog or on a cloudy night', () => {
+  it('shows no stars by day, in fog or on a cloudy night', () => {
     const stars = (hour: number, code: number, cover: number) => starlight({ ...live(hour), weather: { ...live(hour).weather!, code, cover } });
     expect([stars(22, 3, 1), stars(22, 3, 0.9), stars(22, 45, 0), stars(12, 0, 0)]).toEqual([0, 0, 0, 0]);
     expect(stars(22, 0, 0)).toBe(1);
@@ -63,6 +63,16 @@ describe('how much of the sky is covered', () => {
     expect(discs.every((d, i) => d > 0 && (i === 0 || d < discs[i - 1]!))).toBe(true);
     for (const code of [0, 3, 45, 61, 73]) expect(sun(code, 1).glow).toBeGreaterThan(0.5);
     for (const code of [0, 3, 45, 61, 73]) expect(sun(code, 1, 22)).toEqual({ disc: 0, glow: 0 });
+  });
+  it('lets the moon shine through the clouds at night, without stars', () => {
+    const night = (code: number, cover: number, hour = 22) => ({ ...live(hour), weather: { ...live(hour).weather!, code, cover } });
+    expect(moonlight(night(0, 0))).toEqual({ disc: 1, glow: 1 });
+    for (const code of [3, 45, 61, 73]) {
+      expect(moonlight(night(code, 1)).glow).toBeGreaterThan(0.5);
+      expect(moonlight(night(code, 1)).disc).toBeLessThan(0.5);
+      expect(starlight(night(code, 1))).toBe(0);
+      expect(moonlight(night(code, 1, 12))).toEqual({ disc: 0, glow: 0 });
+    }
   });
   it('counts a covered sky for less when the sun shines through it', () => {
     // a noon in December at 52 degrees north: about 240 W/m2 under a clear sky
