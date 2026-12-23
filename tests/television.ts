@@ -12,12 +12,13 @@ export async function startTelevision(port = 0) {
     onOff: 'standby' as 'standby' | 'vanish' | 'ignore' | 'denied' | 'error' | 'silent',
     /** How it answers someone without a valid key. */
     onStranger: 'prompt' as 'prompt' | 'accept' | 'refuse', prompts: 0,
-    offs: 0, port: 0, get address() { return { host: '127.0.0.1', port: tv.port, secure: false }; },
+    /** How long it takes to answer the off command, in ms. */
+    slow: 0, offs: 0, port: 0, get address() { return { host: '127.0.0.1', port: tv.port, secure: false }; },
     close() { server.clients.forEach((c) => c.terminate()); server.close(); }
   };
   server.on('connection', (ws) => ws.on('message', (raw) => {
     const m = JSON.parse(raw.toString()) as { id: string; type: string; uri?: string; payload?: Record<string, unknown> };
-    const send = (type: string, payload: object, error?: string) => ws.send(JSON.stringify({ type, id: m.id, payload, error }));
+    const send = (type: string, payload: object, error?: string) => { setTimeout(() => ws.send(JSON.stringify({ type, id: m.id, payload, error })), m.uri === OFF ? tv.slow : 0); };
     if (m.type === 'register') {
       if (m.payload?.['client-key'] === tv.key) return send('registered', { 'client-key': tv.key });
       tv.prompts++;

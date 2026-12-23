@@ -190,6 +190,15 @@ nav [aria-current] { background: #16181d; color: #fff; }
 :is(.lamps, .climate) .toggle[aria-checked='true']::before { background: #16181d; }
 :is(.lamps, .climate) .toggle[aria-checked='true']::after { transform: translateX(1.25rem); }
 :is(.lamps, .climate) .toggle:disabled { cursor: default; opacity: 0.35; }
+:is(.lamps, .climate, .tv-off) button[aria-busy='true'] { cursor: default; }
+/* asked, not confirmed yet: the words say so, and what was tapped moves calmly for those who like that */
+.lamps .lit button[aria-busy='true'] { border-style: dashed; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.lamps, .climate) .toggle::before { transition: background-color 0.2s ease; }
+  :is(.lamps, .climate) .toggle::after { transition: transform 0.2s ease-out; }
+  :is(.lamps, .climate) .toggle[aria-busy='true']::after, .lamps .lit button[aria-busy='true'] svg, .tv-off button[aria-busy='true'] svg { animation: waits 1.4s ease-in-out infinite; }
+}
+@keyframes waits { 50% { opacity: 0.25; } }
 .lamps [role='alert'] { grid-column: 1 / -1; padding-bottom: 0.5rem; font-size: 1rem; line-height: 1.35; }
 .unload { margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
 .unload button { width: auto; min-height: max(44px, 2.75rem); padding: 0 0.875rem; display: block; border-radius: 0.625rem; background: rgb(22 24 29 / 0.08); font-size: 1rem; font-weight: 600; }

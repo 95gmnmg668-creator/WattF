@@ -57,9 +57,31 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await open(/^Airco Zolder/);
       await expect(page.getByText('Gaat verwarmen als je hem aanzet')).toBeVisible();
       const toggle = page.getByRole('switch', { name: 'Airco Zolder' });
+      const before = daikin.writes.length;
       await toggle.click();
-      await expect(toggle).toBeDisabled();
-      await expect(toggle).toBeChecked({ timeout: 25_000 });
+      // the switch answers the tap itself, long before Daikin confirms anything
+      await expect(toggle).toBeChecked({ timeout: 500 });
+      await expect(toggle).toHaveAttribute('aria-busy', 'true');
+      await expect(page.locator('.climate strong')).toHaveText('Gaat aan');
+      await expect(page.locator('.climate [role=status]')).toContainText('Verstuurd');
+      await shot('airco-wacht');
+      await toggle.click({ force: true });
+      // it never jumps back on the way, also not between two looks at the state
+      const back = page.evaluate(() => new Promise<boolean>((done) => {
+        const it = document.querySelector('.climate .toggle')!, look = setInterval(() => {
+          if (it.getAttribute('aria-checked') === 'true' && it.getAttribute('aria-busy') === 'true') return;
+          clearInterval(look);
+          setTimeout(() => done(it.getAttribute('aria-checked') !== 'true'), 6000);
+        }, 10);
+      }));
+      expect(await back).toBe(false);
+      await expect(page.locator('.climate strong')).toHaveText('Aan');
+      expect(daikin.writes.length).toBe(before + 1);
+      daikin.onCommand = 403;
+      await toggle.click();
+      await expect(page.getByRole('alert')).toContainText('Niet gelukt. Daikin weigert dit nu');
+      await expect(toggle).toBeChecked();
+      daikin.onCommand = 'do';
       await page.getByRole('button', { name: 'Hoger' }).click();
       await shot('airco');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

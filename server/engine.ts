@@ -397,7 +397,7 @@ export class Engine {
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();
-    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id), ...(this.starts.has(d.id) && { start: true }) } } : d));
+    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id), ...(d.report.lamps && { failed: this.commands.failed(d.id, now - 60_000) }), ...(this.starts.has(d.id) && { start: true }) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));

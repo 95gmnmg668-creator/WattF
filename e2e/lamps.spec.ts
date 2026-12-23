@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { createApp } from '../server/app.ts';
 import { startMeter } from '../server/meter.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
@@ -29,6 +29,9 @@ async function atHome() {
   return { bridge, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, async close() { server.closeAllConnections(); server.close(); await running.stop(); bridge.close(); await home.close(); } };
 }
 
+/** The bridge has confirmed everything that was asked. */
+const settled = (page: Page) => expect(page.locator('[aria-busy=true]')).toHaveCount(0, { timeout: 10_000 });
+
 for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
   test(`switches a lamp and a room with a tap on a ${name}`, async ({ page }) => {
     const { bridge, url, close } = await atHome();
@@ -37,7 +40,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.goto(url);
       await page.getByRole('navigation').getByRole('button', { name: 'Apparaten' }).click();
       await page.getByRole('button', { name: /^Verlichting/ }).click();
-      const room = page.getByRole('button', { name: /^Atelier/ });
+      const room = page.locator('.group .open').filter({ hasText: 'Atelier' });
       // the first answer of the devices comes with the second look at the state
       await expect(room).toContainText('4 lampen, uit, 1 niet bereikbaar', { timeout: 15_000 });
       await expect(page.locator('.lamps .group')).toHaveCount(8);
@@ -48,6 +51,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       const spot = page.getByRole('switch', { name: 'Spot' });
       await spot.click();
       await expect(spot).toBeChecked();
+      await settled(page);
       expect(bridge.writes).toEqual([{ path: '/clip/v2/resource/light/Spot', body: { on: { on: true } } }]);
       await expect(page.getByRole('switch', { name: 'Kast', exact: true })).toBeDisabled();
       await expect(room).toContainText('4 lampen, 1 aan');
@@ -59,6 +63,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       const single = page.getByRole('switch', { name: 'Kapstok in Hal' });
       await single.click();
       await expect(single).not.toBeChecked();
+      await settled(page);
       expect(bridge.writes.at(-1)!.path).toBe('/clip/v2/resource/light/Kapstok');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       // switching off above the list moves nothing, and a wrong tap can be undone in the same place
@@ -79,6 +84,48 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.getByRole('switch', { name: 'Alles in Logeerkamer' }).click();
       await expect(page.getByRole('alert')).toContainText('Niet gelukt');
       await expect(page.getByRole('switch', { name: 'Alles in Logeerkamer' })).not.toBeChecked();
+    } finally { await close(); }
+  });
+
+  test(`answers a tap at once while the bridge is slow, on a ${name}`, async ({ page }) => {
+    const { bridge, url, close } = await atHome();
+    const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lampen-${name}-${what}.png` }); };
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(url);
+      await page.getByRole('navigation').getByRole('button', { name: 'Apparaten' }).click();
+      await page.getByRole('button', { name: /^Verlichting/ }).click();
+      const room = page.locator('.group').filter({ hasText: 'Atelier' }), all = page.getByRole('switch', { name: 'Alles in Atelier' }), moving = () => page.evaluate(() => document.getAnimations().filter((a) => a instanceof CSSAnimation).length);
+      await expect(all).toBeEnabled({ timeout: 15_000 });
+      bridge.slow = 700;
+      await all.click();
+      await expect(all).toBeChecked({ timeout: 500 });
+      await expect(room).toContainText('Gaat aan');
+      expect(await moving()).toBe(1);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      expect(await moving()).toBe(0);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await all.click({ force: true });
+      await page.getByRole('button', { name: 'Zet Keuken uit' }).click();
+      const pill = page.getByRole('button', { name: 'Keuken gaat uit', exact: true });
+      await expect(pill).toHaveAttribute('data-on', 'false');
+      await expect(page.getByRole('switch', { name: 'Alles in Keuken' })).not.toBeChecked({ timeout: 500 });
+      await pill.click({ force: true });
+      await shot('wacht');
+      await settled(page);
+      await expect(all).toBeChecked();
+      await expect(room).toContainText('4 lampen, 3 aan');
+      expect(bridge.writes.length).toBe(2);
+      // two at once that both fail: both go back, both with the reason
+      bridge.onSwitch = 'error';
+      const one = page.getByRole('switch', { name: 'Kapstok in Hal' }), two = page.getByRole('switch', { name: 'Wolk in Speelkamer' });
+      await one.click();
+      await two.click();
+      await expect(one).not.toBeChecked({ timeout: 500 });
+      await expect(page.getByRole('alert')).toHaveCount(2, { timeout: 10_000 });
+      await expect(one).toBeChecked();
+      await expect(two).not.toBeChecked();
+      await shot('mislukt');
     } finally { await close(); }
   });
 }
