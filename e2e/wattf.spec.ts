@@ -167,6 +167,27 @@ test('gives one tip at a time, with the best moment for the dishwasher', async (
   await expect(page.getByText(/^Dat scheelt €0,\d\d\. Tot dan heb je naar schatting genoeg warm water\.$/)).toBeVisible();
 });
 
+test('says when it is a good moment to shower', async ({ page }) => {
+  // the imagined boiler warms up at fixed hours and has too little hot water left by noon, so the answer is filled in here
+  await page.route('**/api/state', async (route) => {
+    const state = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...state, shower: { now: 0.11, later: 0.25, at: state.now + 3_600_000 } } });
+  });
+  await day(page, 'Gewone dag');
+  const heading = page.locator('.advice').getByRole('heading'), next = page.getByRole('button', { name: 'Volgende tip' });
+  for (let i = 0; i < 5 && !(await heading.innerText()).includes('douchen'); i++) await next.click();
+  await expect(heading).toHaveText('Dit is een goed moment om te douchen.');
+  await expect(page.getByText(/^Om \d\d:\d\d kost dat ongeveer €0,14 meer\.$/)).toBeVisible();
+  await expect(page.locator('.versus')).toHaveCount(2);
+});
+
+test('reminds someone of an appointment, below what it costs', async ({ page }) => {
+  await day(page, 'Veel zon');
+  await expect(page.locator('.agenda')).toHaveText('Robin, je moet om 14:30 naar de kapper.');
+  await day(page, 'Nacht');
+  await expect(page.locator('.agenda')).toHaveCount(0);
+});
+
 test('asks before the heating changes, and takes no for an answer', async ({ page }) => {
   await day(page, 'Gewone dag');
   const heading = page.locator('.advice').getByRole('heading'), next = page.getByRole('button', { name: 'Volgende tip' });

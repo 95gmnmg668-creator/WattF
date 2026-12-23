@@ -1,3 +1,4 @@
+import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
 export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
@@ -176,6 +177,9 @@ export interface Slice {
   use: number;
 }
 
+/** Now is a good moment to shower: what warming the water up again costs now, and at the dearest hour ahead. */
+export interface ShowerTip { now: number; later: number; at: number }
+
 export type Mood = 'use' | 'wait' | 'fine';
 
 export interface Plan {
@@ -223,6 +227,9 @@ export interface State {
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;
   plan: Plan;
+  shower: ShowerTip | null;
+  /** What the family calendar says about the coming hours. Only the imagined home has one. */
+  agenda: Reminder[];
   heating: HeatingTip | null;
   devices: Device[];
   /** Watts through the meter: from the grid is positive, back to the grid negative. */

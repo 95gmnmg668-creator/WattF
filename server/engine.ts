@@ -2,6 +2,9 @@ import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
+import { showerTip } from '../shared/shower.ts';
+import { reminders } from '../shared/agenda.ts';
+import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
@@ -303,6 +306,10 @@ export class Engine {
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
     const contract = findContract(settings.contract), year = yearOf(now), plan = makePlan(now, prices, forecast, loads, settings);
     const heat = this.heating(now, prices, forecast, sky);
+    const boiler = devices.find((d) => d.kind === 'boiler' && d.availability === 'live'), water = boiler?.report;
+    // someone who lets the water warm up at another hour pays that hour's price, whenever they shower
+    const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null ? null
+      : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
     this.follow(now, devices, plan);
     this.momentFor = (hours) => {
       const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
@@ -319,7 +326,8 @@ export class Engine {
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
       // with sun to spare there is something better to say
-      plan, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,
+      agenda: this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [],
+      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
