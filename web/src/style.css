@@ -118,6 +118,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .agenda { position: absolute; z-index: 1; right: 1.75rem; bottom: 0.75rem; max-width: 36rem; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; border-radius: 0.875rem; background: #fff; color: #16181d; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
 .agenda ul { padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .agenda li { display: flex; gap: 0.75rem; }
+.agenda .dated { color: #565c68; font-size: 0.9375rem; font-weight: 500; }
 .finish { display: flex; align-items: center; gap: 0.75rem; }
 .finish p { flex: 1; }
 .finish span { display: block; font-size: 1rem; font-weight: 400; color: var(--soft); }
@@ -321,6 +322,9 @@ nav .recording i { width: 1.125rem; height: 1.125rem; margin: 0.25rem 0; }
 .only-small .demobar { justify-content: flex-start; }
 .controls .field { width: 8rem; }
 .controls .name { width: 11rem; }
+.link { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; }
+.link button { min-height: max(44px, 3rem); padding: 0 1.125rem; border-radius: 0.625rem; background: var(--panel); font-weight: 600; }
+.link a { padding: 0.75rem 0.25rem; color: inherit; }
 select { min-width: 13rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
 .choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
@@ -378,6 +382,8 @@ select { min-width: 13rem; }
   .saved .how { grid-column: 1 / -1; }
   .row { flex-direction: column; align-items: stretch; gap: 0.75rem; }
   .controls { max-width: none; }
+  .link { justify-content: flex-start; }
+  .link .name { flex: 1 0 100%; }
   .choice { flex: 1; flex-wrap: wrap; }
   .only-small .choice { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .choice button { flex: 1 0 auto; min-width: 0; padding: 0 0.75rem; }

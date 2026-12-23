@@ -100,3 +100,11 @@ it('refuses other websites and nonsense', async () => {
   expect((await send('/api/enter', { method: 'POST', body: { code: 5 } })).status).toBe(400);
   expect((await enter(wrongFor(running.access!))).status).toBe(403);
 });
+
+it('lets a phone without the code hand in the calendar, but not make the address for it', async () => {
+  expect((await send('/api/agenda', { method: 'PUT', body: { link: true } })).status).toBe(401);
+  const path = `/api/agenda/${running.engine.calendar!.link()}`;
+  expect((await send(path, { method: 'POST', body: { tijden: '', titels: '' } })).status).toBe(200);
+  expect((await send('/api/state', { cookie: `wattf=${path.split('/').at(-1)}` })).status).toBe(401);
+  expect((await send(path)).status).toBe(401);
+});

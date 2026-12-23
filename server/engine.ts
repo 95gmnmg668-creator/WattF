@@ -23,6 +23,7 @@ import type { HueLamps } from './control/hue.ts';
 import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
+import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
 import type { Recogniser } from './recogniser.ts';
@@ -95,6 +96,8 @@ export class Engine {
   private boosts: { key: string; options: BoostOption[] } | null = null;
   /** Remembers that the dishwasher is done. Not in the imagined household. */
   finish: FinishWatch | null = null;
+  /** The family calendar. Not in the imagined household, which has one of its own. */
+  calendar: CalendarBox | null = null;
   /** Reading on while no screen is open, when that is a choice. */
   background: ((now: number) => Background) | null = null;
   /** Which version of WattF this is. */
@@ -419,7 +422,7 @@ export class Engine {
     // one voice about the boiler: someone who agreed to a moment needs no other advice
     if (boost?.question || (boost?.current && boost.current.state !== 'ended')) plan.tips = plan.tips.filter((t) => t.id !== 'boiler');
     this.follow(now, devices, plan);
-    const agenda = this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [];
+    const agenda = this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : reminders(this.calendar?.appointments(now) ?? [], [], now);
     const forDishwasher = (hours: number, night = settings.dishwasherNight) => {
       const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
       return makePlan(now, prices, forecast, [{ id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true }], { ...settings, dishwasherNight: night });
@@ -439,7 +442,7 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
-      agenda, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      agenda, calendar: this.calendar?.status(now) ?? null, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, boost, finish: this.finish?.done ?? null, devices,

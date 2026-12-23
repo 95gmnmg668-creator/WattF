@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
+import { CalendarBox } from './calendar.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { BoostRunner } from './control/boost.ts';
 import { StartButton } from './control/button.ts';
@@ -65,6 +66,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
+  if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) {
     const finish = engine.finish = new FinishWatch(dir);
     hub.onRead((d) => { if (d.kind === 'dishwasher') finish.seen(d, d.seen!); });

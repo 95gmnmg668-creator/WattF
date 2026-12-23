@@ -5,6 +5,7 @@ import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import type { Settings, State } from '../../shared/types.ts';
+import { CalendarRow } from './CalendarRow.tsx';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
@@ -12,7 +13,7 @@ import { places } from './source.ts';
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
-export function SettingsScreen({ state, change, example }: { state: State; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
+export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
   const { settings: s, contract, demo } = state;
   return (
     <div className="settings">
@@ -68,6 +69,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
           <Name label="Wie ruimt de vaatwasser uit?" value={s.unloader} save={(unloader) => change({ unloader })} />
         </Row>
       )}
+      {state.calendar && <CalendarRow calendar={state.calendar} now={state.now} refresh={refresh} />}
       {state.climate && (
         <Row name="Daikin bedienen" note="Airco’s aan en uit, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt. De boiler kan ook later extra verwarmen, als iemand dat inplant of er ja op zegt.">
           <Choice name="Daikin bedienen" value={s.operateDaikin} pick={(operateDaikin) => change({ operateDaikin })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
@@ -95,7 +97,7 @@ function missed(minutes: number): string {
   return `Vandaag ${[hours && `${hours} uur`, rest && `${rest} ${rest === 1 ? 'minuut' : 'minuten'}`].filter(Boolean).join(' en ')} gemist, bijvoorbeeld door slaapstand.`;
 }
 
-function Row({ name, note, children }: { name: string; note: string; children: React.ReactNode }) {
+export function Row({ name, note, children }: { name: string; note: string; children: React.ReactNode }) {
   return <div className="row"><div><strong>{name}</strong><p>{note}</p></div><div className="controls">{children}</div></div>;
 }
 
