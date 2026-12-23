@@ -108,12 +108,18 @@ it('does not mistake a kettle or the same power on another phase for an applianc
   expect(watch(taught(), [{ name: 'kettle', phase: 0, at: 5 }, { name: 'kettle', phase: 2, at: 15 }, { name: 'washer', phase: 1, at: 20 }], [7, 17, 32, 45])).toEqual(['', '', '', '']);
 });
 
-it('does not consider an appliance that says itself that it is off', () => {
-  const r = taught();
-  watch(r, [{ name: 'dishwasher', phase: 0, at: 5 }], [80]);
-  const now = clock + 80 * MINUTE;
-  expect(r.matches(now).some((m) => m.id === 'dishwasher')).toBe(true);
-  expect(r.matches(now, ['dishwasher']).some((m) => m.id === 'dishwasher')).toBe(false);
+it('does not learn or recognise a linked appliance, also when it was recorded before', () => {
+  const dir = folder(), run: Use[] = [{ name: 'dishwasher', phase: 0, at: 5 }], now = clock + 80 * MINUTE;
+  const before = new Recogniser(dir, devices);
+  learn(before, 'dishwasher', 0);
+  watch(before, run, [80]);
+  expect(before.matches(now).map((m) => m.id)).toContain('dishwasher');
+  const r = new Recogniser(dir, devices.map((d) => (d.id === 'dishwasher' ? { ...d, link: { type: 'homewizard' as const, host: '127.0.0.1' } } : d)));
+  watch(r, run, [80]);
+  expect(r.matches(now)).toEqual([]);
+  expect(r.learns('dishwasher')).toBe(false);
+  expect(r.start('dishwasher')).toBe(false);
+  expect(r.start('washer')).toBe(true);
 });
 
 it('says so when something else big was on during a recording, and prefers a clean one', () => {

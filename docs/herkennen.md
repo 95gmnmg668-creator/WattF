@@ -5,7 +5,7 @@ De P1-meter ziet het totaal en niet welk apparaat het is. Een wasmachine, droger
 ## Een beurt opnemen
 
 1. Kies een moment waarop verder weinig groots aangaat. In het donker is het beste, want dan verandert er niets door de zon.
-2. Open bij *Apparaten* de droger, wasmachine, vaatwasser of oven en tik op **Neem een beurt op**.
+2. Open bij *Apparaten* een apparaat zonder koppeling, zoals de droger, wasmachine of oven, en tik op **Neem een beurt op**.
 3. Zet het apparaat aan zoals je altijd doet, en blijf in de buurt zoals bij elke beurt.
 
 WattF ziet zelf wanneer het begint. Tik op **Hij is klaar**, of laat het zo: 1,5 uur na het laatste verwarmen stopt de opname vanzelf. Tik je zelf, dan weet WattF ook hoe lang een beurt duurt en kan het later schatten wanneer hij klaar is. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF op de Mac draait. De Mac mag niet in slaap vallen.
@@ -13,6 +13,8 @@ WattF ziet zelf wanneer het begint. Tik op **Hij is klaar**, of laat het zo: 1,5
 Ging er tegelijk iets anders groots aan, dan zegt WattF dat. Een nieuwe, schone opname vervangt dan de oude.
 
 Opnames staan in `data/meter/recognise` op je Mac. **Vergeet de opnames** wist ze.
+
+Een apparaat dat al gekoppeld is, zoals een vaatwasser via Home Connect, hoef je niet op te nemen. Dat geeft zelf door of het aanstaat. De knop staat er dan niet en een eerdere opname telt niet meer mee.
 
 ## De oven
 
@@ -38,6 +40,8 @@ Getest op openbare metingen van echte apparaten uit [tracebase](https://github.c
 | Oven (verzonnen), alleen totaal | 94% | 80% |
 
 Met twee opnames van de wasmachine, het liefst van twee verschillende programma's, werd die per fase op 88% van de dagen herkend. Dan klopte "waarschijnlijk" in 83% van de gevallen.
+
+Is de vaatwasser gekoppeld en doet die dus niet mee, dan klopte "waarschijnlijk" bij de andere apparaten iets minder vaak: per fase 82% bij de wasmachine, 98% bij de droger en 85% bij de oven. Soms wordt de vaatwasser dan voor een ander apparaat aangezien.
 
 Zelf narekenen: `node research/recognise.ts <map van tracebase>`.
 

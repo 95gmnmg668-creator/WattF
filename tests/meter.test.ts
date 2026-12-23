@@ -93,6 +93,9 @@ it('looks at the dishwasher once it is linked, and cannot start it', async () =>
   stop = () => running.stop();
   await running.engine.hub.poll(true);
   const state = running.engine.state(), machine = state.devices.find((d) => d.id === 'dishwasher')!;
+  // it tells for itself whether it is on, so there is nothing to learn
+  expect(machine.recognise).toBeUndefined();
+  expect(state.devices.find((d) => d.id === 'dryer')!.recognise).toBeDefined();
   expect(machine).toMatchObject({ availability: 'live', report: { activity: 'on', door: 'closed' } });
   expect(machine.control).toBeUndefined();
   expect(home.requests.filter((r) => r.device !== 'p1' && r.device !== 'bosch')).toEqual([]);
