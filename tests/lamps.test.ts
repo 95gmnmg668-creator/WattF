@@ -191,6 +191,8 @@ describe('on the screen', () => {
     const groups: LampGroup[] = [{ id: 'k', name: 'Keuken', type: 'room', lamps: ['1', '2'] }, { id: 't', name: 'Trap', type: 'room', lamps: ['3', '4'] }, { id: 'b', name: 'Tuin', type: 'room', lamps: ['5'], outside: true }, { id: 'z', name: 'Beneden', type: 'zone', lamps: ['1', '2', '3', '5'], downstairs: true }];
     expect(downstairs(groups, null)).toEqual(['k']);
     expect(downstairs(groups, ['t', 'b'])).toEqual(['t']);
+    // another zone with that name, for a few lamps only, changes nothing
+    expect(downstairs([{ id: 'y', name: 'Beneden sfeer', type: 'zone', lamps: ['3', '4'], downstairs: true }, ...groups], null)).toEqual(['k']);
     expect(downstairs(groups.slice(0, 3), null)).toBeNull();
     expect(isOutside('Achtertuin')).toBe(true);
     expect(isOutside('Keuken', 'kitchen')).toBe(false);

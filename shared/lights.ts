@@ -16,7 +16,8 @@ export const indoors = (groups: LampGroup[]) => groups.filter((g) => g.type === 
 export function downstairs(groups: LampGroup[], picked: string[] | null): string[] | null {
   const rooms = indoors(groups);
   if (picked) return rooms.filter((r) => picked.includes(r.id)).map((r) => r.id);
-  const zone = groups.find((g) => g.type === 'zone' && g.downstairs), inZone = rooms.filter((r) => r.lamps.every((l) => zone?.lamps.includes(l)));
+  // a zone for a few lamps downstairs can carry the name too, so the one with the most lamps counts
+  const [zone] = groups.filter((g) => g.type === 'zone' && g.downstairs).sort((a, b) => b.lamps.length - a.lamps.length), inZone = rooms.filter((r) => r.lamps.every((l) => zone?.lamps.includes(l)));
   return inZone.length ? inZone.map((r) => r.id) : null;
 }
 
