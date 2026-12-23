@@ -5,6 +5,7 @@ import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { showerTip } from '../shared/shower.ts';
 import { weatherNotes } from '../shared/outside.ts';
+import { coldTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
@@ -32,6 +33,8 @@ const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
   washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }
 };
 const LIGHTS_TOO_LONG = 6;
+/** Someone has hung out the laundry, or done something else with it, this long after the washing machine was done. */
+const LAUNDRY_WAITS = 3 * HOUR;
 /** Assumed for a room that is switched on in the imagined household. */
 const LAMP_WATTS = 36;
 /** The imagined household loads its dishwasher after dinner and waits for the tip on two days out of three. */
@@ -56,6 +59,8 @@ export class Engine {
   };
   private timer: NodeJS.Timeout | undefined;
   private tried = { prices: 0, weather: 0 };
+  /** The last run of the washing machine. `end` is an estimate unless `sure`. */
+  private washed: { since: number; end: number; sure: boolean } | null = null;
   /** The town the last weather was asked for. */
   private weatherFrom: string | null | undefined;
   private clock: () => number;
@@ -359,6 +364,7 @@ export class Engine {
     const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null || water.heats === 'schedule' ? null
       : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
     this.follow(now, devices, plan);
+    const agenda = this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [];
     const forDishwasher = (hours: number, night = settings.dishwasherNight) => {
       const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
       return makePlan(now, prices, forecast, [{ id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true }], { ...settings, dishwasherNight: night });
@@ -378,7 +384,7 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
-      agenda: this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [],
+      agenda, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
@@ -388,6 +394,44 @@ export class Engine {
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
       sources: Object.values(this.status)
     };
+  }
+
+  /** The tips about the weather that someone has not switched off, what cannot wait first. */
+  private skyTips(now: number, devices: Device[], prices: PriceSlot[], forecast: Forecast, plan: Plan, panels: boolean, appointment: number | undefined): SkyTip[] {
+    const weather = this.weatherNow(), off = this.settings.current.tipsOff, wash = this.wash(now, devices), known = prices.filter((p) => p.known);
+    const run = (kind: 'washer' | 'dryer') => { const d = devices.find((x) => x.kind === kind); return d && (this.config.devices.find((c) => c.id === d.id)?.run ?? RUNS[kind]); };
+    const busy = (kind: Kind) => devices.some((d) => d.kind === kind && (d.report.activity === 'running' || (d.recognise?.guess?.likely && d.recognise.guess.busy)));
+    const washer = run('washer'), dryer = run('dryer');
+    // how much panels give is unknown here, so by day the dryer may well run on them: rather too low a saving than too high
+    const plenty: Forecast = (ms) => ({ ...forecast(ms), sun: (weather.find((w) => ms >= w.start && ms < w.start + HOUR)?.radiation ?? 0) > 50 ? 99 : 0 });
+    const tips = [
+      windowsTip(now, weather),
+      leaveTip(appointment, now, weather),
+      wash && dryer && !busy('dryer') ? laundryTip(wash, dryer, now, weather, known, panels && !this.config.solarKwp ? plenty : forecast) : null,
+      // with sun to spare now there is no reason to wait for tomorrow
+      washer && !wash && plan.mood !== 'use' ? sunTip(dryer ? [washer, dryer] : [washer], now, weather, prices, forecast) : null,
+      devices.some((d) => d.kind === 'heatpump') ? coldTip(heating, now, weather, prices) : null
+    ];
+    return tips.filter((t) => t != null && !off.includes(t.id)).sort((a, b) => Number(b!.urgent) - Number(a!.urgent)) as SkyTip[];
+  }
+
+  /** The laundry in the machine, or that has just come out of it. Only when it is likely enough that it ran. */
+  private wash(now: number, devices: Device[]) {
+    const usual = RUNS.washer!.hours * HOUR, day = this.example();
+    if (day) {
+      const [from, to] = day.wash ?? [], midnight = exampleMidnight();
+      return from != null && to != null && now >= midnight + from * HOUR && now < midnight + to * HOUR + LAUNDRY_WAITS ? { since: midnight + from * HOUR, end: midnight + to * HOUR, sure: false } : null;
+    }
+    const washer = devices.find((d) => d.kind === 'washer'), guess = washer?.recognise?.guess, last = this.washed;
+    if (washer?.availability === 'live' && washer.report.activity != null) {
+      const running = washer.report.activity === 'running';
+      if (running) this.washed = last && !last.sure ? { ...last, end: Math.max(last.end, now) } : { since: now, end: now + usual, sure: false };
+      else if (last && !last.sure) this.washed = { ...last, end: now, sure: true };
+    } else if (guess?.likely) this.washed = { since: guess.since, end: guess.ends ?? guess.since + usual, sure: false };
+    // doubt is no reason to say anything; without any guess the run may simply be too long ago to see
+    else if (guess || (last && now < last.end)) this.washed = null;
+    if (this.washed && now >= this.washed.end + LAUNDRY_WAITS) this.washed = null;
+    return this.washed;
   }
 
   private devices(now: number): Device[] {

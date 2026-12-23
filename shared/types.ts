@@ -1,4 +1,5 @@
 import type { WeatherNote } from './outside.ts';
+import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
@@ -80,7 +81,7 @@ export interface Recognition {
   /** Number of recorded runs. */
   recordings: number;
   /** Always an estimate. `likely` is false when another appliance or something unknown fits almost as well. */
-  guess: { since: number; likely: boolean; busy: boolean } | null;
+  guess: { since: number; likely: boolean; busy: boolean; /** Expected end, only when a recording was ended by hand. */ ends?: number | null } | null;
   /** A recording that is going on. `begun` is null until the meter shows that the appliance is on. */
   recording: { begun: number | null } | null;
   /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */
@@ -167,6 +168,8 @@ export interface WeatherHour {
   gusts?: number;
   /** How far someone can see, in metres. */
   sight?: number;
+  /** Relative humidity in percent. */
+  humidity?: number;
   isDay: boolean;
 }
 
@@ -191,6 +194,8 @@ export interface Settings {
   keepAwake: boolean;
   /** Someone may operate what is linked through Daikin. */
   operateDaikin: boolean;
+  /** Tips about the weather that someone does not want to see. */
+  tipsOff: SkyKind[];
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
@@ -313,6 +318,8 @@ export interface State {
   outlook: WeatherHour[];
   /** Rain and bad weather ahead, the most important first. */
   outside: WeatherNote[];
+  /** What to do because of the weather, the most urgent first. */
+  sky: SkyTip[];
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;
