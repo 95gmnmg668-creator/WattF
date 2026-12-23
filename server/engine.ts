@@ -15,6 +15,7 @@ import { QUARTER, type History } from './history.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { HueLamps } from './control/hue.ts';
 import type { CommandLog } from './control/log.ts';
+import type { Television } from './control/webos.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
 import { LEARNABLE, type Recogniser } from './recogniser.ts';
@@ -63,6 +64,8 @@ export class Engine {
   private savings: Savings;
   /** Lamps that someone may switch on the screen, by device. Empty unless someone turned that on. */
   readonly lamps = new Map<string, HueLamps>();
+  /** The same for televisions that someone may switch off. */
+  readonly tvs = new Map<string, Television>();
   private operated = new Set<string>();
   private commands: CommandLog | null = null;
   /** The dishwasher tip that is on the screen: what starting would have cost when it first appeared, and what it costs now. */
@@ -192,6 +195,19 @@ export class Engine {
       this.orders = [...this.orders.filter((x) => x.device !== o.device || x.room !== o.room), { ...o, from, until: o.kind === 'dishwasher' ? from + 2 * HOUR : nextLocalHour(from, 7) }];
     }
     return reply;
+  }
+
+  /** Switches off a television, after a tap. In the imagined household only the imagined one. false when WattF may not do that. */
+  async turnOff(device: string): Promise<boolean> {
+    if (this.demo) {
+      const now = this.now(), tv = this.devices(now).find((d) => d.id === device && d.kind === 'tv' && d.control);
+      if (tv?.report.activity === 'on') this.orders = [...this.orders.filter((o) => o.device !== device), { device, room: null, kind: 'tv', on: false, delay: 0, from: now, until: nextLocalHour(now, 7) }];
+      return !!tv;
+    }
+    const tv = this.tvs.get(device);
+    if (!tv) return false;
+    if ((await tv.turnOff('person')).status === 'confirmed') await this.hub.refresh(device);
+    return true;
   }
 
   /** The imagined device after what someone switched. */
@@ -361,7 +377,7 @@ export class Engine {
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));
-    return devices.map((d) => this.switched({ ...d, seen: d.seen && now, report: { ...d.report, ...(d.kind === 'heatpump' && d.report.target != null && { target: d.report.target + shift }), rooms: d.report.rooms?.map((r) => {
+    return devices.map((d) => this.switched({ ...d, ...(d.kind === 'tv' && d.availability !== 'unlinked' && { control: { last: null } }), seen: d.seen && now, report: { ...d.report, ...(d.kind === 'heatpump' && d.report.target != null && { target: d.report.target + shift }), rooms: d.report.rooms?.map((r) => {
       const hour = since.get(r.name);
       return { ...r, since: r.on && hour != null ? startOfDay(now) + hour * HOUR : null };
     }) } }, now));

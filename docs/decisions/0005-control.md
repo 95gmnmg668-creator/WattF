@@ -1,5 +1,5 @@
 # ADR 0005: Hoe bedienen er later in komt
-Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser en voor lampen. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
+Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser, voor lampen en voor het uitzetten van LG-tv's. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
 
 Koppelingen kunnen alleen lezen: de interface `Adapter` heeft geen manier om te schrijven. Bedienen staat apart in `server/control`, zodat lezen nooit per ongeluk iets verandert.
 
@@ -31,5 +31,13 @@ Er is voor de vaatwasser nog geen startknop op het scherm.
 - Het scherm toont de kamers uit de Hue-app, met per kamer één knop en daarin de losse lampen. Zones staan eronder, maar alleen als ze lampen anders combineren dan een kamer. Brandt er in een groep iets, dan zet de knop alles uit. Anders zet hij alles aan.
 - Stekkers schakelt WattF niet, want daar kan van alles achter zitten. Zit er een stekker in een zone, dan schakelt WattF de lampen eromheen los.
 - Elke opdracht gaat één keer weg. De knop gaat pas om als de bridge de nieuwe stand meldt.
+
+## LG-tv's
+
+- Alleen uitzetten. Er is geen code om een tv aan te zetten.
+- Per tv aanzetten, met `npm run meter -- tv`, `npm run connect -- tv` of `control` bij de tv in `data/config.json`. Enter betekent nee.
+- Er is altijd iemand die tikt, op een toestel dat de toegangscode heeft gehad.
+- Vlak voor het versturen leest WattF de stand. Staat de tv al uit of is de stand onbekend, dan gaat er niets weg, want dezelfde opdracht kan een tv in stand-by aanzetten.
+- Nog niet op een echte tv getest.
 
 Volgorde van klein naar groot risico: lampen, vaatwasser later starten, airco, boiler binnen vaste grenzen, omvormer als laatste.

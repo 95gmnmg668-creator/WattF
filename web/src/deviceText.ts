@@ -14,7 +14,7 @@ const LINK: Partial<Record<Kind, string>> = {
 const CONTROL: Partial<Record<Kind, string>> = {
   grid: 'Niet van toepassing, meet alleen', solar: 'Begrenzen is technisch mogelijk, eerst uitzoeken of het mag',
   heatpump: 'Temperatuur, via Daikin Onecta', boiler: 'Temperatuur, via Daikin Onecta', airco: 'Aan, uit en temperatuur', dishwasher: 'Starten en later starten, via Home Connect',
-  washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Aan en uit', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
+  washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Uitzetten', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
   syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
 };
 
@@ -80,7 +80,11 @@ export function details(d: Device, state: State): [string, string][] {
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
   if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
-  else if (d.control) {
+  else if (d.control && d.kind === 'tv') {
+    const { last } = d.control;
+    add('Bedienen', 'Uitzetten, alleen als iemand hier tikt');
+    add('Laatste opdracht', last && `Uitzetten om ${clock(last.at)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);
+  } else if (d.control) {
     const { last } = d.control;
     add('WattF mag starten', 'Ja, nadat jij op Start op afstand drukt. Zelf starten kan altijd');
     add('Laatste opdracht', last && `Starten ${at(last.start, state.now)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);

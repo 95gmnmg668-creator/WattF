@@ -22,7 +22,7 @@ Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen
 | Hue Sync Box | Je houdt de knop ongeveer drie seconden ingedrukt |
 | Bosch-vaatwasser | Zie [Bosch-vaatwasser koppelen](#bosch-vaatwasser-koppelen) |
 | Daikin-airco | Alleen het adres. WattF probeert de oude en de nieuwe lokale verbinding. Werken beide niet, kies dan *Airco via Home Assistant* |
-| LG-tv | Zet de tv aan en accepteer het verzoek op het scherm |
+| LG-tv | Zet de tv aan en accepteer het verzoek op het scherm. WattF vraagt daarna of je hem vanaf het scherm mag uitzetten, Enter betekent nee |
 | PlayStation 5 | Alleen het adres |
 | Boiler aan een Daikin-warmtepomp | Kan rechtstreeks met `npm run meter`, zie [Je boiler erbij](meter.md#je-boiler-erbij). Met `npm run connect` gaat het via Home Assistant |
 | Warmtepomp, boiler, Apple TV en al het andere | Via Home Assistant. Maak in je profiel een toegangstoken. Warmtepomp, boiler en Apple TV kies je daarna uit een lijst, andere apparaten zet je zelf in `data/config.json` |
