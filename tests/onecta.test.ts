@@ -77,7 +77,7 @@ describe('login at Daikin', () => {
     await pairOnecta(daikin.options, tokens, agree);
     expect(link.searchParams.get('scope')).toBe('openid onecta:basic.integration offline_access');
     expect(link.href).not.toContain('geheim');
-    expect(await onecta(daikin.options, tokens).read()).toEqual({ activity: 'on', temperature: 43, target: 50, adjustable: true, heats: 'always' });
+    expect(await onecta(daikin.options, tokens).read()).toEqual({ activity: 'on', temperature: 43, target: 50, adjustable: true, range: { min: 50, max: 60, step: 1 }, heats: 'always' });
     expect(daikin.requests).toEqual(['POST /oidc/token', 'GET /v1/gateway-devices']);
   });
   it('explains what is wrong with a pasted address, without asking Daikin', async () => {
@@ -154,7 +154,7 @@ describe('what Daikin tells', () => {
     expect(parseTank(answer({ on: 'off' }))).toEqual({ activity: 'off', temperature: 43 });
   });
   it('reads the thermostat, not the air conditioner', () => {
-    expect(parseHome(answer())).toEqual({ activity: 'on', temperature: 20.5, outside: 4, target: 20, adjustable: true });
+    expect(parseHome(answer())).toEqual({ activity: 'on', temperature: 20.5, outside: 4, target: 20, adjustable: true, range: { min: 16, max: 23, step: 0.5 } });
     expect(parseHome(answer({ season: 'cooling' })).target).toBeUndefined();
     expect(parseHome(answer({ room: null }))).toEqual({ activity: 'on', temperature: undefined, outside: 4 });
   });
@@ -162,8 +162,8 @@ describe('what Daikin tells', () => {
     expect(aircosIn(answer())).toEqual([{ gateway: 'AB-12', name: 'Zolder' }, { gateway: 'cd-34', name: '' }]);
   });
   it('reads an air conditioner, and nothing of one that is offline', () => {
-    expect(parseAirco(answer(), 'AB-12')).toEqual({ activity: 'on', mode: 'cooling', temperature: 26, outside: 30, target: 23, adjustable: true });
-    expect(parseAirco(answer({ airco: 'off' }), 'AB-12')).toEqual({ activity: 'off', temperature: 26, outside: 30 });
+    expect(parseAirco(answer(), 'AB-12')).toEqual({ activity: 'on', mode: 'cooling', temperature: 26, outside: 30, target: 23, adjustable: true, range: { min: 16, max: 30, step: 0.5 } });
+    expect(parseAirco(answer({ airco: 'off' }), 'AB-12')).toEqual({ activity: 'off', resumes: 'cooling', temperature: 26, outside: 30 });
     expect(parseAirco(answer(), 'cd-34')).toEqual({ activity: 'offline' });
     expect(() => parseAirco(answer(), 'weg')).toThrow('niet meer');
   });

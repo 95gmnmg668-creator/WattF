@@ -39,6 +39,10 @@ export interface Report {
   mode?: 'heating' | 'cooling' | 'auto' | 'dry' | 'fanOnly';
   /** Whether the device lets others change the target. Left out when it does not tell. */
   adjustable?: boolean;
+  /** The targets someone may choose. Left out when it cannot be changed. */
+  range?: { min: number; max: number; step: number };
+  /** Air conditioner only: what it will do when someone switches it on. */
+  resumes?: Report['mode'];
   program?: string;
   minutesLeft?: number;
   door?: 'open' | 'closed';
@@ -118,7 +122,9 @@ export interface Command {
   device: string;
   /** Which lamp or group of lamps, for a device with several. */
   part?: string;
-  action: 'start' | 'on' | 'off';
+  action: 'start' | 'on' | 'off' | 'set';
+  /** The temperature it asks for, with `set`. */
+  value?: number;
   /** When it has to happen. */
   start: number;
   by: 'person' | 'rule';
@@ -176,6 +182,8 @@ export interface Settings {
   keepReading: boolean;
   /** Keeps the Mac awake for that. */
   keepAwake: boolean;
+  /** Someone may operate what is linked through Daikin. */
+  operateDaikin: boolean;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
@@ -315,5 +323,7 @@ export interface State {
   lights: LightNote | null;
   /** null when WattF does not choose between reading on and stopping. `missed`: minutes of today without readings. */
   background: Background | null;
+  /** There are Daikin devices that WattF can operate, if someone turns that on in the settings. */
+  climate: boolean;
   sources: SourceStatus[];
 }

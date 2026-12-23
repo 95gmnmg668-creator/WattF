@@ -20,6 +20,7 @@ const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const finishBody = z.object({ at: z.number() }).strict();
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
+const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
@@ -100,7 +101,7 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/tv', '/api/finish'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/climate', '/api/tv', '/api/finish'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -121,6 +122,12 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           // only what the screen shows
           if (!engine.hub.devices().some((d) => d.id === device && [...d.report.lamps ?? [], ...d.report.groups ?? []].some((l) => l.id === lamp))) return json(409, { error: 'Deze lamp staat niet op het scherm' });
           if ((await lamps.set(lamp, on, 'person')).status === 'confirmed') await engine.hub.refresh(device);
+        } else if (path === '/api/climate') {
+          const wish = climateBody.safeParse(body);
+          if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+          const { device, ...what } = wish.data, control = engine.settings.current.operateDaikin && engine.climate.get(device);
+          if (!control) return json(404, { error: 'WattF mag dit apparaat niet bedienen' });
+          if (!await control.set(what, 'person')) return json(409, { error: 'De vorige opdracht loopt nog' });
         } else if (path === '/api/tv') {
           const wish = tvBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });

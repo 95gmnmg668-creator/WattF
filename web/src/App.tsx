@@ -16,7 +16,7 @@ const SCREENS = [
 ] as const;
 
 export function App() {
-  const { state, lost, locked, change, example, answer, dismiss, learn, lamp, tvOff, refresh } = useWattf();
+  const { state, lost, locked, change, example, answer, dismiss, learn, lamp, climate, tvOff, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu');
 
   // the background shows the weather of the hour under someone's finger
@@ -38,7 +38,7 @@ export function App() {
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} dismiss={dismiss} refresh={refresh} />
-          : screen === 'apparaten' ? <Devices state={state} change={change} learn={learn} lamp={lamp} tvOff={tvOff} refresh={refresh} />
+          : screen === 'apparaten' ? <Devices state={state} change={change} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} />}
       </main>
