@@ -1,6 +1,6 @@
 # Elk apparaat bedienen via WattF
 
-Bronnenonderzoek van 22 december 2026. Er is geen echt apparaat benaderd en geen opdracht verstuurd. WattF bedient nog niets, dit beschrijft wat ervoor nodig is. Hoe WattF opdrachten veilig afhandelt, staat in [ADR 0005](decisions/0005-control.md).
+Bronnenonderzoek van 22 december 2026. Er is geen echt apparaat benaderd en geen opdracht verstuurd. Sinds 23 december kan WattF de vaatwasser starten, standaard uit en alleen getest met een nagebootste machine. De rest beschrijft wat ervoor nodig is. Hoe WattF opdrachten veilig afhandelt, staat in [ADR 0005](decisions/0005-control.md).
 
 Hoe zeker iets is:
 
@@ -216,7 +216,7 @@ Welke weg kan, hangt af van het wifi-deel:
 - Een start wordt geweigerd als er al een programma actief is. WattF controleert ook of niemand op dat moment de machine bedient *(nagelezen in code)*.
 - De maximale wachttijd verschilt per machine. WattF vraagt die op en neemt 24 uur niet aan.
 - Vijf starts en vijf stops per minuut, vijftig verzoeken per minuut en gemiddeld tien per seconde. Tien fouten achter elkaar blokkeren tien minuten. WattF probeert dus nooit blind opnieuw.
-- WattF heeft nu alleen leesrechten. Voor starten is het extra recht `Dishwasher-Control` nodig en moet je opnieuw inloggen.
+- Standaard vraagt WattF alleen leesrechten. Voor starten is het extra recht `Dishwasher-Control` nodig en moet je opnieuw inloggen.
 - **'s Nachts:** dezelfde brandweerzone die bij de droger wordt genoemd, raadt ook af de vaatwasser 's nachts zonder toezicht te laten draaien. Nachtstarts zijn dus een keuze van de bewoner. WattF zet ze niet vanzelf aan.
 - Bosch raadt uitstel af bij vloeibaar afwasmiddel, omdat het kan weglekken.
 - Stand luisteren kan met een open verbinding. Het openen telt als één verzoek, de berichten daarna tellen niet mee. Dat is beter dan elke vier minuten vragen, zoals WattF nu doet.
@@ -387,4 +387,4 @@ Code van een ander project bewijst hoe dat project het doet, niet dat het op jou
 | HomeWizard | `python-homewizard-energy` 10.5: versie 2, schakelen en vergrendelen | Einde van versie 1, sleutel binnen 30 seconden |
 | LG, PS5, Apple TV | `lgtv2` 2.1, `playactor`, `pyatv`: uitzetten en wekken | Verbruik in stand-by |
 
-De bronpagina's zelf zijn vanuit deze omgeving niet woordelijk op te halen. Vergelijk de waarden in de laatste kolom daarom nog één keer met de bron voordat er code komt die iets bedient.
+De bronpagina's zelf zijn vanuit deze omgeving niet woordelijk op te halen. Vergelijk de waarden in de laatste kolom daarom nog één keer met de bron voordat WattF een echt apparaat bedient. Voor de vaatwasser geldt dat ook, want die code is met een nagebootste machine getest.

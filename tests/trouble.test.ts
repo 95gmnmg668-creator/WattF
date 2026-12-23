@@ -53,7 +53,7 @@ it('stops asking Bosch for a new login after a refusal', async () => {
   let asked = 0;
   const base = await web((_req, res) => { asked++; res.writeHead(400).end('{"error":"invalid_grant"}'); });
   const tokens = memoryTokens({ homeconnect: { access: 'a', refresh: 'oud', expires: 0 } });
-  const dishwasher = createAdapter({ type: 'homeconnect', clientId: 'x', appliance: 'Dishwasher', base }, tokens);
+  const dishwasher = createAdapter({ type: 'homeconnect', clientId: 'x', appliance: 'Dishwasher', base, control: false }, tokens);
   for (let i = 0; i < 3; i++) await expect(dishwasher.read()).rejects.toThrow('koppel de vaatwasser opnieuw');
   expect(asked).toBe(1);
   tokens.set('homeconnect', { access: 'a', refresh: 'nieuw', expires: 0 });

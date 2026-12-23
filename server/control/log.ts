@@ -1,0 +1,30 @@
+import { join } from 'node:path';
+import type { Command } from '../../shared/types.ts';
+import { readJson, writeSafely } from '../tokens.ts';
+
+const KEEP = 200;
+
+/** Everything WattF asked a device to do, in data/commands.json. */
+export class CommandLog {
+  private commands: Command[];
+  private path: string | null;
+
+  /** Without a directory nothing is kept. */
+  constructor(dir: string | null) {
+    this.path = dir && join(dir, 'commands.json');
+    const saved = this.path ? readJson(this.path) : undefined;
+    this.commands = Array.isArray(saved) ? (saved as Command[]) : [];
+  }
+
+  /**
+   * Adds a command, or replaces it when its status has changed. Throws when it cannot be written: a command that
+   * leaves no trace is not sent.
+   */
+  save(command: Command) {
+    const others = this.commands.filter((c) => c.id !== command.id);
+    this.commands = [...others, command].slice(-KEEP);
+    if (this.path) writeSafely(this.path, JSON.stringify(this.commands, null, 2));
+  }
+
+  last(device: string): Command | null { return this.commands.findLast((c) => c.device === device) ?? null; }
+}

@@ -1,5 +1,8 @@
 import { join } from 'node:path';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
+import { DishwasherStarter } from './control/dishwasher.ts';
+import { homeConnectDishwasher } from './control/homeconnect.ts';
+import { CommandLog } from './control/log.ts';
 import { Engine, type Sources } from './engine.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
@@ -8,7 +11,18 @@ import { SettingsStore } from './settings.ts';
 import { startFakeHome, type FakeHome } from './sim/devices.ts';
 import { fetchMarket } from './sources/prices.ts';
 import { fetchWeather } from './sources/weather.ts';
-import { fileTokens } from './tokens.ts';
+import { fileTokens, type TokenStore } from './tokens.ts';
+
+/** Operates only what someone turned on in data/config.json, so by default nothing. */
+function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenStore, log: CommandLog) {
+  const allowed = config.devices.flatMap((d) => (d.kind === 'dishwasher' && d.link?.type === 'homeconnect' && d.link.control ? [{ id: d.id, link: d.link, hours: d.run?.hours }] : []));
+  if (!allowed.length) return;
+  engine.operates(allowed.map((d) => d.id), log);
+  for (const { id, link, hours } of allowed) {
+    const starter = new DishwasherStarter({ device: id, machine: homeConnectDishwasher(link, tokens), log, hours, moment: (h) => engine.dishwasherMoment(h), clock: () => engine.now() });
+    hub.onRead((d) => { starter.seen(d).catch((e: unknown) => console.warn(`Vaatwasser starten lukt niet: ${e instanceof Error ? e.message : String(e)}`)); });
+  }
+}
 
 export interface Running { engine: Engine; fake: FakeHome | null; stop(): Promise<void> }
 
@@ -20,8 +34,9 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   const own = only ?? loadConfig(dir), demo = !own;
   const engine = new Engine({ demo, settings: new SettingsStore(demo ? null : dir), history: demo ? null : new History(dir), savings: new Savings(demo ? null : dir, (clock ?? Date.now)()), sources, clock });
   const fake = demo ? await startFakeHome(() => engine.house()) : null;
-  const config = own ?? fake!.config, hub = new Hub(config, fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), demo);
+  const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
+  if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
   await engine.start();
   hub.start(awake);
   return { engine, fake, async stop() { hub.stop(); engine.stop(); await fake?.close(); } };

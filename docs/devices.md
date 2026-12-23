@@ -2,7 +2,7 @@
 
 Hoe bedienen per apparaat werkt, met wegen, grenzen en bronnen, staat in [bedienen.md](bedienen.md).
 
-Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Geen enkele koppeling is met een echt apparaat getest. "Bedienen" beschrijft wat technisch kan. In WattF zit geen code die iets bedient.
+Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Geen enkele koppeling is met een echt apparaat getest. "Bedienen" beschrijft wat technisch kan. WattF bevat alleen code om de vaatwasser te starten, en die staat standaard uit.
 
 | Apparaat | Uitlezen | Weg | Later bedienen |
 |---|---|---|---|

@@ -26,6 +26,10 @@ export interface Report {
   program?: string;
   minutesLeft?: number;
   door?: 'open' | 'closed';
+  /** Someone pressed the button that allows a start from outside. Left out when the device does not tell. */
+  remoteStart?: boolean;
+  /** When a delayed start begins. */
+  startsAt?: number;
   rooms?: Room[];
 }
 
@@ -42,6 +46,26 @@ export interface Device {
   /** What someone can fix, such as a key that is no longer valid. null when the device simply does not answer. */
   problem: string | null;
   report: Report;
+  /** Only for a device that WattF may operate, with the last thing it asked. */
+  control?: { last: Command | null };
+}
+
+/** `sent` means that the device accepted it, `confirmed` that the device itself reports the new state. */
+export type CommandStatus = 'requested' | 'sent' | 'confirmed' | 'failed' | 'expired';
+
+export interface Command {
+  id: string;
+  device: string;
+  action: 'start';
+  /** When the run has to begin. */
+  start: number;
+  by: 'person' | 'rule';
+  at: number;
+  /** After this moment it is not sent any more. */
+  expires: number;
+  status: CommandStatus;
+  /** Why it failed, in words for a person. */
+  reason?: string;
 }
 
 export interface PriceSlot {
