@@ -8,7 +8,7 @@ import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Background, Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
@@ -72,6 +72,8 @@ export class Engine {
   recogniser: Recogniser | null = null;
   /** Remembers that the dishwasher is done. Not in the imagined household. */
   finish: FinishWatch | null = null;
+  /** Reading on while no screen is open, when that is a choice. */
+  background: ((now: number) => Background) | null = null;
   private momentFor: Moment = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
@@ -348,6 +350,7 @@ export class Engine {
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
+      background: this.background?.(now) ?? null,
       sources: Object.values(this.status)
     };
   }

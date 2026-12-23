@@ -2,14 +2,14 @@
 
 Hoe bedienen per apparaat werkt, met wegen, grenzen en bronnen, staat in [bedienen.md](bedienen.md).
 
-Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Alleen de koppeling met de vaatwasser is met een echt apparaat geprobeerd. "Bedienen" beschrijft wat technisch kan. WattF bevat alleen code om de vaatwasser te starten, die standaard uit staat, en om [lampen te schakelen](lampen.md) als iemand erop tikt.
+Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Met echte apparaten geprobeerd zijn de P1-meter, de vaatwasser, de lampen en de boiler. "Bedienen" beschrijft wat technisch kan. WattF bevat alleen code om de vaatwasser te starten, die standaard uit staat, en om [lampen te schakelen](lampen.md) als iemand erop tikt.
 
 | Apparaat | Uitlezen | Weg | Later bedienen |
 |---|---|---|---|
 | HomeWizard P1 | Vermogen en meterstanden, gemeten. Het totale verbruik in huis is alleen bekend als ook de zonneproductie bekend is | Lokaal, API v1 of v2 | Niet van toepassing |
 | SolarEdge-omvormer | Productie en totaal, gemeten | Lokaal, Modbus TCP. De omvormer accepteert één verbinding en kan een tweede meteen verbreken | Vermogen begrenzen bestaat. Instellingen staan in flashgeheugen dat slijt bij vaak schrijven, en begrenzen kan raken aan afspraken met de netbeheerder. Eerst uitzoeken |
-| Daikin-warmtepomp en boiler | Temperatuur, stand | Nu via Home Assistant, dat de Daikin-cloud (Onecta) gebruikt. De boiler ook rechtstreeks via Onecta, alleen lezen, getest met een nagebootste Daikin | Temperatuur instellen via Onecta. Legionellacyclus en minimumtemperatuur blijven altijd bij de warmtepomp |
-| Daikin-airco | Aan of uit, temperaturen, bij nieuwere firmware ook vermogen | Lokaal, twee varianten. Veel nieuwere wifi-delen bieden geen van beide, dan via Onecta | Aan, uit en temperatuur over dezelfde verbinding |
+| Daikin-warmtepomp en boiler | Temperatuur, stand | Nu via Home Assistant, dat de Daikin-cloud (Onecta) gebruikt. De boiler en de kamertemperatuur ook rechtstreeks via Onecta, alleen lezen. De boiler is met een echt apparaat geprobeerd, de kamertemperatuur alleen nagebootst | Temperatuur instellen via Onecta. Legionellacyclus en minimumtemperatuur blijven altijd bij de warmtepomp |
+| Daikin-airco | Aan of uit, temperaturen, bij nieuwere firmware ook vermogen | Lokaal, twee varianten. Veel nieuwere wifi-delen bieden geen van beide. Met `npm run meter` via Onecta, alleen lezen, getest met een nagebootste Daikin | Aan, uit en temperatuur over dezelfde verbinding |
 | Bosch-vaatwasser | Stand, programma, resterende tijd, deur | Cloud, Home Connect. Bosch biedt geen officiële lokale weg | Starten en uitgesteld starten. Vraagt een extra recht, en starten op afstand moet op de machine aanstaan |
 | Miele-wasmachine en -droger, niet slim | Alleen vermogen | Liefst een vaste meter. Miele verbiedt bij drogers een schakelbaar stopcontact, kijk in de handleiding of een meetstekker mag | Niet mogelijk. WattF adviseert een moment |
 | Philips Hue | Lampen en helderheid per kamer. Verbruik is een schatting | Lokaal, API v2 | Aan, uit en dimmen met dezelfde sleutel |

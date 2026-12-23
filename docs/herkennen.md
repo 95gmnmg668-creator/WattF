@@ -52,4 +52,4 @@ Er zijn projecten die dit voor Home Assistant doen, zoals [ha-nilm](https://gith
 
 ## Nog niet gebouwd: het normale patroon van je huis
 
-Daarmee zou WattF laten zien dat er iets afwijkt, zoals een apparaat dat aan bleef staan of een droger die per beurt meer gaat gebruiken. Dat vraagt metingen van hele dagen en nachten. WattF leest nu alleen met een open scherm, en dat is te weinig.
+Daarmee zou WattF laten zien dat er iets afwijkt, zoals een apparaat dat aan bleef staan of een droger die per beurt meer gaat gebruiken. Dat vraagt metingen van hele dagen en nachten. Die [bewaart WattF nu](meter.md#wat-wattf-bewaart), als *Blijven lezen* aanstaat. Er iets mee doen is de volgende stap.

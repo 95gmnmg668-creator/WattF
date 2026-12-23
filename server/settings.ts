@@ -11,14 +11,17 @@ const schema = z.object({
   fixedBuy: euros, fixedSell: euros, home: z.boolean(), worthDay: euros, worthNight: euros,
   dishwasherReady: z.number().int().min(0).max(23).nullable(), dishwasherNight: z.boolean(),
   place: z.string().refine((name) => Object.hasOwn(PLACES, name), 'onbekende plaats').nullable(),
+  keepReading: z.boolean(), keepAwake: z.boolean(),
   roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
 }).strict();
 export const settingsPatch = schema.partial();
 
-export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, roomNames: {} };
+export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, keepReading: true, keepAwake: false, roomNames: {} };
 
 export class SettingsStore {
   current: Settings;
+  /** Called after every change. */
+  changed: () => void = () => {};
   private path: string | null;
 
   /** Without a directory the settings are kept in memory only, as in the demo. */
@@ -31,5 +34,6 @@ export class SettingsStore {
   update(patch: Partial<Settings>) {
     this.current = { ...this.current, ...patch };
     if (this.path) writeSafely(this.path, JSON.stringify(this.current, null, 2));
+    this.changed();
   }
 }

@@ -46,9 +46,11 @@ it('contacts the P1 meter only, and only to read', async () => {
   expect(state.demo).toBeNull();
 });
 
-it('leaves the meter alone when no screen is open and after stopping', async () => {
+it('leaves the meter alone when reading on is off and no screen is open, and after stopping', async () => {
   let now = 0;
-  const running = await startMeter(hostOf(home, 'p1'), { dir: folder(), sources: sources(false), now: () => now }), poll = vi.spyOn(running.engine.hub, 'poll');
+  const dir = folder();
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ keepReading: false }));
+  const running = await startMeter(hostOf(home, 'p1'), { dir, sources: sources(false), now: () => now }), poll = vi.spyOn(running.engine.hub, 'poll');
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
   await wait(1200);
   expect(home.requests).toEqual([]);

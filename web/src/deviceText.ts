@@ -2,7 +2,7 @@ import { COOLED } from '../../shared/boiler.ts';
 import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
 import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
-const ACTIVITY: Record<Activity, string> = { on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
+const ACTIVITY: Record<Activity, string> = { offline: 'Offline', on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
 const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', estimated: 'geschat' };
 
 /** How a device without a connection could be linked, and how control could work later. See docs/devices.md. */
@@ -20,6 +20,8 @@ const CONTROL: Partial<Record<Kind, string>> = {
 
 const HEATS = { always: 'Vanzelf, zodra het water afkoelt', schedule: 'Op vaste tijden', both: 'Op vaste tijden, en vanzelf als het water te ver afkoelt' };
 
+const MODES = { heating: 'Verwarmt', cooling: 'Koelt', auto: 'Aan, automatisch', dry: 'Ontvochtigt', fanOnly: 'Ventileert' };
+
 const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd', sent: 'verstuurd, nog niet bevestigd', confirmed: 'bevestigd door het apparaat', failed: 'niet gelukt', expired: 'verlopen' };
 
 /** Used now and then: no answer is normal for these and does not mean that something is broken. */
@@ -34,10 +36,11 @@ export function status(d: Device): string {
   const { report } = d;
   if (d.kind === 'solar' && report.power) return report.power.value > 0 ? 'Leveren' : 'Geen zon';
   if (d.kind === 'grid' && report.power) return report.power.value < 0 ? 'Teruglevering' : 'Afname';
-  if (d.kind === 'boiler' && report.temperature != null) return degrees(report.temperature);
+  if ((d.kind === 'boiler' || d.kind === 'heatpump') && report.temperature != null) return degrees(report.temperature);
   if (d.kind === 'lights' && report.rooms) { const lit = report.rooms.filter((r) => r.on).length; return lit ? `${lit} ${lit === 1 ? 'kamer' : 'kamers'} aan` : 'Uit'; }
   if (report.program) return `Bezig met ${report.program}`;
   if (d.kind === 'dishwasher' && report.activity === 'on') return 'Staat klaar';
+  if (report.mode) return MODES[report.mode];
   if (report.activity) return ACTIVITY[report.activity];
   // a metering plug only knows the power, so conclude no more than that
   return report.power ? (report.power.value > 5 ? 'Verbruikt stroom' : 'Verbruikt niets') : 'Onbekend';
@@ -53,11 +56,12 @@ export function details(d: Device, state: State): [string, string][] {
   const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' || d.kind === 'boiler' ? d.kind : d.id));
   add('Nu', status(d));
   add('Begonnen', d.recognise?.guess && `Rond ${clock(d.recognise.guess.since)}, geschat uit de meter`);
-  add('Let op', d.problem);
+  add('Let op', d.problem ?? (report.activity === 'offline' && 'Daikin heeft geen verbinding met deze airco. Kijk of hij stroom en wifi heeft'));
   add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
   add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
+  add('Binnen gemeten', d.kind === 'heatpump' && d.via === 'Daikin Onecta' && d.availability === 'live' && report.temperature == null && 'Daikin geeft de kamertemperatuur niet door');
   add('Ingesteld', report.target != null && degrees(report.target));
   add('Warmt op', d.kind === 'boiler' && (report.activity === 'off' && d.via === 'Daikin Onecta' ? 'Nee, warm water staat uit' : report.heats && HEATS[report.heats]));
   add('Start vanzelf', report.startsAt != null && moment(report.startsAt, state.now));
