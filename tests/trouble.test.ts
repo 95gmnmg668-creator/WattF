@@ -112,7 +112,7 @@ describe('answers in the shape real devices give', () => {
       smr_version: 50, meter_model: 'Voorbeeld', total_power_import_t1_kwh: 1000.5, total_power_import_t2_kwh: 2000, total_power_export_t1_kwh: 10, total_power_export_t2_kwh: 20,
       active_power_w: -120, active_power_l1_w: 80, active_power_l2_w: -300, active_power_l3_w: 100, active_voltage_l1_v: null, total_gas_m3: 12.3, external: []
     })));
-    expect(await createAdapter({ type: 'homewizard', host }, memoryTokens()).read()).toEqual({ power: { value: -120, quality: 'measured' }, importKwh: 3000.5, exportKwh: 30 });
+    expect(await createAdapter({ type: 'homewizard', host }, memoryTokens()).read()).toEqual({ power: { value: -120, quality: 'measured' }, phases: [80, -300, 100], importKwh: 3000.5, exportKwh: 30 });
   });
   it('explains that the inverter hangs up before the first answer', async () => {
     const port = await listen(createServer((s) => { s.on('error', () => undefined); s.destroy(); }));
