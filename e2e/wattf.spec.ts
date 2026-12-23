@@ -314,3 +314,43 @@ test('says what weather is coming, and the date', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByRole('list', { name: 'Weer' })).toHaveCount(0);
 });
+
+test('starts the dishwasher only after a second tap', async ({ page }) => {
+  let running = false, allowed = false;
+  const started: unknown[] = [], night = { at: Date.now() + 8 * 3_600_000, gain: 0.3 };
+  const programs = [
+    { id: 'auto', name: 'Auto', extras: ['Extra droog'], dry: true, hours: 2.5, exact: false, later: night },
+    { id: 'eco', name: 'Eco', extras: ['Extra droog'], dry: true, hours: 4, exact: true, later: night },
+    { id: 'snel', name: 'Snel 60°', extras: [], dry: false, hours: 1.5, exact: false, later: null }
+  ];
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch(), state = await response.json() as { devices: { id: string; report: object }[] };
+    const devices = state.devices.map((d) => (d.id === 'dishwasher' ? { ...d, control: { last: null, start: true }, report: running ? { activity: 'running', program: 'Eco' } : d.report } : d));
+    await route.fulfill({ response, json: { ...state, devices } });
+  });
+  await page.route('**/api/look', (route) => route.fulfill({ json: allowed ? { obstacle: null, programs, suggested: 'auto', tonight: 'eco', machine: 'Eco' } : { obstacle: 'De deur staat nog open. Doe hem dicht.' } }));
+  await page.route('**/api/start', async (route) => { started.push(route.request().postDataJSON()); running = true; await route.fulfill({ json: {} }); });
+  await page.reload();
+  await go(page, 'Apparaten');
+  await page.locator('.list').getByRole('button', { name: /^Vaatwasser/ }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('De deur staat nog open. Doe hem dicht.');
+  allowed = true;
+  await page.getByRole('button', { name: 'Kijk opnieuw' }).click();
+  await expect(page.getByText('Auto met Extra droog starten?')).toBeVisible();
+  await expect(page.getByText('Op de vaatwasser staat nu Eco. WattF maakt er Auto van.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /met Eco en Extra droog, scheelt/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Snel 60°' }).click();
+  await expect(page.getByText('Extra droog kan niet bij Snel 60°.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /scheelt/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eco', exact: true }).click();
+  await expect(page.getByText('Eco met Extra droog starten?')).toBeVisible();
+  await page.getByRole('button', { name: 'Toch niet' }).click();
+  expect(started).toEqual([]);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Eco', exact: true }).click();
+  await page.getByRole('button', { name: 'Start nu' }).click();
+  await expect(page.locator('.detail').getByText('Bezig met Eco')).toBeVisible();
+  await expect(page.locator('.start')).toHaveCount(0);
+  expect(started).toEqual([{ device: 'dishwasher', program: 'eco', at: null }]);
+});

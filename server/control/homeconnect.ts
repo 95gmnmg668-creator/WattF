@@ -8,7 +8,10 @@ const MARGIN = 180;
 const START = 'BSH.Common.Option.StartInRelative';
 const TYPE = 'application/vnd.bsh.sdk.v1+json';
 const selected = z.object({ data: z.object({ key: z.string(), options: z.array(z.object({ key: z.string(), value: z.unknown() })).default([]) }) });
-const available = z.object({ data: z.object({ options: z.array(z.object({ key: z.string(), constraints: z.object({ min: z.number(), max: z.number(), stepsize: z.number() }).partial().optional() })).default([]) }) });
+const available = z.object({ data: z.object({ options: z.array(z.object({ key: z.string(), constraints: z.object({ min: z.number(), max: z.number(), stepsize: z.number(), available: z.boolean() }).partial().optional() })).default([]) }) });
+const programs = z.object({ data: z.object({ programs: z.array(z.object({ key: z.string(), constraints: z.object({ available: z.boolean(), execution: z.string() }).partial().optional() })).default([]) }) });
+/** What a program can do hardly changes, and Bosch counts every question. */
+const REMEMBER = 3_600_000;
 
 /** The program that someone chose on the machine. */
 export interface Chosen {
@@ -22,6 +25,9 @@ export interface Chosen {
   extras: string[];
 }
 
+/** A program that the machine offers, with the extra options that it takes. */
+export interface Offer { key: string; longest: number; step: number; possible: string[] }
+
 /** Bosch refused, so nothing has changed. Any other error leaves it unknown whether the start arrived. */
 export class Refused extends Error {}
 
@@ -30,6 +36,10 @@ export interface Dishwasher {
   obstacle(): Promise<string | null>;
   /** null when nobody chose a program. */
   chosen(): Promise<Chosen | null>;
+  /** The program and extras on the machine, with a single question. null when nobody chose one. */
+  selected(): Promise<Pick<Chosen, 'key' | 'hours' | 'extras'> | null>;
+  /** Every program that can be started from a distance. */
+  offers(): Promise<Offer[]>;
   start(program: Chosen, delay: number): Promise<void>;
   /** The machine itself says that it runs, or will start after about this many seconds. */
   started(delay: number): Promise<boolean>;
@@ -39,27 +49,59 @@ export interface Dishwasher {
 export function homeConnectDishwasher(options: HomeConnectOptions, tokens: TokenStore): Dishwasher {
   const session = homeConnectSession(options, tokens), path = async () => `/${encodeURIComponent(await session.appliance())}`;
   const values = async () => statusValues(await session.get(`${await path()}/status`));
+  const known = new Map<string, { at: number; offer: Offer }>();
+  const offer = async (key: string): Promise<Offer> => {
+    const all = available.parse(await session.get(`${await path()}/programs/available/${encodeURIComponent(key)}`)).data.options.filter((o) => o.constraints?.available !== false);
+    const limits = all.find((o) => o.key === START)?.constraints;
+    return { key, longest: limits?.max ?? 0, step: Math.max(1, limits?.stepsize ?? 1), possible: all.map((o) => o.key).filter((k) => k.startsWith('Dishcare.')) };
+  };
+  const onMachine = async () => {
+    const answer = await session.get(`${await path()}/programs/selected`).catch((e: unknown) => {
+      if (e instanceof HttpError && e.status === 404) return null;
+      throw e;
+    });
+    if (!answer) return null;
+    const { key, options } = selected.parse(answer).data, seconds = options.find((o) => ['RemainingProgramTime', 'EstimatedTotalProgramTime'].includes(last(o.key)))?.value;
+    return { key, hours: typeof seconds === 'number' && seconds > 0 ? seconds / 3600 : null, extras: options.filter((o) => o.key.startsWith('Dishcare.') && o.value === true).map((o) => o.key) };
+  };
   return {
     async obstacle() {
-      const now = await values();
-      if (now.get('RemoteControlStartAllowed') !== 'true') return 'Start op afstand staat niet aan';
-      if (now.get('RemoteControlActive') === 'false') return 'Bediening op afstand staat uit';
-      if (now.get('LocalControlActive') === 'true') return 'Iemand bedient de vaatwasser';
+      const now = await values(), state = now.get('OperationState') ?? '';
+      if (state === 'Run' || state === 'Pause') return 'De vaatwasser is al bezig.';
+      if (state === 'DelayedStart') return 'De vaatwasser start straks al vanzelf. Toch nu starten kan op de vaatwasser zelf.';
+      if (state === 'Inactive' || state === 'Finished') return 'De vaatwasser staat uit. Zet hem aan.';
       // only a clear "closed" is good enough
-      if (!['Closed', 'Locked'].includes(now.get('DoorState') ?? '')) return 'De deur is niet dicht';
-      return now.get('OperationState') === 'Ready' ? null : 'De vaatwasser staat niet klaar';
+      const open = !['Closed', 'Locked'].includes(now.get('DoorState') ?? '');
+      if (now.get('RemoteControlStartAllowed') !== 'true') return `Druk op de vaatwasser op Start op afstand${open ? ' en doe de deur dicht' : ''}.`;
+      if (open) return 'De deur staat nog open. Doe hem dicht.';
+      if (now.get('RemoteControlActive') === 'false') return 'Bediening op afstand staat uit in de Home Connect-app.';
+      if (now.get('LocalControlActive') === 'true') return 'Iemand bedient de vaatwasser. Probeer het zo nog eens.';
+      return state === 'Ready' ? null : 'De vaatwasser vraagt aandacht. Kijk even op de machine.';
     },
     async chosen() {
-      const answer = await session.get(`${await path()}/programs/selected`).catch((e: unknown) => {
-        if (e instanceof HttpError && e.status === 404) return null;
-        throw e;
-      });
-      if (!answer) return null;
-      const { data } = selected.parse(answer);
-      const possible = available.parse(await session.get(`${await path()}/programs/available/${encodeURIComponent(data.key)}`)).data.options, limits = possible.find((o) => o.key === START)?.constraints;
-      const extras = data.options.filter((o) => o.key.startsWith('Dishcare.') && o.value === true && possible.some((p) => p.key === o.key)).map((o) => o.key);
-      const seconds = data.options.find((o) => ['RemainingProgramTime', 'EstimatedTotalProgramTime'].includes(last(o.key)))?.value;
-      return { key: data.key, hours: typeof seconds === 'number' && seconds > 0 ? seconds / 3600 : null, longest: limits?.max ?? 0, step: Math.max(1, limits?.stepsize ?? 1), extras };
+      const now = await onMachine();
+      if (!now) return null;
+      const { longest, step, possible } = await offer(now.key);
+      return { ...now, longest, step, extras: now.extras.filter((e) => possible.includes(e)) };
+    },
+    selected: onMachine,
+    async offers() {
+      const { data } = programs.parse(await session.get(`${await path()}/programs/available`)), found: Offer[] = [];
+      for (const { key, constraints } of data.programs) {
+        // cleaning the machine itself is not for dishes
+        if (last(key) === 'MachineCare' || constraints?.available === false || ['none', 'selectonly'].includes(constraints?.execution ?? '')) continue;
+        const before = known.get(key);
+        if (before && Date.now() - before.at < REMEMBER) { found.push(before.offer); continue; }
+        try {
+          const fresh = await offer(key);
+          known.set(key, { at: Date.now(), offer: fresh });
+          found.push(fresh);
+        } catch (e) {
+          // one program that cannot be used now does not take away the others
+          if (!(e instanceof HttpError) || (e.status !== 404 && e.status !== 409)) throw e;
+        }
+      }
+      return found;
     },
     async start(program, delay) {
       // Home Connect only accepts the delay together with the start itself. Zero has to be sent too: a real machine kept an older delay without it
@@ -67,8 +109,9 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
       const body = JSON.stringify({ data: { key: program.key, options: [...program.extras.map((key) => ({ key, value: true })), ...later] } });
       const url = `${options.base}/api/homeappliances${await path()}/programs/active`, authorization = `Bearer ${await session.token()}`;
       const res = await fetch(url, { method: 'PUT', headers: { authorization, accept: TYPE, 'content-type': TYPE }, body, signal: AbortSignal.timeout(15_000) });
-      if (res.status === 403) throw new Refused('WattF heeft geen recht om te starten. Koppel de vaatwasser opnieuw');
-      if (res.status >= 400 && res.status < 500) throw new Refused(`Home Connect weigert de start, status ${res.status}`);
+      if (res.status === 403) throw new Refused('WattF heeft geen recht om te starten. Koppel de vaatwasser opnieuw.');
+      if (res.status === 409) throw new Refused('De vaatwasser neemt dit programma nu niet aan. Kies een ander programma of start hem op de machine.');
+      if (res.status >= 400 && res.status < 500) throw new Refused(`Home Connect weigert de start, status ${res.status}.`);
       if (!res.ok) throw new HttpError(res.status);
     },
     async started(delay) {

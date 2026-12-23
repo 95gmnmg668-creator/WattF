@@ -10,8 +10,9 @@ const program = z.object({ data: z.object({ key: z.string(), options: z.array(z.
 const ACTIVITY: Record<string, Activity> = {
   Inactive: 'off', Ready: 'on', DelayedStart: 'ready', Run: 'running', Pause: 'running', ActionRequired: 'unknown', Finished: 'finished', Error: 'unknown', Aborting: 'unknown'
 };
-const PROGRAMS: Record<string, string> = { Eco50: 'Eco', Auto2: 'Auto', Quick45: 'Kort', Quick65: 'Kort', Kurz60: 'Kort', Intensiv70: 'Intensief', NightWash: 'Stil', Glas40: 'Glas', PreRinse: 'Voorspoelen' };
+const PROGRAMS: Record<string, string> = { Eco50: 'Eco', Auto2: 'Auto', Quick45: 'Snel 45°', Quick65: 'Snel 65°', Kurz60: 'Snel 60°', Intensiv70: 'Intensief', NightWash: 'Stil', Glas40: 'Glas', PreRinse: 'Voorspoelen', MachineCare: 'Machinereiniging' };
 export const last = (key: string) => key.split('.').at(-1) ?? key;
+export const programName = (key: string) => PROGRAMS[last(key)] ?? (key.includes('.Favorite') ? 'Favoriet' : last(key));
 
 /** "BSH.Common.Status.DoorState" with value "….Open" becomes DoorState: Open. */
 export const statusValues = (answer: unknown) => new Map(status.parse(answer).data.status.map((s) => [last(s.key), last(String(s.value))]));
@@ -33,7 +34,7 @@ export function homeconnect(options: HomeConnectOptions, tokens: TokenStore): Ad
       if (door) report.door = door === 'Open' ? 'open' : 'closed';
       if (state === 'Run' || state === 'DelayedStart' || state === 'Pause') {
         const { data } = program.parse(await get(`${path}/programs/active`));
-        report.program = PROGRAMS[last(data.key)] ?? last(data.key);
+        report.program = programName(data.key);
         const left = data.options.find((o) => last(o.key) === 'RemainingProgramTime')?.value;
         const start = data.options.find((o) => last(o.key) === 'StartInRelative')?.value;
         if (state === 'DelayedStart' && typeof start === 'number') report.startsAt = Date.now() + start * 1000;

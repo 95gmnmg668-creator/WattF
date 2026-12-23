@@ -3,6 +3,7 @@ import { clock, watts } from '../../shared/format.ts';
 import type { Device, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
 import type { Learn, Wish } from './api.ts';
 import { Climate } from './Climate.tsx';
+import { Start } from './Start.tsx';
 import { details, power, status } from './deviceText.ts';
 
 const upright = matchMedia('(max-aspect-ratio: 1/1)');
@@ -13,7 +14,7 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, change, learn, lamp, climate, tvOff }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off }) {
+export function Devices({ state, change, learn, lamp, climate, tvOff, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; refresh: () => void }) {
   const [id, setId] = useState<string | null>(null);
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
@@ -26,7 +27,7 @@ export function Devices({ state, change, learn, lamp, climate, tvOff }: { state:
             <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => setId(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
-            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} /></section>}
+            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} refresh={refresh} /></section>}
           </Fragment>
         ))}
         <p className="rest"><strong>Overig</strong><span>Niet herkend</span><span className="power">{state.rest == null ? 'onbekend' : `± ${watts(state.rest)}`}</span></p>
@@ -34,20 +35,21 @@ export function Devices({ state, change, learn, lamp, climate, tvOff }: { state:
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} />
+          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, rename, learn, lamp, climate, tvOff }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off }) {
+function Details({ device, state, rename, learn, lamp, climate, tvOff, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} known={device.recognise} act={(action) => learn(device.id, action)} />, now = !!device.recognise?.recording;
   return (
     <>
       {now && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
+      {device.control?.start && <Start device={device} now={state.now} refresh={refresh} />}
       {device.control && <Climate key={device.id} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
