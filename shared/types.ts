@@ -72,8 +72,10 @@ export type CommandStatus = 'requested' | 'sent' | 'confirmed' | 'failed' | 'exp
 export interface Command {
   id: string;
   device: string;
-  action: 'start';
-  /** When the run has to begin. */
+  /** Which lamp, for a device with several. */
+  part?: string;
+  action: 'start' | 'on' | 'off';
+  /** When it has to happen. */
   start: number;
   by: 'person' | 'rule';
   at: number;

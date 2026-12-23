@@ -1,5 +1,5 @@
 # ADR 0005: Hoe bedienen er later in komt
-Status: voorstel, voor issue #3. Alleen voor de vaatwasser gebouwd, standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
+Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser en als losse proef voor lampen. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
 
 Koppelingen kunnen alleen lezen: de interface `Adapter` heeft geen manier om te schrijven. Bedienen staat apart in `server/control`, zodat lezen nooit per ongeluk iets verandert.
 
@@ -23,5 +23,9 @@ Voorwaarden:
 - De laatste 200 opdrachten staan in `data/commands.json`, de laatste ook op het scherm bij het apparaat.
 
 Er is geen startknop op het scherm, want aanmelden op de tablet bestaat nog niet.
+
+## Lampen, nu alleen als proef
+
+`npm run lampen` zet één lamp aan of uit nadat iemand die lamp heeft gekozen en *ja* heeft getypt. WattF schakelt nooit vanzelf een lamp en het scherm heeft er geen knop voor. Een lamp zonder verbinding krijgt geen opdracht. Elke opdracht gaat één keer weg en telt pas als gelukt wanneer de bridge de nieuwe stand meldt. Stappen: [lampen.md](../lampen.md).
 
 Volgorde van klein naar groot risico: lampen, vaatwasser later starten, airco, boiler binnen vaste grenzen, omvormer als laatste.
