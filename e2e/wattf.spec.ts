@@ -22,7 +22,7 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
 test('turns around on a sunny day', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByRole('heading', { name: 'Zet nu alles aan. Je hebt zon over.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Helaas' }).click();
+  await page.getByRole('button', { name: 'Zeker' }).click();
   await expect(page.locator('.versus').first()).toContainText('Gratis');
 });
 
@@ -384,7 +384,7 @@ test('tells that the laundry can go outside once the washing machine is done', a
   await page.locator('.demobar').getByRole('slider').fill('9.5');
   await expect(page.getByRole('heading', { name: 'Je was kan straks naar buiten.' })).toBeVisible();
   await page.locator('.demobar').getByRole('slider').fill('11');
-  await expect(page.getByRole('heading', { name: 'Hang je was buiten.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je was wil naar buiten.' })).toBeVisible();
 });
 
 test('loads a newer version of the screen by itself, but not while someone is busy', async ({ page }) => {
@@ -415,10 +415,10 @@ test('loads a newer version of the screen by itself, but not while someone is bu
 
 test('winks on a day that is too nice to stay inside, until someone taps it away', async ({ page }) => {
   await day(page, 'Veel zon');
-  await expect(page.getByText('Strandweer. Of moet je weer werken?')).toBeVisible();
-  await page.getByRole('button', { name: 'Helaas' }).click();
-  await expect(page.getByText('Strandweer.')).toHaveCount(0);
+  await expect(page.getByText('Lunch je vandaag buiten?')).toBeVisible();
+  await page.getByRole('button', { name: 'Zeker' }).click();
+  await expect(page.getByText('Lunch je vandaag buiten?')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.dial .time')).toBeVisible();
-  await expect(page.getByText('Strandweer.')).toHaveCount(0);
+  await expect(page.getByText('Lunch je vandaag buiten?')).toHaveCount(0);
 });
