@@ -15,7 +15,7 @@ Hiermee kijk je of WattF je lampen van Philips Hue kan schakelen. Jij kiest de l
 2. Open **Terminal**, ga naar de map van WattF en typ `npm run lampen`. WattF zelf mag intussen blijven draaien in een ander venster.
 3. Vul het adres in.
 4. Druk op de ronde knop van de bridge als WattF erom vraagt. Je hebt daar een minuut voor.
-5. Kies het nummer van een lamp en typ `ja`. Kijk of de lamp verandert.
+5. Kies een lamp met het nummer of de naam en typ `ja`. Kijk of de lamp verandert.
 6. Typ nog een keer `ja`, dan gaat de lamp terug.
 
 Druk je bij een vraag alleen op Enter, dan stopt de proef.

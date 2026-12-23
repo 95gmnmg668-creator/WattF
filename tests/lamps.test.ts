@@ -99,7 +99,19 @@ describe('the try-out', () => {
     // a second time it already knows the bridge
     expect(await tryLamp(dir, talk('2', 'ja', 'ja'))).toBe(true);
   });
-  it.each([['no lamp', ['']], ['a number that does not exist', ['9']], ['no yes', ['1', '']]])('changes nothing after %s', async (_name, replies) => {
+  it('takes a name too, and asks again when it does not know the answer', async () => {
+    const b = await bridge(), t = talk(b.host, 'keuken', '7', 'lamp b', 'ja', 'ja');
+    expect(await tryLamp(folder(), t)).toBe(true);
+    expect(b.writes.map((w) => w.path)).toEqual(Array(2).fill('/clip/v2/resource/light/a'));
+    expect(t.said.filter((l) => l.includes('Typ het nummer'))).toHaveLength(2);
+  });
+  it('does not guess between two lamps with the same name', async () => {
+    const b = await bridge();
+    b.lamps[1]!.name = 'Lamp B';
+    expect(await tryLamp(folder(), talk(b.host, 'Lamp B', ''))).toBe(false);
+    expect(b.writes).toEqual([]);
+  });
+  it.each([['no lamp', ['']], ['a number that does not exist', ['9', '']], ['no yes', ['1', '']]])('changes nothing after %s', async (_name, replies) => {
     const b = await bridge();
     expect(await tryLamp(folder(), talk(b.host, ...replies))).toBe(false);
     expect(b.writes).toEqual([]);
