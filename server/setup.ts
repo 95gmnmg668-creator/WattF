@@ -8,6 +8,7 @@ import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
 import { HueLamps } from './control/hue.ts';
 import { CommandLog } from './control/log.ts';
+import { Television } from './control/webos.ts';
 import { Engine, type Sources } from './engine.ts';
 import { FinishWatch } from './finish.ts';
 import { History } from './history.ts';
@@ -29,7 +30,8 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
   for (const { id, link, run } of config.devices) if (link?.type === 'homeconnect' && link.button) engine.starts.set(id, new StartButton({
     device: id, machine: homeConnectDishwasher(link, tokens), log, hours: run?.hours, cheaper: (h) => engine.dishwasherCheaper(h), clock: () => engine.now(), done: () => void hub.refresh(id)
   }));
-  engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys()], log);
+  for (const { id, link } of config.devices) if (link?.type === 'webos' && link.control) engine.tvs.set(id, new Television({ ...link, device: id, tokens, log }));
+  engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {
     const starter = new DishwasherStarter({ device: id, machine: homeConnectDishwasher(link, tokens), log, hours, moment: (h) => engine.dishwasherMoment(h), clock: () => engine.now() });
     hub.onRead((d) => { starter.seen(d).catch((e: unknown) => console.warn(`Vaatwasser starten lukt niet: ${e instanceof Error ? e.message : String(e)}`)); });

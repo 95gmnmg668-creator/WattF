@@ -9,9 +9,10 @@ const upright = matchMedia('(max-aspect-ratio: 1/1)');
 const onTurn = (changed: () => void) => { upright.addEventListener('change', changed); return () => upright.removeEventListener('change', changed); };
 
 type Switch = (device: string, lamp: string, on: boolean) => Promise<void>;
+type Off = (device: string) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, change, learn, lamp, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; refresh: () => void }) {
+export function Devices({ state, change, learn, lamp, tvOff, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; tvOff: Off; refresh: () => void }) {
   const [id, setId] = useState<string | null>(null);
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
@@ -24,7 +25,7 @@ export function Devices({ state, change, learn, lamp, refresh }: { state: State;
             <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => setId(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
-            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} refresh={refresh} /></section>}
+            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} tvOff={tvOff} refresh={refresh} /></section>}
           </Fragment>
         ))}
         <p className="rest"><strong>Overig</strong><span>Niet herkend</span><span className="power">{state.rest == null ? 'onbekend' : `± ${watts(state.rest)}`}</span></p>
@@ -32,14 +33,14 @@ export function Devices({ state, change, learn, lamp, refresh }: { state: State;
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} refresh={refresh} />
+          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} tvOff={tvOff} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, rename, learn, lamp, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; refresh: () => void }) {
+function Details({ device, state, rename, learn, lamp, tvOff, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; tvOff: Off; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} known={device.recognise} act={(action) => learn(device.id, action)} />, now = !!device.recognise?.recording;
   return (
@@ -47,10 +48,29 @@ function Details({ device, state, rename, learn, lamp, refresh }: { device: Devi
       {now && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
       {device.control?.start && <Start device={device} now={state.now} refresh={refresh} />}
+      {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
       {!now && learning}
     </>
+  );
+}
+
+/** Only a way to switch it off. The button leaves once the television itself is off. */
+function TvOff({ device, now, off }: { device: Device; now: number; off: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false), last = device.control?.last;
+  const wrong = !busy && last && (last.status === 'failed' || last.status === 'expired') && now - last.at < 60_000;
+  const tap = async () => { setBusy(true); await off(); setBusy(false); };
+  if (!busy && !wrong && device.report.activity !== 'on') return null;
+  return (
+    <div className="tv-off">
+      {(busy || device.report.activity === 'on') && (
+        <button type="button" disabled={busy || device.availability !== 'live'} onClick={() => void tap()}>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{busy ? 'Gaat uit' : 'Zet uit'}
+        </button>
+      )}
+      {wrong && <p role="alert">Niet gelukt. {last.reason}.</p>}
+    </div>
   );
 }
 

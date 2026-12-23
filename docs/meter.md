@@ -4,10 +4,10 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 ## Wat WattF wel en niet doet
 
-- WattF leest alleen de P1-meter, en de vaatwasser, de boiler en je lampen als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, start de vaatwasser alleen als jij dat aanzet en op het scherm bevestigt, en bevat geen code om de boiler, verwarming of airco's te veranderen. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt.
+- WattF leest alleen de P1-meter, en de vaatwasser, de boiler, je lampen en je LG-tv's als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, start de vaatwasser alleen als jij dat aanzet en op het scherm bevestigt, en bevat geen code om de boiler, verwarming of airco's te veranderen. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt. Een [LG-tv](#je-lg-tvs-erbij) gaat alleen uit na een tik, en alleen als je dat bij het koppelen toestaat.
 - De meter en wat je via Daikin koppelt, leest WattF ook als er geen scherm openstaat. Dat staat bij Instellingen onder **Blijven lezen** en is daar uit te zetten. Dan stopt het lezen twee minuten nadat het laatste scherm dicht is. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt dan nog door tot hij klaar is.
-- De vaatwasser en de lampen leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
+- De vaatwasser, de lampen en de tv's leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
 - Het scherm opent alleen op je Mac en op je eigen netwerk. Een ander toestel moet eerst één keer een code invullen.
 
@@ -96,6 +96,27 @@ Goed om te weten:
 - De sleutels staan in `data/meter`. Wil je de koppeling weg, verwijder de app dan bij *My Apps*.
 
 Met deze stappen is een echte boiler gekoppeld. De kamertemperatuur en de airco's zijn alleen met een nagebootste Daikin getest. De stappen bij Daikin komen uit handleidingen van andere projecten ([1](https://www.npmjs.com/package/homebridge-daikin-cloud), [2](https://github.com/VarletNL/daikin-onecta-domoticz-bridge), [3](https://github.com/Cyberjamming/Domoticz-DaikinOnecta), [4](https://support.dobiss.com/books/nl-dobiss-nxt/page/daikin-integratie)), want de uitleg van Daikin zelf staat achter een pagina die niet te lezen was. Namen van knoppen kunnen dus iets anders zijn.
+
+## Je LG-tv's erbij
+
+Voor LG-tv's met webOS. Je ziet of een tv aan is, en zet hem uit met een tik als je dat toestaat. Aanzetten kan WattF niet. Alles gaat over je eigen netwerk, dus het werkt ook als je router internet voor de tv blokkeert.
+
+1. Zoek het IP-adres van elke tv op in je router, en geef hem daar een vast adres.
+2. Draait WattF nog, druk dan in Terminal op Control en C.
+3. Zet de tv aan, typ `npm run meter -- tv`, druk op Enter en vul het adres in.
+4. Accepteer het verzoek op de tv. Je hebt daar een minuut voor.
+5. Geef de tv een naam, en typ `ja` als je hem vanaf het scherm wilt uitzetten.
+6. WattF vraagt om de volgende tv. Druk op Enter als je klaar bent.
+
+Daarna start WattF gewoon door. De knop **Zet uit** staat bij Apparaten, bij de tv, zolang die aan is. De volgende keer is `npm run meter` genoeg.
+
+| Wat je ziet | Wat je doet |
+|---|---|
+| `de tv antwoordt niet` | Kijk of de tv aanstaat en of het adres klopt. Kijk ook of je router de tv op het thuisnetwerk toelaat. Alleen internet blokkeren is geen probleem |
+| `Koppel hem opnieuw` | Doe de stappen nog een keer met hetzelfde adres |
+| `De tv zegt niet of hij aan is` | WattF heeft niets verstuurd. Zet hem uit met de afstandsbediening |
+
+Koppelen en uitzetten zijn alleen met een nagebootste tv getest, nog niet met een echte.
 
 ## Wat WattF bewaart
 

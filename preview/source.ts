@@ -73,6 +73,7 @@ export async function request(path: string, body?: unknown): Promise<State> {
     const { id, yes } = body as { id: string; yes: boolean };
     e.answerHeating(id, yes);
   }
+  if (path === '/api/tv') await e.turnOff((body as { device: string }).device);
   if (path === '/api/demo') {
     const { day, hour } = body as { day: string | null; hour: number | null };
     e.show(day && day in EXAMPLES ? day : fresh() ? null : 'zon', hour);
