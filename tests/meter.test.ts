@@ -69,9 +69,10 @@ it('leaves the meter alone when reading on is off and no screen is open, and aft
 }, 15_000);
 
 it('says to wait with the laundry during a peak, without reading any appliance', async () => {
-  const cheap = Math.floor(Date.now() / HOUR) * HOUR + 3 * HOUR;
+  // in the middle of the day: laundry never has to wait until the night
+  const noon = startOfDay(Date.now()) + 12 * HOUR, cheap = noon + 3 * HOUR;
   const dear: Sources = { ...sources(false), market: async (from, to) => ({ slots: market(from, (to - from) / HOUR, (i) => (from + i * HOUR < cheap ? 1 : 0.02)), used: ['test'], failed: [], checked: 0, differs: 0 }) };
-  const running = await startMeter(hostOf(home, 'p1'), { dir: folder(), sources: dear });
+  const running = await startMeter(hostOf(home, 'p1'), { dir: folder(), sources: dear, clock: () => noon });
   stop = () => running.stop();
   await running.engine.hub.poll(true);
   const { plan } = running.engine.state();

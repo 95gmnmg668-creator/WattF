@@ -9,6 +9,7 @@ import type { BoostTap } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
+import { DownstairsWidget } from './Downstairs.tsx';
 import { Face } from './Face.tsx';
 import { praise, usePraise } from './praise.ts';
 
@@ -87,7 +88,7 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 
-export function Now({ state, seen, see, answer, boost, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
+export function Now({ state, seen, see, answer, boost, dishes, lamp, lights: openLights, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; /** Opens the lamps between the devices. */ lights: (device: string) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state);
@@ -120,6 +121,7 @@ export function Now({ state, seen, see, answer, boost, dishes, refresh }: { stat
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
+      <DownstairsWidget state={state} set={lamp} choose={openLights} />
       {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <section className="advice">

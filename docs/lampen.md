@@ -14,6 +14,14 @@ Bovenaan staat **Nu aan**, met de kamers waar iets brandt. Tik op een naam en di
 
 Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan die eronder.
 
+### Alles beneden in één keer uit
+
+Kies één keer bij **Verlichting** welke kamers beneden zijn. Heb je in de Hue-app een zone die Beneden heet, dan neemt WattF die over. De keuze blijft op je Mac, in de map `data`.
+
+Daarna staat er op het scherm **Nu** een knop voor alle lampen beneden, en ook bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
+
+Kamers die in de Hue-app buiten zijn, zoals een tuin of terras, doen nooit mee.
+
 WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
 
 De knoppen zijn getest met een nagebootste bridge.

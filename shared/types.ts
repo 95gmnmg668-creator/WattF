@@ -20,7 +20,7 @@ export interface Room { id: string; name: string; on: boolean; lamps: number; wa
 export interface Lamp { id: string; name: string; on: boolean; /** false when the bridge has lost it, for example because its wall switch is off. */ reachable: boolean }
 
 /** A zone or room as someone made it in the Hue app. A lamp can be in several zones. */
-export interface LampGroup { id: string; name: string; type: 'zone' | 'room'; /** Ids of the lamps. */ lamps: string[] }
+export interface LampGroup { id: string; name: string; type: 'zone' | 'room'; /** Ids of the lamps. */ lamps: string[]; /** Outside the house, such as a garden. */ outside?: boolean; /** The Hue app calls it downstairs. */ downstairs?: boolean }
 
 /** What an adapter may report about one device. Unknown values are left out, never zero. */
 export interface Report {
@@ -150,6 +150,8 @@ export interface Command {
   /** Which lamp or group of lamps, for a device with several. */
   part?: string;
   action: 'start' | 'stop' | 'on' | 'off' | 'set';
+  /** The lamps it was about, when several were switched as one. */
+  lamps?: string[];
   /** The temperature it asks for, with `set`. */
   value?: number;
   /** With `stop`: whether it was already washing, or still waiting for its start. */
@@ -227,6 +229,8 @@ export interface Settings {
   unloader: string;
   /** Ids of the devices as someone put them on the screen. Devices that are not in it come last. */
   deviceOrder: string[];
+  /** Ids of the rooms with lamps that are downstairs, or null as long as nobody picked them. */
+  downstairs: string[] | null;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }

@@ -34,5 +34,8 @@ export class CommandLog {
 
   find(id: string): Command | null { return this.commands.find((c) => c.id === id) ?? null; }
 
+  /** The lamps that were last turned off as this group. */
+  lamps(device: string, part: string): string[] { return this.commands.findLast((c) => c.device === device && c.part === part && c.action === 'off' && c.lamps?.length)?.lamps ?? []; }
+
   last(device: string): Command | null { return this.commands.findLast((c) => c.device === device) ?? null; }
 }

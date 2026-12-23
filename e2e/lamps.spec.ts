@@ -12,12 +12,13 @@ import { startBridge } from '../tests/bridge.ts';
 test.use({ deviceScaleFactor: 2 });
 
 /** WattF as it runs at home, with an imitated meter and bridge and made-up lamps. */
-async function atHome() {
+async function atHome(more: Record<string, string[]> = {}) {
   const home = await startFakeHome(() => houseAt(20, { temperature: 7, sun: 0 })), bridge = await startBridge();
   const house: Record<string, string[]> = {
     Keuken: ['Aanrecht', 'Kookeiland 1', 'Kookeiland 2', 'Plint'], Hal: ['Kapstok'], Logeerkamer: ['Bureau', 'Nachtkastje'], Speelkamer: ['Wolk'],
-    Eetkamer: ['Dressoir', 'Eettafel 1', 'Eettafel 2'], Bijkeuken: ['Werkblad'], Atelier: ['Ezel', 'Kast', 'Raam', 'Spot'], Berging: ['Stelling']
+    Eetkamer: ['Dressoir', 'Eettafel 1', 'Eettafel 2'], Bijkeuken: ['Werkblad'], Atelier: ['Ezel', 'Kast', 'Raam', 'Spot'], Berging: ['Stelling'], ...more
   };
+  bridge.kinds = { Tuin: 'garden' };
   const on = ['Aanrecht', 'Kookeiland 1', 'Kookeiland 2', 'Kapstok', 'Eettafel 1', 'Eettafel 2'], away = ['Nachtkastje', 'Kast'];
   bridge.lamps = Object.entries(house).flatMap(([room, names]) => names.map((name) => ({ id: name.replaceAll(' ', '-'), name, room, on: on.includes(name), status: away.includes(name) ? 'connectivity_issue' : 'connected', archetype: 'sultan_bulb' })));
   // the same lamps as a room, so not worth showing
@@ -126,6 +127,47 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(one).toBeChecked();
       await expect(two).not.toBeChecked();
       await shot('mislukt');
+    } finally { await close(); }
+  });
+}
+
+for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
+  test(`turns everything downstairs off and on again from the first screen, on a ${name}`, async ({ page }) => {
+    const { bridge, url, close } = await atHome({ Tuin: ['Schutting', 'Terras'] });
+    const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/beneden-${name}-${what}.png` }); };
+    const burning = () => bridge.lamps.filter((l) => l.on).map((l) => l.id);
+    bridge.lamps.find((l) => l.id === 'Terras')!.on = bridge.lamps.find((l) => l.id === 'Ezel')!.on = true;
+    const before = burning();
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(url);
+      // the first time someone says once which rooms are downstairs
+      await page.getByRole('button', { name: 'Beneden Kies de kamers' }).click({ timeout: 15_000 });
+      await page.getByRole('button', { name: 'Kies wat beneden is' }).click();
+      await expect(page.getByRole('checkbox', { name: 'Tuin' })).toHaveCount(0);
+      for (const room of ['Keuken', 'Hal', 'Eetkamer', 'Bijkeuken']) await page.getByRole('checkbox', { name: room, exact: true }).check();
+      await shot('kiezen');
+      await page.getByRole('button', { name: 'Bewaar' }).click();
+      await expect(page.getByRole('button', { name: 'Zet beneden uit' })).toBeEnabled();
+      await shot('lampen');
+      await page.getByRole('navigation').getByRole('button', { name: 'Nu', exact: true }).click();
+      const widget = page.getByRole('switch', { name: 'Lampen beneden' });
+      await expect(widget).toContainText('6 lampen aan');
+      await shot('aan');
+      await widget.click();
+      await expect(widget).not.toBeChecked({ timeout: 500 });
+      await settled(page);
+      await expect(widget).toContainText('Uit');
+      expect(burning()).toEqual(['Ezel', 'Terras']);
+      await shot('uit');
+      await widget.click();
+      await settled(page);
+      await expect(widget).toContainText('6 lampen aan');
+      expect(burning()).toEqual(before);
+      bridge.onSwitch = 'error';
+      await widget.click();
+      await expect(widget).toContainText('Niet gelukt', { timeout: 10_000 });
+      await expect(widget).toBeChecked();
     } finally { await close(); }
   });
 }

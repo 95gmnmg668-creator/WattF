@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isDownstairs, isOutside } from '../../shared/lights.ts';
 import type { Lamp, LampGroup, Report } from '../../shared/types.ts';
 import { baseUrl, localJson } from './http.ts';
 import type { Adapter } from './types.ts';
@@ -21,7 +22,7 @@ export function hue({ host, key, rooms: only, control }: { host: string; key: st
       if (control) {
         const { lamps, groups: found } = await readLighting(get), wanted = found.filter((g) => !only || (g.type === 'room' && only.includes(g.name)));
         report.lamps = only ? lamps.filter((l) => wanted.some((g) => g.lamps.includes(l.id))) : lamps;
-        report.groups = wanted.map(({ id, name, type, lamps: ids }) => ({ id, name, type, lamps: ids }));
+        report.groups = wanted.map((g) => ({ ...g, together: undefined }));
       }
       return report;
     }
@@ -30,7 +31,7 @@ export function hue({ host, key, rooms: only, control }: { host: string; key: st
 
 export interface Lighting { lamps: Lamp[]; groups: (LampGroup & { /** The service that switches all of it at once. null when there is a plug in it. */ together: string | null })[] }
 
-const groups = z.object({ data: z.array(z.object({ id: z.string(), metadata: z.object({ name: z.string() }), children: z.array(reference), services: z.array(reference).default([]) })) });
+const groups = z.object({ data: z.array(z.object({ id: z.string(), metadata: z.object({ name: z.string(), archetype: z.string().optional() }), children: z.array(reference), services: z.array(reference).default([]) })) });
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'nl', { numeric: true });
 
 /** Everything that can be switched: lamps by name, and the rooms and zones in the order of the bridge. */
@@ -44,7 +45,8 @@ export async function readLighting(get: (resource: string) => Promise<unknown>):
     // a room holds devices, a zone holds lamps
     const own = all.filter((l) => g.children.some((c) => c.rid === l.owner.rid || c.rid === l.id));
     const service = g.services.find((s) => s.rtype === 'grouped_light')?.rid ?? null;
-    return { id: g.id, name: g.metadata.name, type, lamps: lamps.filter((l) => own.some((o) => o.id === l.id)).map((l) => l.id), together: own.some((l) => plugs.has(l.id)) ? null : service };
+    const { name, archetype } = g.metadata;
+    return { id: g.id, name, type, ...(isOutside(name, archetype) && { outside: true }), ...(isDownstairs(name, archetype) && { downstairs: true }), lamps: lamps.filter((l) => own.some((o) => o.id === l.id)).map((l) => l.id), together: own.some((l) => plugs.has(l.id)) ? null : service };
   }).filter((g) => g.lamps.length);
   const rooms = await read('room');
   // a zone with exactly the lamps of a room would only show them twice
