@@ -20,7 +20,7 @@ import { codeLines, serve } from './serve.ts';
 import { startWattf } from './setup.ts';
 import { fileTokens, readJson, writeSafely } from './tokens.ts';
 
-/** Reading stops when no screen has asked for this long. */
+/** Without a screen that asks for this long, WattF reads only what the settings allow. */
 const ASLEEP_AFTER = 120_000;
 
 /** Refuses anything that does not say itself that it is a P1 meter. Only asks, like everything here. */
@@ -62,7 +62,9 @@ interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /*
 export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, bridge }: MeterOptions = {}) {
   let seen = -Infinity;
   const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base) } : d));
-  const { litres, ...login } = boiler ?? {}, tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { type: 'onecta', ...login } }] : [];
+  const { litres, ...login } = boiler ?? {}, onecta = { type: 'onecta', ...login };
+  // one answer from Daikin holds both
+  const tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { ...onecta, part: 'tank' } }, { id: 'heating', kind: 'heatpump', name: 'Verwarming', link: { ...onecta, part: 'home' } }] : [];
   const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...tank, ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : [])] });
   const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
@@ -136,9 +138,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   writeSafely(file, JSON.stringify({ host, dishwasher, boiler, lamps: !!bridge }));
   const running = await startMeter(host, { dishwasher, boiler, bridge });
-  const others = [dishwasher && 'je vaatwasser via Home Connect op internet', boiler && 'je boiler via Daikin op internet', bridge && 'je lampen'].filter((o) => !!o);
+  const others = [dishwasher && 'je vaatwasser via Home Connect op internet', boiler && 'je boiler en verwarming via Daikin op internet', bridge && 'je lampen'].filter((o) => !!o);
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
-    `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Dat gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt. Prijzen en weer komen van internet.`,
+    `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Prijzen en weer komen van internet.`,
+    running.engine.settings.current.keepReading ? `De meter${boiler ? ', de boiler en de kamertemperatuur leest' : ' leest'} WattF ook als er geen scherm openstaat. Uitzetten kan bij Instellingen.` : 'Lezen gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt.',
     bridge ? 'Een lamp gaat alleen aan of uit als iemand op het scherm tikt. Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'

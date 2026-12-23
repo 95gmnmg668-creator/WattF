@@ -141,6 +141,10 @@ export interface Settings {
   dishwasherNight: boolean;
   /** Town the weather comes from, or null for the place in the configuration. */
   place: string | null;
+  /** Goes on reading the meter and the Daikin while no screen is open. Only for a WattF that otherwise stops then. */
+  keepReading: boolean;
+  /** Keeps the Mac awake for that. */
+  keepAwake: boolean;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
@@ -247,6 +251,9 @@ export interface LightNote { roomIds: string[]; names: string[]; hours: number; 
 
 export interface SourceStatus { id: string; name: string; ok: boolean; at: number | null; detail: string }
 
+/** `mac`: whether WattF can keep this computer awake. `awake`: whether it does so now. */
+export interface Background { missed: number; mac: boolean; awake: boolean }
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null } | null;
@@ -275,5 +282,7 @@ export interface State {
   /** Watts that no device accounts for. */
   rest: number | null;
   lights: LightNote | null;
+  /** null when WattF does not choose between reading on and stopping. `missed`: minutes of today without readings. */
+  background: Background | null;
   sources: SourceStatus[];
 }

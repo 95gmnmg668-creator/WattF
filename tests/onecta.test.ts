@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onecta, pairOnecta, parseTank } from '../server/adapters/onecta.ts';
+import { onecta, pairOnecta, parseHome, parseTank } from '../server/adapters/onecta.ts';
 import { linkBoiler, startMeter } from '../server/meter.ts';
 import { problemIn } from '../server/problem.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
@@ -15,10 +15,14 @@ import { details } from '../web/src/deviceText.ts';
 import { market, weather } from './helpers.ts';
 
 /** An answer in the shape Daikin uses, with invented values. */
-const answer = ({ mode = 'reheatOnly', on = 'on', settable = true, up = true, warm = 43 } = {}) => [
-  { id: 'airco', isCloudConnectionUp: { settable: false, value: true }, managementPoints: [{ embeddedId: 'climateControl', managementPointType: 'climateControl', onOffMode: { value: 'on' } }] },
+const answer = ({ mode = 'reheatOnly', on = 'on', settable = true, up = true, warm = 43, room = 20.5 as number | null, season = 'heating' } = {}) => [
+  { id: 'airco', isCloudConnectionUp: { settable: false, value: true }, managementPoints: [{ embeddedId: 'climateControl', managementPointType: 'climateControl', onOffMode: { value: 'on' }, sensoryData: { value: { roomTemperature: { value: 26 } } } }] },
   { id: 'pomp', deviceModel: 'Altherma', isCloudConnectionUp: { settable: false, value: up }, managementPoints: [
-    { embeddedId: 'climateControlMainZone', managementPointType: 'climateControl' },
+    {
+      embeddedId: 'climateControlMainZone', managementPointType: 'climateControl', onOffMode: { settable: true, value: 'on' }, operationMode: { settable: true, value: season, values: ['auto', 'heating', 'cooling'] },
+      sensoryData: { settable: false, value: { ...(room != null && { roomTemperature: { settable: false, value: room } }), outdoorTemperature: { settable: false, value: 4 }, leavingWaterTemperature: { settable: false, value: 35 } } },
+      temperatureControl: { settable: true, value: { operationModes: Object.fromEntries(['auto', 'heating', 'cooling'].map((mode) => [mode, { setpoints: { ...(room != null && { roomTemperature: { settable: true, value: mode === 'cooling' ? 25 : 20, minValue: 12, maxValue: 30, stepValue: 0.5 } }), leavingWaterOffset: { settable: true, value: 0 } } }])) } }
+    },
     {
       embeddedId: 'domesticHotWaterTank', managementPointType: 'domesticHotWaterTank',
       heatupMode: { settable: false, value: mode, values: ['reheatOnly', 'reheatSchedule', 'scheduleOnly'] }, onOffMode: { settable: true, value: on, values: ['off', 'on'] },
@@ -52,6 +56,9 @@ async function fakeDaikin() {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return { options: { clientId: 'voorbeeld', clientSecret: 'geheim', base: url, login: `${url}/oidc` }, requests, limit(on: boolean) { limited = on; }, say(data: unknown) { body = data; }, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
 }
+
+/** Moves the clock on, because one answer from Daikin counts for a minute. */
+const later = (ms: number, from = Date.now()) => { vi.useFakeTimers({ toFake: ['Date'], now: from + ms }); };
 
 let daikin: Awaited<ReturnType<typeof fakeDaikin>>, link: URL;
 /** Does what the browser does: lands on the address that belongs to the link WattF showed. */
@@ -92,6 +99,7 @@ describe('keeping the link', () => {
     const boiler = onecta(daikin.options, tokens);
     for (const n of [2, 3]) {
       tokens.set('onecta', { ...tokens.get('onecta')!, expires: 0 });
+      later(n * 60_000);
       await boiler.read();
       expect(tokens.get('onecta')).toMatchObject({ access: `access-${n}`, refresh: `refresh-${n}` });
     }
@@ -102,27 +110,36 @@ describe('keeping the link', () => {
     tokens.set('onecta', { ...tokens.get('onecta')!, access: 'ingetrokken' });
     const boiler = onecta(daikin.options, tokens);
     await expect(boiler.read()).rejects.toThrow('401');
+    later(61_000);
     expect(await boiler.read()).toMatchObject({ temperature: 43 });
   });
   it('asks once with a refused login and then says to link again', async () => {
     const boiler = onecta(daikin.options, memoryTokens({ onecta: { access: '', refresh: 'verlopen', expires: 0 } }));
     const failure = await boiler.read().catch((e: unknown) => e);
     expect(problemIn(failure)).toMatch(/Koppel het apparaat opnieuw/);
+    later(61_000);
     await expect(boiler.read()).rejects.toThrow('opnieuw');
     expect(daikin.requests).toEqual(['POST /oidc/token']);
   });
   it('stays silent for as long as Daikin asks after the daily limit', async () => {
     const tokens = memoryTokens();
     await pairOnecta(daikin.options, tokens, agree);
-    const boiler = onecta(daikin.options, tokens), asked = daikin.requests.length;
+    const boiler = onecta(daikin.options, tokens), asked = daikin.requests.length, start = Date.now();
     daikin.limit(true);
     expect(problemIn(await boiler.read().catch((e: unknown) => e))).toMatch(/probeert het later vanzelf/);
     daikin.limit(false);
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 599_000 });
+    later(590_000, start);
     await expect(boiler.read()).rejects.toThrow('daglimiet');
     expect(daikin.requests.length).toBe(asked + 1);
-    vi.setSystemTime(Date.now() + 2000);
+    later(660_000, start);
     expect(await boiler.read()).toMatchObject({ temperature: 43 });
+  });
+  it('gets the tank and the room from one request', async () => {
+    const tokens = memoryTokens();
+    await pairOnecta(daikin.options, tokens, agree);
+    const read = await Promise.all((['tank', 'home'] as const).map((part) => onecta({ ...daikin.options, part }, tokens).read()));
+    expect(read.map((r) => r.temperature)).toEqual([43, 20.5]);
+    expect(daikin.requests.filter((r) => r.startsWith('GET')).length).toBe(1);
   });
   it('stays under the daily limit of 200 requests', () => expect(86_400_000 / onecta(daikin.options, memoryTokens()).everyMs).toBeLessThanOrEqual(96));
 });
@@ -133,6 +150,11 @@ describe('what Daikin tells', () => {
     expect(parseTank(answer({ mode: 'scheduleOnly' }))).toMatchObject({ heats: 'schedule' });
     expect(parseTank(answer({ mode: 'iets nieuws' })).heats).toBeUndefined();
     expect(parseTank(answer({ on: 'off' }))).toEqual({ activity: 'off', temperature: 43 });
+  });
+  it('reads the thermostat, not the air conditioner', () => {
+    expect(parseHome(answer())).toEqual({ activity: 'on', temperature: 20.5, outside: 4, target: 20, adjustable: true });
+    expect(parseHome(answer({ season: 'cooling' })).target).toBeUndefined();
+    expect(parseHome(answer({ room: null }))).toEqual({ activity: 'on', temperature: undefined, outside: 4 });
   });
   it('shows no old values when the heat pump is offline', () => {
     try { parseTank(answer({ up: false })); expect.unreachable(); } catch (e) { expect(problemIn(e)).toBeNull(); }
@@ -151,6 +173,7 @@ it('shows the boiler next to the meter, and changes nothing', async () => {
   const running = await startMeter(p1, { dir, sources, boiler });
   const texts = async (data: unknown) => {
     daikin.say(data);
+    later(120_000);
     await running.engine.hub.poll(true);
     const state = running.engine.state();
     return { state, shown: new Map(details(state.devices.find((d) => d.id === 'boiler')!, state)) };
@@ -161,6 +184,9 @@ it('shows the boiler next to the meter, and changes nothing', async () => {
   expect(shown.get('Warmt op')).toBe('Vanzelf, zodra het water afkoelt');
   expect(shown.get('Ingesteld')).toContain('50');
   expect((await texts(answer({ settable: false }))).shown.get('Later bedienen')).toMatch(/^Kan nu niet/);
+  const room = (s: typeof state) => new Map(details(s.devices.find((d) => d.id === 'heating')!, s));
+  expect(room(state).get('Nu')).toBe('20,5 °C');
+  expect(room((await texts(answer({ room: null }))).state).get('Binnen gemeten')).toBe('Daikin geeft de kamertemperatuur niet door');
   const off = await texts(answer({ on: 'off' }));
   expect(off.shown.get('Warmt op')).toBe('Nee, warm water staat uit');
   expect(off.state.plan.advice.some((a) => a.id === 'boiler')).toBe(false);

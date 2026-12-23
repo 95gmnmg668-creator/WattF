@@ -32,7 +32,7 @@ Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/me
 | Stroomprijzen, met ANWB Energie, Zonneplan, Energiedirect, NextEnergy, easyEnergy en Essent | Echt. Voor ANWB vergelijkt WattF de uitkomst met de prijzen van ANWB zelf |
 | Weer | Echt |
 | Prijzen die nog niet bekend zijn | Geschat uit eerdere dagen met vergelijkbaar weer |
-| Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten. Alleen de Bosch-vaatwasser is ook met een echte machine geprobeerd |
+| Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten. Ook met echte apparaten geprobeerd: de P1-meter, de Bosch-vaatwasser, lampen van Philips Hue en een Daikin-boiler |
 | Hoeveel warm water er nog in de boiler zit | Geschat uit de gemeten temperatuur, 200 liter en een gemiddeld gebruik. Zet `litres` bij de boiler in `data/config.json` als die groter of kleiner is |
 | Goed moment om te douchen | Schatting voor één gemiddelde douche van 57 liter ([CBS](https://www.cbs.nl/nl-nl/longread/aanvullende-statistische-diensten/2022/watergebruik-thuis--wgt---2021/6-de-douche)). Klopt alleen als de warmtepomp de boiler na het douchen vanzelf bijverwarmt. Staat de boiler op vaste tijden, dan maakt het douchemoment voor de kosten weinig uit |
 | Besparing op de verwarming | Geschat voor een gemiddeld, goed geïsoleerd huis. WattF vraagt eerst of het een halve graad warmer of koeler mag. In de voorbeeldwoning doet een ja iets met de nagebootste verwarming, met echte apparaten is het alleen advies |

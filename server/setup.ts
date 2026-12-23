@@ -1,5 +1,7 @@
 import { join } from 'node:path';
+import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
+import { KeepAwake } from './awake.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
@@ -9,6 +11,7 @@ import { Engine, type Sources } from './engine.ts';
 import { FinishWatch } from './finish.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
+import { Readings } from './readings.ts';
 import { Recogniser } from './recogniser.ts';
 import { Savings } from './savings.ts';
 import { SettingsStore } from './settings.ts';
@@ -29,13 +32,16 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
   }
 }
 
+/** Read on while no screen is open, if someone wants that. The dishwasher and the lamps are not: nobody agreed to that. */
+const BACKGROUND = new Set<Kind>(['grid', 'boiler', 'heatpump']);
+
 export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; stop(): Promise<void> }
 
 /**
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
  * connection to any device in your home.
  */
-export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather }, clock, only, awake }: { dir?: string; sources?: Sources; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false. */ awake?: () => boolean } = {}): Promise<Running> {
+export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather }, clock, only, awake, mac = new KeepAwake() }: { mac?: KeepAwake; dir?: string; sources?: Sources; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
   const own = only ?? loadConfig(dir), demo = !own;
   const engine = new Engine({ demo, settings: new SettingsStore(demo ? null : dir), history: demo ? null : new History(dir), savings: new Savings(demo ? null : dir, (clock ?? Date.now)()), sources, clock });
   const fake = demo ? await startFakeHome(() => engine.house()) : null;
@@ -47,9 +53,16 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
     hub.onRead((d) => { if (d.kind === 'dishwasher') finish.seen(d, d.seen!); });
     hub.onFail((d) => { if (d.kind === 'dishwasher') finish.silent(d, Date.now()); });
   }
+  const readings = demo ? null : new Readings(dir, Date.now()), { settings } = engine;
+  if (readings) hub.onRead((d) => readings.add(d));
+  if (awake && readings) {
+    const sync = settings.changed = () => mac.set(settings.current.keepReading && settings.current.keepAwake);
+    sync();
+    engine.background = (now) => ({ missed: readings.missedToday(now), mac: mac.possible, awake: mac.on });
+  }
   if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
   await engine.start();
   // a recording that someone started goes on when the phone locks
-  hub.start(awake && (() => awake() || !!engine.recogniser?.recording));
-  return { engine, fake, access: demo ? null : new Access(dir), async stop() { hub.stop(); engine.stop(); await fake?.close(); } };
+  hub.start(awake && ((kind) => awake() || !!engine.recogniser?.recording || (settings.current.keepReading && BACKGROUND.has(kind))));
+  return { engine, fake, access: demo ? null : new Access(dir), async stop() { hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
 }

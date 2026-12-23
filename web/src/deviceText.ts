@@ -34,7 +34,7 @@ export function status(d: Device): string {
   const { report } = d;
   if (d.kind === 'solar' && report.power) return report.power.value > 0 ? 'Leveren' : 'Geen zon';
   if (d.kind === 'grid' && report.power) return report.power.value < 0 ? 'Teruglevering' : 'Afname';
-  if (d.kind === 'boiler' && report.temperature != null) return degrees(report.temperature);
+  if ((d.kind === 'boiler' || d.kind === 'heatpump') && report.temperature != null) return degrees(report.temperature);
   if (d.kind === 'lights' && report.rooms) { const lit = report.rooms.filter((r) => r.on).length; return lit ? `${lit} ${lit === 1 ? 'kamer' : 'kamers'} aan` : 'Uit'; }
   if (report.program) return `Bezig met ${report.program}`;
   if (d.kind === 'dishwasher' && report.activity === 'on') return 'Staat klaar';
@@ -58,6 +58,7 @@ export function details(d: Device, state: State): [string, string][] {
   add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
   add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
+  add('Binnen gemeten', d.kind === 'heatpump' && d.via === 'Daikin Onecta' && d.availability === 'live' && report.temperature == null && 'Daikin geeft de kamertemperatuur niet door');
   add('Ingesteld', report.target != null && degrees(report.target));
   add('Warmt op', d.kind === 'boiler' && (report.activity === 'off' && d.via === 'Daikin Onecta' ? 'Nee, warm water staat uit' : report.heats && HEATS[report.heats]));
   add('Start vanzelf', report.startsAt != null && moment(report.startsAt, state.now));

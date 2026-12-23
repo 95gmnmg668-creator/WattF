@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -118,7 +118,9 @@ it('shows the estimate in the meter mode, and goes on reading for a recording wh
     market: async (from, to) => ({ slots: market(from, (to - from) / HOUR, () => 0.15), used: ['test'], failed: [], checked: 0, differs: 0 }),
     weather: async () => weather(startOfDay(Date.now(), -14), 17 * 24, () => ({ isDay: false }))
   };
-  const running = await startMeter((home.config.devices.find((d) => d.id === 'p1')!.link as { host: string }).host, { dir: folder(), sources });
+  const dir = folder();
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ keepReading: false }));
+  const running = await startMeter((home.config.devices.find((d) => d.id === 'p1')!.link as { host: string }).host, { dir, sources });
   stop = async () => { await running.stop(); await home.close(); };
   const server = createApp(running, folder());
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));

@@ -56,9 +56,26 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
       <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen.">
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
+      {state.background && (
+        <Row name="Blijven lezen" note={`Ook als er geen scherm openstaat. Alleen kijken: de meter en wat via Daikin gekoppeld is.${s.keepReading ? ` ${missed(state.background.missed)}` : ''}`}>
+          <Choice name="Blijven lezen" value={s.keepReading} pick={(keepReading) => change({ keepReading })} options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} />
+        </Row>
+      )}
+      {state.background?.mac && s.keepReading && (
+        <Row name="Mac wakker houden" note={s.keepAwake && !state.background.awake ? 'Dit lukt nu niet.' : 'Alleen aan de stroom, en dat kost zelf ook wat stroom. Het beeld mag uit. Met een dichte klep kan je Mac toch slapen.'}>
+          <Choice name="Mac wakker houden" value={s.keepAwake} pick={(keepAwake) => change({ keepAwake })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
+        </Row>
+      )}
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
     </div>
   );
+}
+
+/** Holes are told as they are, a sleeping computer is the usual reason. */
+function missed(minutes: number): string {
+  if (minutes < 2) return 'Vandaag niets gemist.';
+  const hours = Math.floor(minutes / 60), rest = minutes % 60;
+  return `Vandaag ${[hours && `${hours} uur`, rest && `${rest} ${rest === 1 ? 'minuut' : 'minuten'}`].filter(Boolean).join(' en ')} gemist, bijvoorbeeld door slaapstand.`;
 }
 
 function Row({ name, note, children }: { name: string; note: string; children: React.ReactNode }) {

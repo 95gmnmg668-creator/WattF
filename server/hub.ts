@@ -39,10 +39,11 @@ export class Hub {
   /** Called each time a device does not answer. */
   onFail(listener: (device: Device) => void) { this.failures.push(listener); }
 
-  /** Reads on and on, but not while `awake` is false. */
-  start(awake = () => true) {
-    if (awake()) void this.poll();
-    this.timer = setInterval(() => { if (awake()) void this.poll(); }, 1000);
+  /** Reads on and on, but a device is left alone while `awake` is false for it. */
+  start(awake: (kind: Device['kind']) => boolean = () => true) {
+    const turn = () => { if (this.entries.some((e) => awake(e.config.kind))) void this.poll(false, awake); };
+    turn();
+    this.timer = setInterval(turn, 1000);
   }
 
   stop() {
@@ -51,9 +52,9 @@ export class Hub {
   }
 
   /** Reads the devices whose turn it is. With `all`, waits for a fresh answer from every device. */
-  async poll(all = false) {
+  async poll(all = false, awake: (kind: Device['kind']) => boolean = () => true) {
     await Promise.all(this.entries.map(async (e) => {
-      if (!e.adapter) return;
+      if (!e.adapter || !awake(e.config.kind)) return;
       if (all) await e.busy;
       else if (e.busy || Date.now() - e.tried < pause(e.adapter.everyMs, e.fails)) return;
       e.busy = this.read(e, e.adapter).finally(() => { e.busy = null; });
