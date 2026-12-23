@@ -275,6 +275,11 @@ Welke weg kan, hangt af van het wifi-deel:
 
 **App:** LG ThinQ. Voor WattF is die niet nodig, de tv praat zelf op het thuisnetwerk.
 
+- **Uitzetten zit in WattF**, standaard uit en alleen na een tik op het scherm. Koppelen staat in [meter.md](meter.md#je-lg-tvs-erbij). Het is getest met een nagebootste tv, **nog niet op een echte tv**. Aanzetten kan WattF niet.
+- **Alles gaat lokaal.** WattF praat rechtstreeks met de tv op het thuisnetwerk, zonder LG-account of ThinQ. De tv heeft daar geen internet voor nodig. Laat je router de tv helemaal niet op het thuisnetwerk toe, dan kan WattF er ook niet bij.
+- **De opdracht om uit te zetten kan een tv in stand-by juist aanzetten.** De makers van [aiowebostv](https://pypi.org/project/aiowebostv/), dat Home Assistant gebruikt, en van [bscpylgtv](https://pypi.org/project/bscpylgtv/) beveiligen daar uitdrukkelijk tegen *(nagelezen in code)*. WattF leest daarom vlak voor het versturen de stand, en stuurt alleen iets als de tv zegt dat hij aan is. Is de stand onbekend, dan stuurt WattF niets.
+- **Rechten:** WattF vroeg bij het koppelen al het recht `CONTROL_POWER` *(nagelezen in de code van lgtv2)*. Een bestaande koppeling zou dus genoeg moeten zijn. Weigert de tv toch, dan vraagt het scherm om hem opnieuw te koppelen.
+- **Gelukt** staat er pas als de tv zelf stand-by of uit meldt, of na de opdracht van het netwerk verdwijnt. Elke opdracht gaat één keer weg.
 - **Uitzetten, beeld uit met geluid aan, energiestand en helderheid** kunnen lokaal na één keer toestemming geven op de tv. Beeld uit is de slimste besparing bij radio of muziek.
 - **Aanzetten** gaat met een wekbericht. Dat werkt alleen als *Inschakelen via wifi* aanstaat, en vaak ook *Quick Start+*. Die laatste houdt de tv half wakker. Eén eigenaar van een C2 mat 8 tot 12 W in stand-by, zowel met als zonder die standen, en minder dan 1 W na een fabrieksreset. Wat de stand zelf kost is dus niet bewezen. Meet het stand-byverbruik na voordat je hem aanzet alleen voor WattF.
 - **Koppelproblemen in 2026:** op webOS 26 weigerden tv's de oude manier van koppelen, met de melding dat het certificaat geblokkeerd is. Home Assistant loste dat in augustus grotendeels op. De gevonden lijsten met updates beginnen bij modellen uit 2022, dus tv's uit 2020 en 2021 lijken niet geraakt. Dat LG die zeker overslaat, is niet bevestigd.

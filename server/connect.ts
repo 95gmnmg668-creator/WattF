@@ -14,6 +14,7 @@ import { createAdapter } from './adapters/index.ts';
 import { DATA_DIR, parseConfig, type DeviceConfig, type Link } from './config.ts';
 import { problemIn } from './problem.ts';
 import { fileTokens, readJson, writeSafely, type TokenStore } from './tokens.ts';
+import { mayTurnOff } from './tvs.ts';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const NEVER = Number.MAX_SAFE_INTEGER;
@@ -58,13 +59,16 @@ export async function pairHomeConnect(clientId: string, tokens: TokenStore, base
   throw new Error('de code is verlopen');
 }
 
-export function pairTv(target: { host: string; port?: number; secure?: boolean }, tokens: TokenStore): Promise<void> {
+export function pairTv(target: { host: string; port?: number; secure?: boolean }, tokens: TokenStore, patience = 60_000): Promise<void> {
   return new Promise((resolve, reject) => {
-    const tv = new LGTV({ ...target, clientKey: '', reconnect: false, learnMac: false, timeout: 60_000,
+    const tv = new LGTV({ host: target.host, port: target.port, secure: target.secure, clientKey: '', reconnect: false, learnMac: false, timeout: 60_000,
       saveKey: (key, done) => { tokens.set(`webos:${target.host}`, { access: key, refresh: '', expires: NEVER }); done(); } });
-    tv.on('prompt', () => console.log('Accepteer het verzoek op de tv.'));
-    tv.on('error', (e: Error) => { tv.disconnect(); reject(e); });
-    tv.on('connect', () => { tv.disconnect(); resolve(); });
+    const stop = (act: () => void) => { clearTimeout(limit); void tv.disconnect(); act(); };
+    const limit = setTimeout(() => stop(() => reject(new Error('er is niet op tijd toestemming gegeven op de tv'))), patience);
+    tv.on('prompt', () => console.log('Accepteer het verzoek op de tv. Je hebt daar een minuut voor.'));
+    tv.on('error', (e: Error) => stop(() => reject(/\b40[13]\b/.test(e.message) ? new Error('de tv heeft geen toestemming gegeven') : e)));
+    tv.on('close', () => stop(() => reject(new Error('verbinding verbroken'))));
+    tv.on('connect', () => stop(resolve));
   });
 }
 
@@ -138,7 +142,7 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
     }
     case 'daikin': return { type: 'daikin', host: await address('de airco') };
     case 'playstation': return { type: 'playstation', host: await address('de PlayStation'), port: 9302 };
-    case 'webos': { const host = await address('de tv, die aan moet staan'); await pairTv({ host }, tokens); return { type: 'webos', host }; }
+    case 'webos': { const host = await address('de tv, die aan moet staan'); await pairTv({ host }, tokens); return { type: 'webos', host, control: await mayTurnOff(ask) }; }
     case 'huesync': {
       const host = await address('de Sync Box');
       const token = await withButton('Hue Sync Box en houd hem ongeveer drie seconden vast', async () => z.object({ accessToken: z.string() }).parse(await localJson(`${baseUrl(host, 'https')}/api/v1/registrations`, { method: 'POST', body: { appName: 'wattf', instanceName: 'wattf' } })).accessToken);

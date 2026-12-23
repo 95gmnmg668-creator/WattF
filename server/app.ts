@@ -18,6 +18,7 @@ const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start'
 const finishBody = z.object({ at: z.number() }).strict();
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
+const tvBody = z.object({ device: z.string().max(100) }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -79,7 +80,7 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         if (!question.success) return json(400, { error: z.prettifyError(question.error) });
         return json(200, engine.ask(question.data.text, question.data.previous));
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/climate', '/api/finish'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/climate', '/api/tv', '/api/finish'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -106,6 +107,10 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           const { device, ...what } = wish.data, control = engine.settings.current.operateDaikin && engine.climate.get(device);
           if (!control) return json(404, { error: 'WattF mag dit apparaat niet bedienen' });
           if (!await control.set(what, 'person')) return json(409, { error: 'De vorige opdracht loopt nog' });
+        } else if (path === '/api/tv') {
+          const wish = tvBody.safeParse(body);
+          if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+          if (!await engine.turnOff(wish.data.device)) return json(404, { error: 'WattF mag deze tv niet uitzetten' });
         } else if (path === '/api/finish') {
           const seen = finishBody.safeParse(body);
           if (!seen.success) return json(400, { error: z.prettifyError(seen.error) });

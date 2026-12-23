@@ -1,5 +1,5 @@
 # ADR 0005: Hoe bedienen er later in komt
-Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser, voor lampen en voor Daikin. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
+Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser, voor lampen, voor het uitzetten van LG-tv's en voor Daikin. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
 
 Koppelingen kunnen alleen lezen: de interface `Adapter` heeft geen manier om te schrijven. Bedienen staat apart in `server/control`, zodat lezen nooit per ongeluk iets verandert.
 
@@ -39,5 +39,13 @@ Er is voor de vaatwasser nog geen startknop op het scherm.
 - Alleen een airco kan aan en uit. Van de verwarming en de boiler kan alleen de temperatuur anders, binnen vaste grenzen in `server/adapters/onecta.ts` en die van Daikin zelf. Voor aan en uit van die twee bestaat geen opdracht.
 - Een verse lezing vlak voor de opdracht, één keer versturen, en daarna lezen of het is gelukt. Eén opdracht tegelijk per apparaat.
 - Bij minder dan vijf verzoeken over stuurt WattF niets, want dan is niet meer te zien of het lukt.
+
+## LG-tv's
+
+- Alleen uitzetten. Er is geen code om een tv aan te zetten.
+- Per tv aanzetten, met `npm run meter -- tv`, `npm run connect -- tv` of `control` bij de tv in `data/config.json`. Enter betekent nee.
+- Er is altijd iemand die tikt, op een toestel dat de toegangscode heeft gehad.
+- Vlak voor het versturen leest WattF de stand. Staat de tv al uit of is de stand onbekend, dan gaat er niets weg, want dezelfde opdracht kan een tv in stand-by aanzetten.
+- Nog niet op een echte tv getest.
 
 Volgorde van klein naar groot risico: lampen, vaatwasser later starten, airco, boiler binnen vaste grenzen, omvormer als laatste.

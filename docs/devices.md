@@ -2,7 +2,7 @@
 
 Hoe bedienen per apparaat werkt, met wegen, grenzen en bronnen, staat in [bedienen.md](bedienen.md).
 
-Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Met echte apparaten geprobeerd zijn de P1-meter, de vaatwasser, de lampen en de boiler. "Bedienen" beschrijft wat technisch kan. WattF bevat alleen code om de vaatwasser te starten, die standaard uit staat, en om [lampen te schakelen](lampen.md) als iemand erop tikt.
+Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant en open-sourceprojecten. Met echte apparaten geprobeerd zijn de P1-meter, de vaatwasser, de lampen en de boiler. "Bedienen" beschrijft wat technisch kan. WattF bevat alleen code om de vaatwasser te starten, die standaard uit staat, om [lampen te schakelen](lampen.md) als iemand erop tikt, en om een [LG-tv uit te zetten](meter.md#je-lg-tvs-erbij) na een tik. Dat laatste is nog niet op een echte tv getest.
 
 | Apparaat | Uitlezen | Weg | Later bedienen |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Onderzocht op 22 december 2026 in documentatie van fabrikanten, Home Assistant e
 | Miele-wasmachine en -droger, niet slim | Alleen vermogen | Liefst een vaste meter. Miele verbiedt bij drogers een schakelbaar stopcontact, kijk in de handleiding of een meetstekker mag | Niet mogelijk. WattF adviseert een moment |
 | Philips Hue | Lampen en helderheid per kamer. Verbruik is een schatting | Lokaal, API v2 | Aan, uit en dimmen met dezelfde sleutel |
 | Hue Sync Box | Aan of stand-by, verbruik geschat | Lokaal | Aan en uit |
-| LG-tv | Aan of stand-by, verbruik geschat | Lokaal, na toestemming op de tv | Uitzetten over dezelfde verbinding, aanzetten met Wake-on-LAN |
+| LG-tv | Aan of stand-by, verbruik geschat | Lokaal, na toestemming op de tv | Uitzetten zit erin, over dezelfde verbinding en standaard uit. Nog niet op een echte tv getest. Aanzetten zit er niet in |
 | Oude tv zonder updates | Alleen vermogen | Meetstekker. De tv zelf blijft van het netwerk | Niet via het netwerk |
 | Apple TV | Afspelen of stand-by. Betrouwbaar weten of hij aanstaat kan volgens Home Assistant niet altijd | Home Assistant, lokaal | Slaapstand via Home Assistant |
 | PlayStation 5 | Aan of stand-by, verbruik geschat | Lokaal zoekbericht | Wekken en slaapstand kan met een PlayStation-aanmelding, via projecten zoals playactor |

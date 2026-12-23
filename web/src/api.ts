@@ -55,6 +55,8 @@ export function useWattf() {
     lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
     /** Resolves once it is sent. Whether it worked shows in the state later. */
     climate: (device: string, wish: Wish) => run('/api/climate', { device, ...wish }),
+    /** The same for a television. */
+    tvOff: (device: string) => run('/api/tv', { device }),
     /** Tapped away: the dishwasher is done and someone knows. */
     dismiss: (at: number) => void run('/api/finish', { at }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
