@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { parseConfig } from '../server/config.ts';
 import type { Sources } from '../server/engine.ts';
-import { startMeter } from '../server/meter.ts';
+import { ownAppliance, startMeter } from '../server/meter.ts';
 import { Recogniser } from '../server/recogniser.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
@@ -19,7 +19,11 @@ const RUNS: Record<string, [number, number][]> = {
   // the heating pauses briefly whenever the drum turns the other way
   dryer: [[0, 200], ...Array.from({ length: 15 }, (_, i): [number, number][] => [[0.2 + i * 3.3, 2600], [3.2 + i * 3.3, 200]]).flat(), [60, 0]],
   dishwasher: [[0, 80], [3, 2300], [18, 80], [50, 2300], [61, 60], [75, 0]],
-  kettle: [[0, 2000], [3, 0]]
+  kettle: [[0, 2000], [3, 0]],
+  // warms up, then switches on and off
+  oven: [[0, 2500], [10, 40], ...Array.from({ length: 10 }, (_, i): [number, number][] => [[13 + i * 3.6, 2500], [14.2 + i * 3.6, 40]]).flat(), [49, 0]],
+  bakedLong: [[0, 2500], [7, 40], ...Array.from({ length: 20 }, (_, i): [number, number][] => [[10 + i * 3.2, 2500], [11 + i * 3.2, 40]]).flat(), [74, 0]],
+  hob: [[0, 2500], [2, 0], [9, 2500], [12, 0]]
 };
 const MINUTE = 60_000;
 const wattsAt = (name: string, minutes: number) => (minutes < 0 ? 0 : RUNS[name]!.findLast(([from]) => minutes >= from)?.[1] ?? 0);
@@ -36,7 +40,7 @@ function* meter(uses: Use[], minutes: number, sun = 0) {
     yield { at: clock + ms, watts: watts.map((w, i) => Math.round(w + 12 * Math.sin(ms * (i + 1)) - (sun * (1 + Math.sin(m / 9))) / 6)) };
   }
 }
-const devices = parseConfig({ devices: ['washer', 'dryer', 'dishwasher'].map((id) => ({ id, kind: id, name: id })) }).devices;
+const devices = parseConfig({ devices: [...['washer', 'dryer', 'dishwasher', 'oven'].map((id) => ({ id, kind: id, name: id })), ownAppliance('Mijn frituurpan')] }).devices;
 const folder = () => mkdtempSync(join(tmpdir(), 'wattf-recognise-'));
 
 function learn(r: Recogniser, name: string, phase: number, others: Use[] = []) {
@@ -64,6 +68,32 @@ function watch(r: Recogniser, uses: Use[], at: number[], sun = 0) {
 let stop: (() => Promise<void>) | undefined;
 afterEach(async () => { await stop?.(); stop = undefined; });
 
+it('knows an oven that switches on and off, also when it bakes longer, next to a kettle and a hob', () => {
+  const r = taught();
+  learn(r, 'oven', 0);
+  expect(watch(r, [{ name: 'kettle', phase: 0, at: 2 }, { name: 'hob', phase: 0, at: 8 }], [4, 9, 18, 30])).toEqual(['', '', '', '']);
+  expect(watch(r, [{ name: 'bakedLong', phase: 0, at: 10 }, { name: 'dryer', phase: 2, at: 20 }], [17, 40, 80])).toEqual(['oven', 'dryer+oven', 'dryer+oven']);
+});
+
+it('tells when a washer is done if someone told so during the recording', () => {
+  const r = new Recogniser(folder(), devices);
+  r.start('washer');
+  for (const x of meter([{ name: 'washer', phase: 0, at: 3 }], 83)) r.add(x.at, x.watts);
+  r.finish('washer');
+  const run = meter([{ name: 'washer', phase: 0, at: 10 }], 50);
+  for (const x of run) r.add(x.at, x.watts);
+  const [match] = r.matches(clock + 50 * MINUTE);
+  expect(match).toMatchObject({ id: 'washer', busy: true, heating: false });
+  expect((match!.ends! - clock) / MINUTE).toBeCloseTo(90, 0);
+});
+
+it('takes an appliance with a name of its own', () => {
+  expect(ownAppliance('Mijn frituurpan')).toEqual({ id: 'eigen-mijn-frituurpan', kind: 'other', name: 'Mijn frituurpan' });
+  expect(ownAppliance(' ?')).toBeNull();
+  const r = new Recogniser(folder(), devices);
+  expect(r.start('eigen-mijn-frituurpan')).toBe(true);
+});
+
 it('ends a recording by itself and knows the appliance the next time', () => {
   const r = taught();
   expect(r.status('dryer')).toEqual({ recordings: 1, recording: null, result: 'learned' });
@@ -78,12 +108,18 @@ it('does not mistake a kettle or the same power on another phase for an applianc
   expect(watch(taught(), [{ name: 'kettle', phase: 0, at: 5 }, { name: 'kettle', phase: 2, at: 15 }, { name: 'washer', phase: 1, at: 20 }], [7, 17, 32, 45])).toEqual(['', '', '', '']);
 });
 
-it('does not consider an appliance that says itself that it is off', () => {
-  const r = taught();
-  watch(r, [{ name: 'dishwasher', phase: 0, at: 5 }], [80]);
-  const now = clock + 80 * MINUTE;
-  expect(r.matches(now).some((m) => m.id === 'dishwasher')).toBe(true);
-  expect(r.matches(now, ['dishwasher']).some((m) => m.id === 'dishwasher')).toBe(false);
+it('does not learn or recognise a linked appliance, also when it was recorded before', () => {
+  const dir = folder(), run: Use[] = [{ name: 'dishwasher', phase: 0, at: 5 }], now = clock + 80 * MINUTE;
+  const before = new Recogniser(dir, devices);
+  learn(before, 'dishwasher', 0);
+  watch(before, run, [80]);
+  expect(before.matches(now).map((m) => m.id)).toContain('dishwasher');
+  const r = new Recogniser(dir, devices.map((d) => (d.id === 'dishwasher' ? { ...d, link: { type: 'homewizard' as const, host: '127.0.0.1' } } : d)));
+  watch(r, run, [80]);
+  expect(r.matches(now)).toEqual([]);
+  expect(r.learns('dishwasher')).toBe(false);
+  expect(r.start('dishwasher')).toBe(false);
+  expect(r.start('washer')).toBe(true);
 });
 
 it('says so when something else big was on during a recording, and prefers a clean one', () => {

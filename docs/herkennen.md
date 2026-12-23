@@ -1,18 +1,28 @@
 # Apparaten herkennen aan hun verbruik
 
-De P1-meter ziet het totaal en niet welk apparaat het is. Een wasmachine, droger of vaatwasser verwarmt met een vast vermogen. Dat geeft duidelijke stappen op de meter. WattF neemt één beurt op en zoekt dat patroon daarna terug. De uitkomst is altijd een schatting en staat er ook zo.
+De P1-meter ziet het totaal en niet welk apparaat het is. Een wasmachine, droger, vaatwasser of oven verwarmt met een vast vermogen. Dat geeft duidelijke stappen op de meter. WattF neemt één beurt op en zoekt dat patroon daarna terug. De uitkomst is altijd een schatting en staat er ook zo.
 
 ## Een beurt opnemen
 
 1. Kies een moment waarop verder weinig groots aangaat. In het donker is het beste, want dan verandert er niets door de zon.
-2. Open bij *Apparaten* de droger, wasmachine of vaatwasser en tik op **Neem een beurt op**.
+2. Open bij *Apparaten* een apparaat zonder koppeling, zoals de droger, wasmachine of oven, en tik op **Neem een beurt op**.
 3. Zet het apparaat aan zoals je altijd doet, en blijf in de buurt zoals bij elke beurt.
 
-WattF ziet zelf wanneer het begint. Tik op **Hij is klaar**, of laat het zo: 1,5 uur na het laatste verwarmen stopt de opname vanzelf. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF op de Mac draait. De Mac mag niet in slaap vallen.
+WattF ziet zelf wanneer het begint. Tik op **Hij is klaar**, of laat het zo: 1,5 uur na het laatste verwarmen stopt de opname vanzelf. Tik je zelf, dan weet WattF ook hoe lang een beurt duurt en kan het later schatten wanneer hij klaar is. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF op de Mac draait. De Mac mag niet in slaap vallen.
 
 Ging er tegelijk iets anders groots aan, dan zegt WattF dat. Een nieuwe, schone opname vervangt dan de oude.
 
 Opnames staan in `data/meter/recognise` op je Mac. **Vergeet de opnames** wist ze.
+
+Een apparaat dat al gekoppeld is, zoals een vaatwasser via Home Connect, hoef je niet op te nemen. Dat geeft zelf door of het aanstaat. De knop staat er dan niet en een eerdere opname telt niet meer mee.
+
+## De oven
+
+Een oven verwarmt eerst een tijd achter elkaar en schakelt daarna steeds kort aan en uit. WattF onthoudt dat ritme in plaats van het aantal keren, want de ene keer staat hij langer aan dan de andere. Laat hem voor een opname minstens een kwartier na het opwarmen aan, met iets erin en terwijl je erbij bent. Een kookplaat schakelt soms ook zo. Het verschil zit dan in het vermogen en de fase.
+
+## Een ander apparaat
+
+Druk in Terminal op Control en C, typ `npm run meter -- apparaat` en geef het een naam. Daarna staat het bij *Apparaten*. Het werkt voor dingen die minstens vijf minuten met een vast vermogen verwarmen. Weghalen kan nog niet op het scherm.
 
 ## Hoe goed werkt het
 
@@ -20,12 +30,18 @@ Getest op openbare metingen van echte apparaten uit [tracebase](https://github.c
 
 | | Dagen herkend | "Waarschijnlijk" klopte |
 |---|---:|---:|
-| Droger, meter per fase | 98% | 98% |
-| Vaatwasser, meter per fase | 98% | 96% |
-| Wasmachine, meter per fase | 71% | 93% |
-| Droger, alleen totaal | 94% | 98% |
-| Vaatwasser, alleen totaal | 90% | 85% |
-| Wasmachine, alleen totaal | 59% | 70% |
+| Droger, meter per fase | 97% | 99% |
+| Vaatwasser, meter per fase | 97% | 94% |
+| Wasmachine, meter per fase | 80% | 85% |
+| Oven (verzonnen), meter per fase | 99% | 88% |
+| Droger, alleen totaal | 94% | 97% |
+| Vaatwasser, alleen totaal | 83% | 83% |
+| Wasmachine, alleen totaal | 60% | 68% |
+| Oven (verzonnen), alleen totaal | 94% | 80% |
+
+Met twee opnames van de wasmachine, het liefst van twee verschillende programma's, werd die per fase op 88% van de dagen herkend. Dan klopte "waarschijnlijk" in 83% van de gevallen.
+
+Is de vaatwasser gekoppeld en doet die dus niet mee, dan klopte "waarschijnlijk" bij de andere apparaten iets minder vaak: per fase 82% bij de wasmachine, 98% bij de droger en 85% bij de oven. Soms wordt de vaatwasser dan voor een ander apparaat aangezien.
 
 Zelf narekenen: `node research/recognise.ts <map van tracebase>`.
 
@@ -33,6 +49,7 @@ Wat deze cijfers niet zeggen:
 
 - De methode is bijgesteld op dezelfde metingen. In een echt huis kan het slechter uitpakken.
 - De metingen zijn van rond 2011 en beide drogers verwarmen met een element. Een droger met warmtepomp gebruikt veel minder en is lastiger te herkennen. Of WattF genoeg ziet, blijkt uit de eerste opname.
+- In tracebase staat geen oven. De oven in de test is verzonnen, met elke keer een andere duur en een ander ritme.
 - Zonnepanelen zaten niet in deze test.
 - Een ander programma verwarmt korter of langer. Neem dat programma ook een keer op.
 
