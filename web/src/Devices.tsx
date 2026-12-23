@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { watts } from '../../shared/format.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
+import { aircoMode } from '../../shared/shortcuts.ts';
 import type { Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
 import type { BoostTap, Learn, Wish } from './api.ts';
 import { BoostPlan } from './Boost.tsx';
@@ -81,7 +82,7 @@ function Details({ device, state, change, rename, learn, lamp, climate, boost, t
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} picked={state.settings.downstairs} pick={(rooms) => change({ downstairs: rooms })} />}
       {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
-      {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
+      {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} mode={aircoMode(state.settings, state.now)} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
       {device.kind === 'boiler' && state.boost && <BoostPlan boost={state.boost} allowed={!!device.control} now={state.now} target={device.report.target} act={boost} />}
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

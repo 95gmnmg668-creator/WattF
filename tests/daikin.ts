@@ -12,7 +12,7 @@ export async function startDaikin() {
   };
   const room = (value: number, minValue: number, maxValue: number) => ({ setpoints: { roomTemperature: { settable: true, value, minValue, maxValue, stepValue: 0.5 } } });
   const airco = (id: string, name: string, up: boolean) => ({ id, deviceModel: 'dx4', isCloudConnectionUp: { value: up }, managementPoints: [{
-    embeddedId: 'climateControl', managementPointType: 'climateControl', name: { value: name }, onOffMode: { settable: true, value: d.airco.on ? 'on' : 'off' }, operationMode: { value: d.airco.mode },
+    embeddedId: 'climateControl', managementPointType: 'climateControl', name: { value: name }, onOffMode: { settable: true, value: d.airco.on ? 'on' : 'off' }, operationMode: { settable: true, value: d.airco.mode, values: ['auto', 'cooling', 'dry', 'fanOnly', 'heating'] },
     sensoryData: { value: { roomTemperature: { value: 18.5 } } }, temperatureControl: { value: { operationModes: { heating: room(d.airco.target, 10, 31), cooling: room(25, 18, 33), dry: {} } } }
   }] });
   const all = () => [airco('ab-12', 'Zolder', d.airco.up), airco('cd-34', 'Logeerkamer', false), { id: 'pomp', deviceModel: 'Altherma', isCloudConnectionUp: { value: d.up }, managementPoints: [
@@ -33,6 +33,7 @@ export async function startDaikin() {
         if (req.url!.includes('/domesticHotWaterTank/')) d.water.target = body.value as number;
         else if (req.url!.includes('/pomp/')) d.home = body.value as number;
         else if (req.url!.endsWith('/onOffMode')) d.airco.on = body.value === 'on';
+        else if (req.url!.endsWith('/operationMode')) d.airco.mode = body.value as string;
         else d.airco.target = body.value as number;
       }
       return d.onCommand === 'lose answer' ? req.socket.destroy() : send(204);

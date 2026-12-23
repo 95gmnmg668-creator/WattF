@@ -44,8 +44,6 @@ export interface Report {
   adjustable?: boolean;
   /** The targets someone may choose. Left out when it cannot be changed. */
   range?: { min: number; max: number; step: number };
-  /** Air conditioner only: what it will do when someone switches it on. */
-  resumes?: Report['mode'];
   program?: string;
   minutesLeft?: number;
   door?: 'open' | 'closed';
@@ -204,6 +202,9 @@ export interface WeatherHour {
   isDay: boolean;
 }
 
+/** What an air conditioner may do when WattF turns it on. */
+export type AircoMode = 'heating' | 'cooling';
+
 export interface Settings {
   /** Id from the contract catalogue, or 'fixed'. */
   contract: string;
@@ -235,6 +236,8 @@ export interface Settings {
   downstairs: string[] | null;
   /** Which round buttons stand on the first screen, or null as long as nobody chose. */
   shortcuts: string[] | null;
+  /** What the air conditioners do when someone turns them on, or null for what suits the season. */
+  aircoMode: AircoMode | null;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }

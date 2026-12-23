@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { degrees } from '../../shared/format.ts';
-import type { Command, Device } from '../../shared/types.ts';
+import type { AircoMode, Command, Device } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
 import { going, Toggle } from './Toggle.tsx';
 
 const KINDS: Partial<Record<Device['kind'], string>> = { airco: 'Temperatuur', heatpump: 'In huis', boiler: 'Water' };
-const RESUMES = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen', auto: 'Gaat automatisch', dry: 'Gaat ontvochtigen', fanOnly: 'Gaat ventileren' };
+const RESUMES: Record<AircoMode, string> = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen' };
 /** Longer than WattF waits for Daikin. After that nothing follows any more, for example because WattF restarted. */
 const PENDING = 3 * 60_000;
 const FAILED = 5 * 60_000;
@@ -14,7 +14,7 @@ const FAILED = 5 * 60_000;
 export const asks = (last: Command | null | undefined, now: number) => (last && (last.status === 'requested' || last.status === 'sent') && now - last.at < PENDING ? last : null);
 
 /** Operates an air conditioner, the heating or the boiler. Until Daikin confirms it, what was asked stands here as something that is still going on. */
-export function Climate({ device, now, set }: { device: Device; now: number; set: (wish: Wish) => Promise<void> }) {
+export function Climate({ device, now, mode, set }: { device: Device; now: number; /** What an air conditioner does once it is on. */ mode: AircoMode; set: (wish: Wish) => Promise<void> }) {
   const { report } = device, { range, target } = report, last = device.control?.last;
   const [draft, setDraft] = useState<number | null>(null), [sending, setSending] = useState<Wish | null>(null);
   const label = KINDS[device.kind], switches = device.kind === 'airco' && (report.activity === 'on' || report.activity === 'off');
@@ -33,8 +33,8 @@ export function Climate({ device, now, set }: { device: Device; now: number; set
     <div className="climate">
       {switches && (
         <div className="line">
-          <div><strong>{wish != null ? going(wish) : report.activity === 'on' ? 'Aan' : 'Uit'}</strong>{report.resumes && <span>{RESUMES[report.resumes]}{wish == null && ' als je hem aanzet'}</span>}</div>
-          <Toggle name={device.name} on={report.activity === 'on'} wish={wish} able={!busy} tap={(on) => void ask({ on })} />
+          <div><strong>{wish != null ? going(wish) : report.activity === 'on' ? 'Aan' : 'Uit'}</strong>{(wish ?? report.activity !== 'on') && <span>{RESUMES[mode]}{wish == null && ' als je hem aanzet'}</span>}</div>
+          <Toggle name={device.name} on={report.activity === 'on'} wish={wish} able={!busy} tap={(on) => void ask(on ? { on, mode } : { on })} />
         </div>
       )}
       {range && target != null && wanted != null && (

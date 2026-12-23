@@ -24,10 +24,10 @@ Kamers die in de Hue-app buiten zijn, zoals een tuin of terras, doen nooit mee.
 
 ### De ronde knopjes op Nu
 
-Naast de lampen kunnen er knopjes staan voor de vaatwasser en een airco, hooguit drie samen. Kies ze bij **Instellingen**, **Knoppen op Nu**.
+Naast de lampen kunnen er knopjes staan voor de vaatwasser en een airco, hooguit drie samen. Zet ze aan en uit bij **Instellingen**, **Knoppen op Nu**.
 
 - **Vaatwasser**: de eerste tik kijkt of hij kan starten en zegt anders wat er mist. Pas de tweede tik start, altijd op Auto met Extra droog. Tik je binnen tien seconden niet nog eens, dan gebeurt er niets. Loopt hij, dan staat de resterende tijd in het knopje en opent een tik het apparaat.
-- **Airco**: aan en uit, met de stand die hij het laatst had. Dit knopje is er alleen als **Daikin bedienen** aanstaat.
+- **Airco**: aan en uit. Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Bij **Instellingen**, **Airco aanzetten**, kies je een vaste stand. Dit knopje is er alleen als **Daikin bedienen** aanstaat.
 
 WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
 

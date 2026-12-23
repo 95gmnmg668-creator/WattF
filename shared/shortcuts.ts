@@ -1,5 +1,6 @@
 import { DOWNSTAIRS, indoors, isDownstairs } from './lights.ts';
-import type { Device } from './types.ts';
+import { localDate } from './time.ts';
+import type { AircoMode, Device, Settings } from './types.ts';
 
 /** More does not fit calmly on the first screen. */
 export const MOST = 3;
@@ -23,4 +24,10 @@ export function chosen(devices: Device[], picked: string[] | null): Shortcut[] {
   if (picked) return all.filter((s) => picked.includes(s.id)).slice(0, MOST);
   const below = aircos.find((s) => isDownstairs(s.name) || /woonkamer|huiskamer/i.test(s.name)) ?? (aircos.length === 1 ? aircos[0] : undefined);
   return all.filter((s) => s.kind !== 'airco' || s === below).slice(0, MOST);
+}
+
+/** What an air conditioner does when someone turns it on: cooling from May to September and heating for the rest of the year, unless someone chose. */
+export function aircoMode(settings: Pick<Settings, 'aircoMode'>, now: number): AircoMode {
+  const month = Number(localDate(now).slice(5, 7));
+  return settings.aircoMode ?? (month >= 5 && month <= 9 ? 'cooling' : 'heating');
 }

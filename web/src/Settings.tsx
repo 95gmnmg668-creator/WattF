@@ -4,12 +4,13 @@ import { EXTREME } from '../../shared/plan.ts';
 import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
-import { chosen, MOST, possible } from '../../shared/shortcuts.ts';
-import type { Settings, State } from '../../shared/types.ts';
+import { aircoMode, chosen, MOST, possible } from '../../shared/shortcuts.ts';
+import type { AircoMode, Settings, State } from '../../shared/types.ts';
 import { CalendarRow } from './CalendarRow.tsx';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
+import { Toggle } from './Toggle.tsx';
 
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
@@ -32,6 +33,18 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
             <option value="">Midden van Nederland</option>
             {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}
           </select>
+        </Row>
+      )}
+      {round.length > 0 && (
+        <Row name="Knoppen op Nu" note={`Zet aan wat je op het eerste scherm wilt zien, hooguit ${MOST}.`}>
+          <div className="switches" role="group" aria-label="Knoppen op Nu">
+            {round.map(({ id, name }) => <div key={id}><span>{name}</span><Toggle name={name} on={shown.includes(id)} wish={null} able={shown.includes(id) || shown.length < MOST} tap={(on) => change({ shortcuts: on ? [...shown, id] : shown.filter((x) => x !== id) })} /></div>)}
+          </div>
+        </Row>
+      )}
+      {round.some((x) => x.kind === 'airco') && (
+        <Row name="Airco aanzetten" note={s.aircoMode ? `Hij gaat altijd ${s.aircoMode === 'heating' ? 'verwarmen' : 'koelen'}.` : `Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Nu dus ${aircoMode(s, state.now) === 'heating' ? 'verwarmen' : 'koelen'}.`}>
+          <Choice<AircoMode | null> name="Airco aanzetten" value={s.aircoMode} pick={(aircoMode) => change({ aircoMode })} options={[{ value: null, label: 'Seizoen' }, { value: 'heating', label: 'Verwarmen' }, { value: 'cooling', label: 'Koelen' }]} />
         </Row>
       )}
       <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh in ${yearOf(state.now)}.` : 'Elk uur dezelfde prijs.'}>
@@ -60,13 +73,6 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen. De startknop doet dat altijd, want die bevestig je zelf.">
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
-      {round.length > 0 && (
-        <Row name="Knoppen op Nu" note={`Kies er hooguit ${MOST}. De vaatwasser start met twee tikken, altijd op Auto met Extra droog.`}>
-          <div className="choice several" role="group" aria-label="Knoppen op Nu">
-            {round.map(({ id, name }) => <button key={id} type="button" aria-pressed={shown.includes(id)} disabled={!shown.includes(id) && shown.length >= MOST} onClick={() => change({ shortcuts: shown.includes(id) ? shown.filter((x) => x !== id) : [...shown, id] })}>{name}</button>)}
-          </div>
-        </Row>
-      )}
       <Row name="Weertips" note="Tik een tip uit die je niet wilt zien. De regel met het weer blijft staan.">
         <div className="choice several" role="group" aria-label="Weertips">
           {SKY_TIPS.map((id) => <button key={id} type="button" aria-pressed={!s.tipsOff.includes(id)} onClick={() => change({ tipsOff: s.tipsOff.includes(id) ? s.tipsOff.filter((x) => x !== id) : [...s.tipsOff, id] })}>{TIPS[id]}</button>)}

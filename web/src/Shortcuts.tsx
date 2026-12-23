@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
-import { chosen, type Shortcut } from '../../shared/shortcuts.ts';
+import { aircoMode, chosen, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock } from '../../shared/format.ts';
 import type { Command, Report, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
@@ -50,9 +50,9 @@ function LampsCircle({ of: { device, kind, name }, state, set, open }: { of: Sho
 }
 
 function AircoCircle({ of: { device, kind, name }, state, set }: { of: Shortcut; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
-  const [tapped, setTapped] = useState<boolean | null>(null), { report: { activity, mode, resumes }, control } = device;
-  const pending = asks(control!.last, state.now), wish = tapped ?? (pending && pending.action !== 'set' ? pending.action === 'on' : null), on = wish ?? activity === 'on', does = mode ?? (on ? resumes : undefined);
-  const tap = async () => { const to = !on; setTapped(to); await set(device.id, { on: to }); setTapped(null); };
+  const [tapped, setTapped] = useState<boolean | null>(null), { report: { activity, mode }, control } = device;
+  const pending = asks(control!.last, state.now), wish = tapped ?? (pending && pending.action !== 'set' ? pending.action === 'on' : null), on = wish ?? activity === 'on', turns = aircoMode(state.settings, state.now), does = mode ?? (on ? turns : undefined);
+  const tap = async () => { const to = !on; setTapped(to); await set(device.id, to ? { on: true, mode: turns } : { on: false }); setTapped(null); };
   const word = on && does ? MODES[does] : undefined;
   return <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={wish != null || !!pending} able={device.availability === 'live' && (activity === 'on' || activity === 'off')} word={word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void tap()} />;
 }

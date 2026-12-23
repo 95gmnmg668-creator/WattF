@@ -252,19 +252,19 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .lamps ul { grid-column: 1 / -1; margin: 0; padding: 0 0 0.5rem 1.625rem; list-style: none; }
 .lamps section > ul { padding-left: 0; }
 .lamps li { grid-template-columns: minmax(0, 1fr) auto auto; font-size: 1.0625rem; overflow-wrap: anywhere; }
-:is(.lamps, .climate) .toggle { width: 3rem; height: max(44px, 2.75rem); padding: 0; position: relative; }
-:is(.lamps, .climate) .toggle::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 0.875rem); height: 1.75rem; border-radius: 1rem; background: #747c8b; }
-:is(.lamps, .climate) .toggle::after { content: ''; position: absolute; top: calc(50% - 0.6875rem); left: 0.1875rem; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: #fff; }
-:is(.lamps, .climate) .toggle[aria-checked='true']::before { background: #16181d; }
-:is(.lamps, .climate) .toggle[aria-checked='true']::after { transform: translateX(1.25rem); }
-:is(.lamps, .climate) .toggle:disabled { cursor: default; opacity: 0.35; }
+:is(.lamps, .climate, .switches) .toggle { width: 3rem; height: max(44px, 2.75rem); padding: 0; position: relative; }
+:is(.lamps, .climate, .switches) .toggle::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 0.875rem); height: 1.75rem; border-radius: 1rem; background: #747c8b; }
+:is(.lamps, .climate, .switches) .toggle::after { content: ''; position: absolute; top: calc(50% - 0.6875rem); left: 0.1875rem; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: #fff; }
+:is(.lamps, .climate, .switches) .toggle[aria-checked='true']::before { background: #16181d; }
+:is(.lamps, .climate, .switches) .toggle[aria-checked='true']::after { transform: translateX(1.25rem); }
+:is(.lamps, .climate, .switches) .toggle:disabled { cursor: default; opacity: 0.35; }
 :is(.lamps, .climate, .tv-off) button[aria-busy='true'] { cursor: default; }
 /* asked, not confirmed yet: the words say so, and what was tapped moves calmly for those who like that */
 .lamps .lit button[aria-busy='true'] { border-style: dashed; }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.lamps, .climate) .toggle::before { transition: background-color 0.2s ease; }
-  :is(.lamps, .climate) .toggle::after { transition: transform 0.2s ease-out; }
-  :is(.lamps, .climate) .toggle[aria-busy='true']::after, .lamps .lit button[aria-busy='true'] svg, .shortcuts [aria-busy='true'] svg, .downstairs [aria-busy='true'] svg, .tv-off button[aria-busy='true'] svg { animation: waits 1.4s ease-in-out infinite; }
+  :is(.lamps, .climate, .switches) .toggle::before { transition: background-color 0.2s ease; }
+  :is(.lamps, .climate, .switches) .toggle::after { transition: transform 0.2s ease-out; }
+  :is(.lamps, .climate, .switches) .toggle[aria-busy='true']::after, .lamps .lit button[aria-busy='true'] svg, .shortcuts [aria-busy='true'] svg, .downstairs [aria-busy='true'] svg, .tv-off button[aria-busy='true'] svg { animation: waits 1.4s ease-in-out infinite; }
 }
 @keyframes waits { 50% { opacity: 0.25; } }
 .lamps [role='alert'] { grid-column: 1 / -1; padding-bottom: 0.5rem; font-size: 1rem; line-height: 1.35; }
@@ -357,6 +357,8 @@ select { min-width: 13rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
 .choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
 .choice [aria-pressed='true'] { background: #16181d; color: #fff; }
+.switches { flex: 1; min-width: min(100%, 17rem); }
+.switches > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .choice.several { flex-wrap: wrap; justify-content: flex-end; }
 .choice.several [aria-pressed='false'] { text-decoration: line-through; opacity: 0.6; }
 .demobar { flex: 1; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; justify-content: flex-end; }

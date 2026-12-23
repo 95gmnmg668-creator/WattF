@@ -39,10 +39,12 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await go('Instellingen');
       await page.getByRole('group', { name: 'Daikin bedienen' }).getByRole('button', { name: 'Aan' }).click();
       const choice = page.getByRole('group', { name: 'Knoppen op Nu' });
-      await expect(choice.getByRole('button', { name: 'Airco Woonkamer' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(choice.getByRole('button', { name: 'Airco Zolder' })).toBeDisabled();
+      await expect(choice.getByRole('switch', { name: 'Airco Woonkamer' })).toBeChecked();
+      await expect(choice.getByRole('switch', { name: 'Airco Zolder' })).toBeDisabled();
       await choice.scrollIntoViewIfNeeded();
       await shot('instellingen');
+      const season = page.getByRole('group', { name: 'Airco aanzetten' });
+      await season.getByRole('button', { name: 'Koelen' }).click();
       await go('Nu');
 
       const airco = row.getByRole('switch', { name: 'Airco Woonkamer' });
@@ -51,8 +53,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(airco).toBeChecked({ timeout: 500 });
       await expect(airco).toHaveAttribute('aria-busy', 'true');
       await expect(airco).toHaveAttribute('aria-busy', 'false', { timeout: 25_000 });
-      await expect(airco).toContainText('warm');
-      expect(daikin.writes.map((w) => w.body)).toEqual([{ value: 'on' }]);
+      await expect(airco).toContainText('koel');
+      expect(daikin.writes.map((w) => w.body)).toEqual([{ value: 'cooling' }, { value: 'on' }]);
 
       // the first tap only asks, and says what is missing
       machine.allowed = false;
@@ -81,8 +83,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       await go('Instellingen');
-      await choice.getByRole('button', { name: 'Vaatwasser' }).click();
-      await expect(choice.getByRole('button', { name: 'Airco Zolder' })).toBeEnabled();
+      await choice.getByRole('switch', { name: 'Vaatwasser' }).click();
+      await expect(choice.getByRole('switch', { name: 'Airco Zolder' })).toBeEnabled();
       await go('Nu');
       await expect(row.getByRole('button', { name: /vaatwasser/i })).toHaveCount(0);
     } finally {
