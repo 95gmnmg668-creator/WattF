@@ -109,6 +109,8 @@ export interface Settings {
   dishwasherReady: number | null;
   /** Whether a start between 23:00 and 07:00 may be proposed. */
   dishwasherNight: boolean;
+  /** Town the weather comes from, or null for the place in the configuration. */
+  place: string | null;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }

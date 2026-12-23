@@ -24,8 +24,9 @@ const chartsSchema = z.object({ unix_seconds: z.array(z.number()), price: z.arra
 
 /** Day-ahead prices from Energy-Charts (Fraunhofer ISE), CC BY 4.0 Bundesnetzagentur | SMARD.de. Quarter hours, averaged per hour. */
 export async function fetchEnergyCharts(from: number, to: number): Promise<MarketSlot[]> {
+  // the other two sources know the same prices, rounded to cents, so the screen does not wait long for this one
   const query = new URLSearchParams({ bzn: 'NL', start: String(from / 1000), end: String(to / 1000 - 1) });
-  const body = chartsSchema.parse(await getJson(`https://api.energy-charts.info/price?${query}`));
+  const body = chartsSchema.parse(await getJson(`https://api.energy-charts.info/price?${query}`, {}, 6_000));
   if (!/EUR\s*\/\s*MWh/.test(body.unit)) throw new Error(`onverwachte eenheid ${body.unit}`);
   const hours = new Map<number, number[]>();
   body.unix_seconds.forEach((s, i) => {

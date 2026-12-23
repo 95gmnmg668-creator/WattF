@@ -10,7 +10,7 @@ WattF vraagt welk apparaat je wilt verbinden en wat daarvoor nodig is, leest het
 
 Adressen vind je in de app van je router. Geef elk apparaat daar een vast adres. Sneller kan ook: `npm run connect -- lampen <adres>`.
 
-Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen (`solarKwp`) pas je aan in `data/config.json`. Alle mogelijkheden staan in `config.example.json`. Een apparaat zonder `link` staat wel in de lijst, maar als niet gekoppeld.
+Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen (`solarKwp`) pas je aan in `data/config.json`. Een stad kiezen bij Instellingen gaat voor `location`. Alle mogelijkheden staan in `config.example.json`. Een apparaat zonder `link` staat wel in de lijst, maar als niet gekoppeld.
 
 ## Per apparaat
 
@@ -31,7 +31,7 @@ Sleutels komen in `data/`. Deel die map met niemand.
 
 ## Bosch-vaatwasser koppelen
 
-De vaatwasser moet al in de Home Connect-app staan. Stap 1 tot en met 3 en het inloggen met de code zijn gewone webpagina's, dus dat kan waarschijnlijk ook op een iPhone. In een browser op een Mac is het gelukt. WattF zelf draait op een computer die aan blijft. Een telefoon kan dat niet.
+De vaatwasser moet al in de Home Connect-app staan. Gebruik je alleen `npm run meter`, volg dan vanaf stap 4 [de stappen voor de meter](meter.md#je-vaatwasser-erbij). Stap 1 tot en met 3 en het inloggen met de code zijn gewone webpagina's, dus dat kan waarschijnlijk ook op een iPhone. In een browser op een Mac is het gelukt. WattF zelf draait op een computer die aan blijft. Een telefoon kan dat niet.
 
 1. Maak een gratis account op [developer.home-connect.com](https://developer.home-connect.com/user/register).
 2. [Registreer een applicatie](https://developer.home-connect.com/applications/add). Kies bij *OAuth Flow* voor **Device Flow**. Vul bij *Home Connect User Account for Testing* het e-mailadres van je Home Connect-app in, in kleine letters. Laat *Redirect URI* leeg en vink niets extra's aan.

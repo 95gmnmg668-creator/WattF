@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
+import { PLACES } from '../../shared/places.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import type { Settings, State } from '../../shared/types.ts';
 import { Choice } from './Choice.tsx';
@@ -18,6 +19,14 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
         <Row name="Weer van" note={`Kies een stad bij jou in de buurt. Verwachting opgehaald om ${clock(places.made()!)}.`}>
           <select aria-label="Weer van" value={places.current()} onChange={(e) => { places.pick(e.target.value); example(null, null); }}>
             {places.names().map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </Row>
+      )}
+      {!demo?.day && places.names().length === 0 && (
+        <Row name="Weer van" note="Kies een stad bij jou in de buurt.">
+          <select aria-label="Weer van" value={s.place ?? ''} onChange={(e) => change({ place: e.target.value || null })}>
+            <option value="">Midden van Nederland</option>
+            {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}
           </select>
         </Row>
       )}

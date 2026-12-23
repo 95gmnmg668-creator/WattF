@@ -1,16 +1,19 @@
-// Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home.
+// Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home unless someone links the dishwasher.
 //   npm run meter
+//   npm run meter -- vaatwasser   also look at the Bosch dishwasher
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { baseUrl, isHome, localJson } from './adapters/http.ts';
+import { createAdapter } from './adapters/index.ts';
 import { createApp } from './app.ts';
 import { DATA_DIR, parseConfig } from './config.ts';
+import { pairHomeConnect } from './connect.ts';
 import type { Sources } from './engine.ts';
 import { serve } from './serve.ts';
 import { startWattf } from './setup.ts';
-import { readJson, writeSafely } from './tokens.ts';
+import { fileTokens, readJson, writeSafely } from './tokens.ts';
 
 /** Reading stops when no screen has asked for this long. */
 const ASLEEP_AFTER = 120_000;
@@ -26,22 +29,39 @@ export async function checkMeter(host: string) {
 /** When these run is a choice, so WattF can say when to wait. They have no link: nothing is read from them. */
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }];
 
-/** WattF with the P1 meter as the only device it reads. A data/config.json with other devices is not used. */
-export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now }: { dir?: string; sources?: Sources; now?: () => number } = {}) {
+/** What data/meter/meter.json holds. The login itself is in data/meter/tokens.json. */
+const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional() });
+
+/** Logs in at Home Connect and reads the dishwasher once. Asks only the right to look, so WattF cannot start it with this login. */
+export async function linkDishwasher(clientId: string, dir: string, base?: string) {
+  const tokens = fileTokens(join(dir, 'tokens.json'));
+  await pairHomeConnect(clientId, tokens, base);
+  await createAdapter(dishwasherLink(clientId, base), tokens).read();
+}
+
+const dishwasherLink = (clientId: string, base = 'https://api.home-connect.com') => ({ type: 'homeconnect' as const, clientId, appliance: 'Dishwasher', base, control: false });
+
+interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string } }
+
+/** WattF with the P1 meter, and the dishwasher if someone linked it. A data/config.json with other devices is not used. */
+export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher }: MeterOptions = {}) {
   let seen = -Infinity;
-  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...HOUSEHOLD] });
+  const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base) } : d));
+  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household] });
   const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const file = join(DATA_DIR, 'meter', 'meter.json'), saved = z.object({ host: z.string() }).safeParse(readJson(file));
-  let host = process.argv[2] ?? (saved.success ? saved.data.host : '');
-  if (!host) {
+  const dir = join(DATA_DIR, 'meter'), file = join(dir, 'meter.json'), found = savedSchema.safeParse(readJson(file)), saved = found.success ? found.data : null;
+  const [given] = process.argv.slice(2), linking = given === 'vaatwasser';
+  const ask = async (question: string) => {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
-    host = (await terminal.question('IP-adres van je P1-meter: ')).trim();
+    const answer = (await terminal.question(question)).trim();
     terminal.close();
-  }
+    return answer;
+  };
+  const host = (!linking && given) || saved?.host || await ask('IP-adres van je P1-meter: ');
   try {
     await checkMeter(host);
   } catch (e) {
@@ -50,10 +70,24 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('Ander adres proberen? Typ npm run meter -- en daarachter het adres.');
     process.exit(1);
   }
-  writeSafely(file, JSON.stringify({ host }));
-  const running = await startMeter(host);
+  let dishwasher = saved?.dishwasher;
+  if (linking) {
+    try {
+      const clientId = await ask('Client ID van developer.home-connect.com: ');
+      await linkDishwasher(clientId, dir);
+      dishwasher = { clientId };
+      console.log('Gelukt. WattF kijkt mee met de vaatwasser en kan hem niet starten.');
+    } catch (e) {
+      console.error(`De vaatwasser koppelen lukt niet, er is niets aan veranderd: ${e instanceof z.ZodError ? 'Home Connect gaf een onverwacht antwoord' : e instanceof Error ? e.message : String(e)}`);
+      console.error('Zonder vaatwasser verder? Typ npm run meter.');
+      process.exit(1);
+    }
+  }
+  writeSafely(file, JSON.stringify({ host, dishwasher }));
+  const running = await startMeter(host, { dishwasher });
   serve(createApp(running.engine, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
-    'WattF leest alleen je P1-meter, en alleen zolang het scherm ergens open is. Prijzen en weer komen van internet.',
+    dishwasher ? 'WattF leest alleen je P1-meter en, via Home Connect op internet, je vaatwasser. Het start niets en leest alleen zolang het scherm ergens open is.'
+      : 'WattF leest alleen je P1-meter, en alleen zolang het scherm ergens open is. Prijzen en weer komen van internet.',
     'Stoppen: Control en C, of sluit dit venster.'
   ], () => running.stop());
 }

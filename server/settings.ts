@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import { PLACES } from '../shared/places.ts';
 import { CONTRACTS } from '../shared/tariff.ts';
 import type { Settings } from '../shared/types.ts';
 import { readJson, writeSafely } from './tokens.ts';
@@ -9,11 +10,12 @@ const schema = z.object({
   contract: z.enum(['fixed', ...CONTRACTS.map((c) => c.id)] as [string, ...string[]]),
   fixedBuy: euros, fixedSell: euros, home: z.boolean(), worthDay: euros, worthNight: euros,
   dishwasherReady: z.number().int().min(0).max(23).nullable(), dishwasherNight: z.boolean(),
+  place: z.string().refine((name) => Object.hasOwn(PLACES, name), 'onbekende plaats').nullable(),
   roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
 }).strict();
 export const settingsPatch = schema.partial();
 
-export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, roomNames: {} };
+export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, roomNames: {} };
 
 export class SettingsStore {
   current: Settings;

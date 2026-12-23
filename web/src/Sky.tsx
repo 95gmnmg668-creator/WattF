@@ -57,6 +57,19 @@ export function starlight(moment: Moment): number {
   return Math.min(1, Math.max(0, (0.9 - coverOf(moment.weather)) / 0.4));
 }
 
+/**
+ * How much of the sun is left, from 0 to 1: the disc itself, and the light around it. By day its place can always be
+ * found, because it also shows how long the day still lasts. Behind a closed sky only a soft glow remains.
+ */
+export function sunlight(moment: Moment): { disc: number; glow: number } {
+  if (!moment.weather?.isDay) return { disc: 0, glow: 0 };
+  const look = lookOutside(moment), cover = coverOf(moment.weather);
+  if (look === 'fog') return { disc: 0.22, glow: 0.8 };
+  if (look === 'rain' || look === 'snow') return { disc: 0.12, glow: 0.6 };
+  // clear up to half cover, then slowly less
+  return { disc: Math.min(1, 1 - (cover - 0.5) * 1.3), glow: 1 };
+}
+
 interface Cloud { x: number; y: number; w: number }
 
 /** Each group appears when the sky is covered more than `from`, so light, half and heavy cloud all look different. */

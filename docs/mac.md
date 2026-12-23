@@ -4,7 +4,7 @@ Je hoeft niet te kunnen programmeren. Reken op één keer installeren, daarna st
 
 ## Eén keer installeren
 
-1. Ga naar [nodejs.org](https://nodejs.org), download de versie voor macOS en open het bestand. Klik door tot de installatie klaar is.
+1. Ga naar [nodejs.org](https://nodejs.org), download de versie voor macOS en open het bestand. Heb je macOS 13.4 of ouder, neem dan versie 22. De nieuwste vraagt macOS 13.5. Versie 22 werkte op macOS 13.0.1. Klik door tot de installatie klaar is.
 2. Open [WattF op GitHub](https://github.com/95gmnmg668-creator/WattF). Klik op de groene knop **Code** en dan op **Download ZIP**.
 3. Dubbelklik op het gedownloade bestand. Er verschijnt een map met een naam die begint met **WattF**.
 4. Open het programma **Terminal**. Je vindt het door op Command en de spatiebalk te drukken en `Terminal` te typen.
@@ -27,7 +27,7 @@ Start met `HOST=0.0.0.0 npm start`. Vraagt je Mac of Node verbindingen mag ontva
 ## Als app op je iPhone
 
 1. Start WattF met `HOST=0.0.0.0 npm start`, of met `npm run meter` als je de [P1-meter](meter.md) leest.
-2. Open in Safari op je iPhone het adres dat in Terminal staat. Staat er een adres dat eindigt op `.local:4780`, neem dan dat: het blijft gelijk. Een adres met cijfers kan veranderen als je router opnieuw start, en dan werkt het icoon niet meer.
+2. Open in Safari op je iPhone het adres dat in Terminal staat. Staat er een adres dat eindigt op `.local:4780`, neem dan dat: het blijft gelijk. Een adres met cijfers kan veranderen als je router opnieuw start, en dan werkt het icoon niet meer. Staat er geen `.local`-adres, geef je Mac dan een vast adres in je router.
 3. Tik op de deelknop en dan op **Zet op beginscherm**. Laat **Open als webapp** aan staan.
 
 WattF opent dan schermvullend. Het werkt alleen op je eigen wifi en zolang je Mac aan staat. Anders blijft het scherm leeg.

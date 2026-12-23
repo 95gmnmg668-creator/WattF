@@ -1,3 +1,4 @@
+import { PLACES, type Place } from '../shared/places.ts';
 import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared/time.ts';
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
@@ -31,7 +32,7 @@ const AFTER_DINNER = 18, EARLIER_DAYS = ['gewoon', 'zon', 'regen', 'gewoon', 'mi
 /** Hours that stay visible after they have passed. */
 const LOOK_BACK = 3;
 
-export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: { lat: number; lon: number }): Promise<WeatherHour[]> }
+export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: Place): Promise<WeatherHour[]> }
 
 export class Engine {
   readonly demo: { day: string | null; hour: number | null } | null;
@@ -48,6 +49,8 @@ export class Engine {
   };
   private timer: NodeJS.Timeout | undefined;
   private tried = { prices: 0, weather: 0 };
+  /** The town the last weather was asked for. */
+  private weatherFrom: string | null | undefined;
   private clock: () => number;
   private shownAt = 0;
   /** What someone said to the question about the heating, and until when that holds. Forgotten when WattF restarts. */
@@ -106,6 +109,8 @@ export class Engine {
     const now = this.clock();
     const complete = this.market.some((s) => s.known && s.start >= startOfDay(now, 1) + 12 * HOUR), waiting = localHour(now) >= 12.9 && !complete;
     const due = (id: 'prices' | 'weather', minutes: number) => now - this.tried[id] >= (this.status[id].ok ? minutes : 2) * 60_000;
+    const town = this.settings.current.place, moved = town !== this.weatherFrom;
+    this.weatherFrom = town;
     await Promise.all([
       due('prices', waiting ? 10 : 60) && this.update('prices', now, async () => {
         const result = await this.sources.market(startOfDay(now, -14), startOfDay(now, 2));
@@ -113,8 +118,10 @@ export class Engine {
         this.market = result.slots;
         return `${result.used.join(', ')}${result.checked ? `. ${result.checked} uur vergeleken met ANWB, ${result.differs || 'geen'} afwijkend` : ''}`;
       }),
-      due('weather', 60) && this.update('weather', now, async () => {
-        this.weather = await this.sources.weather(this.config.location);
+      (moved || due('weather', 60)) && this.update('weather', now, async () => {
+        const weather = await this.sources.weather((town && PLACES[town]) || this.config.location);
+        // someone may have picked another town in the meantime
+        if (town === this.weatherFrom) this.weather = weather;
         return 'Open-Meteo';
       })
     ]);
