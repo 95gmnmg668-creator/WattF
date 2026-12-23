@@ -9,11 +9,13 @@ const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', 
 const LINK: Partial<Record<Kind, string>> = {
   tv: 'Via het thuisnetwerk, na toestemming op de tv', laptop: 'Niet nodig, het verbruik is klein', airfryer: 'Via een meetstekker die 16 A aankan',
   oldtv: 'Via een meetstekker, de tv zelf blijft van het netwerk',
+  oven: 'Hangt af van het merk', other: 'Nog niet uitgezocht',
   washer: 'Via een meetstekker', dryer: 'Met een meter, kijk eerst in de handleiding of een stekker mag', computer: 'Via een meetstekker', mediaplayer: 'Via Home Assistant', heatpump: 'Via Home Assistant', boiler: 'Via Home Assistant'
 };
 const CONTROL: Partial<Record<Kind, string>> = {
   grid: 'Niet van toepassing, meet alleen', solar: 'Begrenzen is technisch mogelijk, eerst uitzoeken of het mag',
   heatpump: 'Temperatuur, via Daikin Onecta', boiler: 'Temperatuur, via Daikin Onecta', airco: 'Aan, uit en temperatuur', dishwasher: 'Starten en later starten, via Home Connect',
+  oven: 'Beter niet op afstand', other: 'Nog niet uitgezocht',
   washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Uitzetten', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
   syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
 };
@@ -25,7 +27,7 @@ const MODES = { heating: 'Verwarmt', cooling: 'Koelt', auto: 'Aan, automatisch',
 const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd', sent: 'verstuurd, nog niet bevestigd', confirmed: 'bevestigd door het apparaat', failed: 'niet gelukt', expired: 'verlopen' };
 
 /** Used now and then: no answer is normal for these and does not mean that something is broken. */
-const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer']);
+const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer', 'oven', 'other']);
 
 export function status(d: Device): string {
   const guess = d.recognise?.guess;

@@ -1,19 +1,19 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { Blocks, profileOf, recognise, type Match, type Profile } from '../shared/recognise.ts';
+import { Blocks, joined, profileOf, recognise, type Match, type Profile } from '../shared/recognise.ts';
 import type { Kind, Recognition } from '../shared/types.ts';
 import type { DeviceConfig } from './config.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
 const MINUTE = 60_000;
 /** These heat with a fixed power, which stands out on the meter. */
-export const LEARNABLE = new Set<Kind>(['washer', 'dryer', 'dishwasher']);
+export const LEARNABLE = new Set<Kind>(['washer', 'dryer', 'dishwasher', 'oven', 'other']);
 /** A recording ends by itself: nothing happened, nothing more came, or it simply takes too long. */
 const NO_START = 45 * MINUTE, QUIET = 90 * MINUTE, TOO_LONG = 4 * 60 * MINUTE;
 const KEEP = 5;
 
-const profile = z.object({ phase: z.number(), phases: z.number(), rise: z.number(), watts: z.number(), blocks: z.array(z.object({ from: z.number(), minutes: z.number() })).min(1), mixed: z.boolean() });
+const profile = z.object({ phase: z.number(), phases: z.number(), rise: z.number(), watts: z.number(), blocks: z.array(z.object({ from: z.number(), minutes: z.number() })).min(1), mixed: z.boolean(), cycle: z.object({ watts: z.number(), on: z.number(), every: z.number() }).optional(), length: z.number().optional() });
 const saved = z.record(z.string(), z.array(profile));
 
 interface Recording { device: string; from: number | null; readings: { at: number; watts: number[] }[] }
@@ -47,7 +47,7 @@ export class Recogniser {
     r.readings.push({ at, watts });
     const own = this.own(), since = at - r.from, busy = own.some((b) => b.end == null);
     const quiet = own.length > 0 && !busy && at - Math.max(...own.map((b) => b.end!)) > QUIET;
-    if ((!own.length && since > NO_START) || quiet || since > TOO_LONG) this.finish(r.device);
+    if ((!own.length && since > NO_START) || quiet || since > TOO_LONG) this.finish(r.device, false);
   }
 
   private own() { const from = this.recording?.from; return from == null ? [] : this.blocks.list.filter((b) => b.start >= from); }
@@ -66,10 +66,13 @@ export class Recogniser {
     return true;
   }
 
-  finish(device: string): boolean {
+  /** `told`: someone says that it is done now. Otherwise nobody knows when it was. */
+  finish(device: string, told = true): boolean {
     const r = this.recording;
     if (r?.device !== device) return false;
-    const made = profileOf(this.own(), this.phases, this.last);
+    const own = this.own(), made = profileOf(own, this.phases, this.last), first = made && joined(own).find((b) => b.phase === made.phase && b.rise === made.rise);
+    // the oven is done when someone wants it to be
+    if (made && first && told && !made.cycle) made.length = (this.last - first.start) / MINUTE;
     this.recording = null;
     this.results.set(device, !made ? 'nothing' : made.mixed ? 'mixed' : 'learned');
     if (!made) return true;

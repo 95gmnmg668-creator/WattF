@@ -95,8 +95,12 @@ export class Blocks {
   }
 }
 
-/** One recorded run: the blocks in order, in minutes from the first one. `mixed`: something else big was on as well. */
-export interface Profile { phase: number; phases: number; rise: number; watts: number; blocks: { from: number; minutes: number }[]; mixed: boolean }
+/**
+ * One recorded run: the blocks in order, in minutes from the first one. `mixed`: something else big was on as well.
+ * `cycle` is for an oven: after warming up it switches on and off all the time, as often as someone bakes long. Then
+ * `blocks` holds the warming up only, and the cycle how long and how often it is on, in minutes.
+ */
+export interface Profile { phase: number; phases: number; rise: number; watts: number; blocks: { from: number; minutes: number }[]; mixed: boolean; cycle?: { watts: number; on: number; every: number }; /** Minutes from the first block until someone said that it was done. */ length?: number }
 
 /** Average power, in which a longer block counts for more. */
 function power(run: Block[], now: number) {
@@ -117,23 +121,41 @@ export function joined(blocks: Block[]): Block[] {
   return out;
 }
 
+/** Fewer times on and off could be a coincidence. */
+const CYCLES = 4;
+/** What switches on and off regularly after `first`. An oven may use another element for that than for warming up. */
+function cycleAfter(first: Block, blocks: Block[]) {
+  const later = blocks.filter((b) => b.phase === first.phase && b.end != null && b.start >= (first.end ?? Infinity) && b.end - b.start < 5 * MINUTE);
+  const groups = later.map((x) => later.filter((b) => similar(b.watts, x.watts) < 0.1)), own = groups.sort((a, b) => b.length - a.length)[0] ?? [];
+  if (own.length < CYCLES) return null;
+  const every = middle(own.slice(1).map((b, i) => b.start - own[i]!.start));
+  return every > 12 * MINUTE ? null : { own, watts: middle(own.map((b) => b.watts)), on: middle(own.map((b) => b.end! - b.start)) / MINUTE, every: every / MINUTE };
+}
+
 /** Makes a profile from the blocks of one recording. null when nothing stood out enough to be recognised later. */
 export function profileOf(blocks: Block[], phases: number, until: number): Profile | null {
   const long = joined(blocks).map((b) => ({ ...b, minutes: ((b.end ?? until) - b.start) / MINUTE })).filter((b) => b.minutes >= 1);
   // someone starts the appliance right away, so the first long block is most likely its own
-  const main = long.find((b) => b.minutes >= 5);
+  const main = long.find((b) => b.minutes >= 5) ?? long.find((b) => b.minutes >= 2 && cycleAfter(b, blocks));
   if (!main) return null;
+  const cycle = cycleAfter(main, blocks);
+  if (cycle) {
+    const strange = long.some((b) => b.minutes >= 5 && b.start !== main.start);
+    return { phase: main.phase, phases, rise: main.rise, watts: main.watts, blocks: [{ from: 0, minutes: main.minutes }], mixed: strange, cycle: { watts: cycle.watts, on: cycle.on, every: cycle.every } };
+  }
   const own = long.filter((b) => b.phase === main.phase && similar(b.watts, main.watts) < 0.15), mixed = long.some((b) => !own.includes(b) && b.minutes >= 5);
   return { phase: main.phase, phases, rise: main.rise, watts: main.watts, blocks: own.map((b) => ({ from: (b.start - own[0]!.start) / MINUTE, minutes: b.minutes })), mixed };
 }
 
 /** `share`: how likely this appliance is compared with the others and with something unknown. */
-export interface Match { id: string; share: number; since: number; watts: number; blocks: Block[]; /** Heating now, or about to according to the recording. */ busy: boolean; heating: boolean }
+export interface Match { id: string; share: number; since: number; watts: number; blocks: Block[]; /** Heating now, or about to according to the recording. */ busy: boolean; heating: boolean; /** When it is done, if the recording tells. */ ends: number | null }
 
 /** Spread that is normal between two runs of one machine. */
-const SPREAD = { watts: 0.035, minutes: 0.5, pause: 0.5, extra: 2.5 };
+const SPREAD = { watts: 0.045, minutes: 0.5, pause: 0.5, extra: 2.5 };
 /** Weight of "something else": higher means more often no answer. */
 const UNKNOWN = 0.05;
+/** A run that ended longer ago says nothing any more, and part of it may be forgotten already. */
+const PAST = 150 * MINUTE;
 
 /** How far a run is from a profile; 0 is exactly the same. What has yet to come does not count. */
 function distance(run: Block[], profile: Profile, now: number): number {
@@ -164,23 +186,45 @@ function runOf(blocks: Block[], profile: Profile): Block[] {
   return run;
 }
 
+/** The latest run of something that switches on and off: the warming up, and what fits the cycle after it. */
+function cycling(all: Block[], raw: Block[], profile: Profile, now: number): { run: Block[]; off: number; busy: boolean } | null {
+  const { cycle } = profile, near = (b: Block, watts: number) => similar(b.watts, watts) < 0.15;
+  const starts = all.filter((b) => b.phase === profile.phase && (near(b, profile.watts) || (b.end == null && similar(b.rise, profile.rise) < 0.15)) && (b.end ?? now) - b.start >= Math.min(KETTLE, 0.6 * MINUTE * profile.blocks[0]!.minutes));
+  const first = starts.at(-1);
+  if (!first || !cycle) return null;
+  const run = [first], pause = Math.max(8, 3 * cycle.every) * MINUTE;
+  for (const b of raw) if (b.phase === profile.phase && first.end != null && b.start >= first.end && b.start - (run.at(-1)!.end ?? now) < pause && near(b, cycle.watts) && (b.end ?? now) - b.start < 5 * MINUTE) run.push(b);
+  const last = run.at(-1)!, minutes = ((first.end ?? now) - first.start) / MINUTE, known = profile.blocks[0]!.minutes, times = run.slice(1);
+  let off = (similar(first.end == null ? first.rise : first.watts, first.end == null ? profile.rise : profile.watts) / SPREAD.watts) ** 2;
+  // a warm oven, or another temperature: the warming up differs a lot
+  if (first.end != null || minutes > known) off += Math.min(4, (similar(minutes + 1, known + 1) / SPREAD.minutes) ** 2);
+  if (times.length >= 3) off += (similar(middle(times.slice(1).map((b, i) => b.start - times[i]!.start)) / MINUTE + 1, cycle.every + 1) / 0.5) ** 2;
+  // it should have come back on by now
+  else if (first.end != null && now - last.end! > pause) off += SPREAD.extra ** 2;
+  return { run, off, busy: last.end == null || now - last.end < 1.5 * cycle.every * MINUTE + PULSE };
+}
+
 /** Which appliance made the latest run of blocks, per appliance with a profile. Several recordings may exist of each. */
 export function recognise(blocks: Block[], profiles: Record<string, Profile[]>, now: number, phases: number): Match[] {
   const all = joined(blocks), overlap = (a: Block, b: Block) => a.phase === b.phase && a.start < (b.end ?? now) && b.start < (a.end ?? now);
   const on = (run: Block[]) => { const { end } = run.at(-1)!; return end == null || now - end < PULSE; };
   const found = Object.entries(profiles).flatMap(([id, list]) => {
     const tries = list.filter((p) => p.phases === phases).flatMap((p) => {
+      if (p.cycle) {
+        const c = cycling(all, blocks, p, now);
+        return c ? [{ id, run: c.run, weight: Math.exp(-c.off / 2), busy: c.busy, length: p.length }] : [];
+      }
       const run = runOf(all, p);
       const longest = Math.max(0, ...run.map((b) => (b.end ?? now) - b.start));
       if (longest < Math.min(KETTLE, 0.7 * MINUTE * Math.max(...p.blocks.map((b) => b.minutes)))) return [];
-      return [{ id, run, weight: Math.exp(-distance(run, p, now) / 2), busy: on(run) || (p.blocks.length > run.length && (now - run[0]!.start) / MINUTE < 1.4 * p.blocks[run.length]!.from + 5) }];
+      return [{ id, run, weight: Math.exp(-distance(run, p, now) / 2), busy: on(run) || (p.blocks.length > run.length && (now - run[0]!.start) / MINUTE < 1.4 * p.blocks[run.length]!.from + 5), length: p.length }];
     });
     const best = tries.sort((a, b) => b.weight - a.weight)[0];
     return best ? [best] : [];
   });
-  return found.map(({ id, run, weight, busy }) => {
+  return found.filter(({ run }) => now - (run.at(-1)!.end ?? now) < PAST).map(({ id, run, weight, busy, length }) => {
     // only appliances that claim the same blocks compete
     const rivals = found.filter((f) => f.id !== id && f.run.some((b) => run.some((r) => overlap(b, r))));
-    return { id, share: weight / (weight + rivals.reduce((n, r) => n + r.weight, 0) + UNKNOWN), since: run[0]!.start, watts: power(run, now), blocks: run, busy, heating: on(run) };
+    return { id, share: weight / (weight + rivals.reduce((n, r) => n + r.weight, 0) + UNKNOWN), since: run[0]!.start, watts: power(run, now), blocks: run, busy: busy || (length != null && now < run[0]!.start + length * MINUTE), heating: on(run), ends: length == null ? null : run[0]!.start + length * MINUTE };
   });
 }

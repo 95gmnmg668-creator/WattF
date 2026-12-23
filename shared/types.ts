@@ -7,7 +7,7 @@ export type Activity = 'offline' | 'on' | 'off' | 'standby' | 'running' | 'ready
 
 export type Kind =
   | 'grid' | 'solar' | 'heatpump' | 'boiler' | 'airco' | 'dishwasher' | 'washer' | 'dryer' | 'lights'
-  | 'tv' | 'oldtv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
+  | 'oven' | 'tv' | 'oldtv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
 
 export interface Reading { value: number; quality: Quality }
 
@@ -79,7 +79,7 @@ export interface Recognition {
   /** Number of recorded runs. */
   recordings: number;
   /** Always an estimate. `likely` is false when another appliance or something unknown fits almost as well. */
-  guess: { since: number; likely: boolean; busy: boolean } | null;
+  guess: { since: number; likely: boolean; busy: boolean; /** Expected end, only when a recording was ended by hand. */ ends: number | null } | null;
   /** A recording that is going on. `begun` is null until the meter shows that the appliance is on. */
   recording: { begun: number | null } | null;
   /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */

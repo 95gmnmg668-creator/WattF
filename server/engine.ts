@@ -396,7 +396,7 @@ export class Engine {
     return devices.map((d) => {
       if (!LEARNABLE.has(d.kind)) return d;
       const match = speaks(d) ? undefined : matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
-      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy } : null };
+      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy, ends: match.ends } : null };
       return { ...d, recognise, report: likely && match.heating ? { ...d.report, power: { value: match.watts, quality: 'estimated' as const } } : d.report };
     });
   }

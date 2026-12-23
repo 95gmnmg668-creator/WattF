@@ -61,12 +61,26 @@ function heatPump() {
   return day;
 }
 
+interface Oven { watts: number; warm: number; on: number; every: number; first: number }
+/** An invented oven, since tracebase has none: it warms up and then switches on and off. No two runs are the same. */
+function bake(oven: Oven, start: number) {
+  const day = new Float32Array(COUNT), vary = () => 1 + (random() - 0.5) * 0.4, end = start + 12 * (20 + random() * 50), power = 1 + (random() - 0.5) * 0.04;
+  let i = start;
+  for (const stop = i + oven.warm * vary() * 12; i < stop; i++) day[i] = oven.watts * oven.first * power;
+  while (i < end) {
+    const every = oven.every * vary() * 12, on = oven.on * vary() * 12;
+    for (let k = 0; k < every && i < COUNT; k++, i++) day[i] = k > every - on ? oven.watts * power : 30;
+  }
+  return day;
+}
+const anOven = (): Oven => ({ watts: 1800 + random() * 1200, warm: 7 + random() * 8, on: 0.7 + random() * 1.2, every: 2.5 + random() * 2.5, first: random() < 0.5 ? 1 : 1.3 });
+
 const known = Object.entries(MACHINES).map(([name, kind]) => ({ name, list: machines(kind) }));
 console.log(known.map((k) => `${k.list.length} x ${k.name}`).join(', '));
 const others = OTHERS.map((kind) => ({ kind, files: files(kind).slice(0, 60) }));
 
 for (const phases of [3, 1]) {
-  const score = new Map(known.map((k) => [k.name, { runs: 0, found: 0, claims: 0, right: 0 }]));
+  const score = new Map([...known.map((k) => k.name), 'oven'].map((name) => [name, { runs: 0, found: 0, claims: 0, right: 0 }]));
   for (let d = 0; d < Number(days); d++) {
     const house = Array.from({ length: phases }, () => new Float32Array(COUNT)), profiles: Record<string, Profile[]> = {}, truth = new Map<string, Block[]>();
     const plug = (day: Float32Array, phase: number, shift = 0) => { for (let i = 0; i < COUNT; i++) house[phase % phases]![i]! += day[(i - shift + COUNT) % COUNT]!; };
@@ -79,6 +93,14 @@ for (const phases of [3, 1]) {
       const shift = Math.floor((random() - 0.5) * 1400);
       plug(today.day, phase, shift);
       truth.set(name, joined(blocksOf(today.day.map((_, i) => today.day[(i - shift + COUNT) % COUNT]!))).filter((b) => b.end != null && b.end - b.start >= 5 * MINUTE));
+    }
+    const oven = anOven(), learned = bake(oven, 1000), ovenPhase = Math.floor(random() * 3), ovenProfile = profileOf(blocksOf(learned), 1, COUNT * STEP);
+    profiles.oven = ovenProfile ? [{ ...ovenProfile, phase: ovenPhase % phases, phases }] : [];
+    truth.set('oven', []);
+    if (random() < 0.7) {
+      const today = bake(oven, Math.floor(COUNT * (0.6 + random() * 0.2)));
+      plug(today, ovenPhase);
+      truth.set('oven', joined(blocksOf(today)).filter((b) => b.end != null && b.end - b.start >= 4 * MINUTE));
     }
     for (const o of others) if (o.kind === 'Refrigerator' || random() < 0.6) plug(load(o.kind, pick(o.files)), Math.floor(random() * 3));
     plug(heatPump(), Math.floor(random() * 3));
