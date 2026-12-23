@@ -42,7 +42,12 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(page.getByRole('alert')).toContainText('Niet gelukt. De tv weigert');
       await shot('mislukt');
       two.onOff = 'standby';
+      two.slow = 1000;
       await off.click();
+      const going = page.getByRole('button', { name: 'Gaat uit' });
+      await expect(going).toHaveAttribute('aria-busy', 'true');
+      await shot('wacht');
+      await going.click({ force: true });
       await expect(row).toContainText('Stand-by', { timeout: 10_000 });
       await expect(off).toHaveCount(0);
       await expect(page.getByRole('alert')).toHaveCount(0);

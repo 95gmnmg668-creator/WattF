@@ -16,13 +16,15 @@ export function useWattf() {
   // an answer to an older question must not overwrite a newer one
   const turn = useRef(0);
 
-  const run = useCallback(async (path: string, body?: unknown) => {
+  const run = useCallback(async function ask(path: string, body?: unknown): Promise<void> {
     const mine = ++turn.current;
     try {
       const next = await request(path, body);
       if (mine === turn.current) setState(next);
       setLost(false);
       setLocked(false);
+      // while a device was busy someone may have looked at the state from before: without a newer look its switch would jump back
+      if (body !== undefined && mine !== turn.current) await ask('/api/state');
     } catch (e) {
       const shut = e instanceof Locked;
       // what was on the screen is no longer for this device
