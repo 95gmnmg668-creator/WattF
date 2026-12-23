@@ -1,4 +1,5 @@
 import { moonPhase } from '../../shared/moon.ts';
+import { heavyGusts, rainOf, windOf } from '../../shared/outside.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 import { Moon } from './Moon.tsx';
@@ -49,7 +50,7 @@ const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30
 /** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
 export function House({ state, seen, labels }: { state: State; seen: number | null; labels: Bubble[] }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
-  const code = moment.weather?.code ?? 0, light = (code >= 51 && code <= 61) || code === 80;
+  const falls = moment.weather && rainOf(moment.weather), blows = moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather)), bent = blows ? (blows === 'hard' ? 7 : 13) : 0;
   const { sun, moon } = lightsAt(moment, labels), night = starlight(moment);
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
@@ -63,8 +64,11 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
         <g className="moon" style={{ transform: move(moon), opacity: moon.glow }}>
           <circle r="40" opacity={0.03 + 0.1 * moonPhase(moment.date).lit} /><circle r="33" opacity={0.03 + 0.12 * moonPhase(moment.date).lit} /><g opacity={moon.disc}><Moon date={moment.date} r={26} /></g>
         </g>
-        <Specks name="drizzle" opacity={look === 'rain' ? 1 : 0} />
-        <Specks name="rain" opacity={look === 'rain' && !light ? 1 : 0} />
+        <Specks name="drizzle" opacity={falls === 'drizzle' ? 1 : 0} />
+        <Specks name="rain" opacity={falls === 'rain' || falls === 'heavy' ? 1 : 0} />
+        <Specks name="pour" opacity={falls === 'heavy' ? 1 : 0} />
+        <Specks name="wind" opacity={blows ? 1 : 0} />
+        <Specks name="storm" opacity={blows && blows !== 'hard' ? 1 : 0} />
         <Specks name="snow" opacity={look === 'snow' ? 1 : 0} />
         {/* from far to near: a ridge, the hill with the house, and dark ground close by */}
         <path className="hill far" d="M-900 660V560Q-600 500 -330 566T150 560T560 548T1000 572T1700 540V660Z" />
@@ -72,7 +76,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
         {/* no stars through the house, which is drawn slightly transparent */}
         <path className="behind" transform={PLACE} d="M-45 656V570L10 478H160L222 578H212V656Z" />
         <g className="distant" transform={PLACE}>
-          <g className="tree">
+          <g className="tree bends" style={{ transform: `rotate(${bent}deg)`, transformOrigin: '288px 660px' }}>
             <circle cx="262" cy="596" r="34" /><path d="M259 610h6v52h-6z" />
             <ellipse cx="312" cy="614" rx="15" ry="38" /><path d="M310 640h4v24h-4z" />
           </g>
@@ -88,7 +92,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
           ))}
         </g>
         <g className="near">
-          <circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" />
+          <g className="bends" style={{ transform: `rotate(${bent}deg)`, transformOrigin: '452px 655px' }}><circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" /></g>
           <circle cx="398" cy="638" r="20" /><circle cx="372" cy="645" r="15" />
           <path d="M-900 640Q-420 668 -60 645T420 640T900 646T1700 630V1100H-900Z" />
         </g>

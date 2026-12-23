@@ -1,3 +1,4 @@
+import type { WeatherNote } from './outside.ts';
 import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
@@ -132,6 +133,12 @@ export interface WeatherHour {
   code: number;
   /** Part of the sky that is covered, from 0 to 1. High, thin cloud counts for less. Unknown when left out. */
   cover?: number;
+  /** Millimetres of rain, showers and melted snow in this hour. Unknown when left out, like the next two. */
+  rain?: number;
+  /** Strongest gust in this hour in km/h. */
+  gusts?: number;
+  /** How far someone can see, in metres. */
+  sight?: number;
   isDay: boolean;
 }
 
@@ -276,6 +283,8 @@ export interface State {
   weather: WeatherHour | null;
   /** The weather for the next 24 hours. */
   outlook: WeatherHour[];
+  /** Rain and bad weather ahead, the most important first. */
+  outside: WeatherNote[];
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;

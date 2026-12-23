@@ -2,11 +2,18 @@ import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { ago, at, capital, clock, euro, list, moment, period } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
+import type { Outside } from '../../shared/outside.ts';
 import type { HeatingTip, Plan, State } from '../../shared/types.ts';
 import { Ask } from './Ask.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
+
+const CLOUD = 'M7 15a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 6.5 4.3 4.3 0 0 1 17.5 15z';
+const OUTSIDE: Record<Outside, string> = {
+  rain: `${CLOUD}M8 18.5l-1 3M12.5 18.5l-1 3M17 18.5l-1 3`, drizzle: `${CLOUD}M8 19h.01M12.5 19h.01M17 19h.01`, snow: `${CLOUD}M8 19h.01M12 21.5h.01M16 19h.01`, thunder: `${CLOUD}M13 11.5l-3 5h4l-3 5`,
+  wind: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2.5 2.5 0 1 1-2.5 2.5', fog: 'M4 7h16M6 12h12M4 17h16', ice: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9'
+};
 
 /** As shown, so that the saving is exactly the difference between the two amounts on the screen. */
 const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
@@ -61,12 +68,13 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
 
 export function Now({ state, seen, see, answer, dismiss, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dismiss: (at: number) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false);
-  const { plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
+  const { outside, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState<string | null>(storage.read);
   const close = () => { storage.write(today); setClosed(today); };
 
   const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
-  const note = lights && calm && closed !== today ? lights : null;
+  // the joke about the lamps is the first to go when there is something to know about outside
+  const note = lights && !outside.length && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
   const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
   const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating ? ['heating' as const] : [])];
@@ -86,6 +94,7 @@ export function Now({ state, seen, see, answer, dismiss, refresh }: { state: Sta
       {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <section className="advice">
+        {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>

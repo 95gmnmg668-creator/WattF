@@ -6,7 +6,7 @@ import { getJson } from './http.ts';
 
 const numbers = z.array(z.number().nullable());
 const schema = z.object({
-  hourly: z.object({ time: z.array(z.number()), temperature_2m: numbers, shortwave_radiation: numbers, wind_speed_10m: numbers, weather_code: numbers, is_day: numbers, cloud_cover_low: numbers.optional(), cloud_cover_mid: numbers.optional(), cloud_cover_high: numbers.optional() })
+  hourly: z.object({ time: z.array(z.number()), temperature_2m: numbers, shortwave_radiation: numbers, wind_speed_10m: numbers, weather_code: numbers, is_day: numbers, cloud_cover_low: numbers.optional(), cloud_cover_mid: numbers.optional(), cloud_cover_high: numbers.optional(), precipitation: numbers.optional(), wind_gusts_10m: numbers.optional(), visibility: numbers.optional() })
 });
 
 /** Part of the sky that looks covered, from the cover in percent per layer. The sun shines through high, thin cloud. */
@@ -43,10 +43,21 @@ export function letSunThrough(weather: WeatherHour[], place: Place): WeatherHour
   });
 }
 
+const falls = (code: number | null | undefined) => code != null && code >= 51;
+
+/**
+ * Rain and snow, also in the weather code, and gusts are given at the end of the hour in which they fall.
+ * Clouds and fog are given at its start.
+ */
+export function codeOf(atStart: number, atEnd: number | null | undefined): number {
+  if (falls(atEnd)) return atEnd!;
+  return falls(atStart) ? 3 : atStart;
+}
+
 /** Weather by Open-Meteo.com, CC BY 4.0. Includes past days, used to estimate prices. */
 export async function fetchWeather(place: Place): Promise<WeatherHour[]> {
   const query = new URLSearchParams({
-    latitude: String(place.lat), longitude: String(place.lon), hourly: 'temperature_2m,shortwave_radiation,wind_speed_10m,weather_code,is_day,cloud_cover_low,cloud_cover_mid,cloud_cover_high',
+    latitude: String(place.lat), longitude: String(place.lon), hourly: 'temperature_2m,shortwave_radiation,wind_speed_10m,weather_code,is_day,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation,wind_gusts_10m,visibility',
     past_days: '14', forecast_days: '3', timeformat: 'unixtime', timezone: 'UTC'
   });
   const { hourly } = schema.parse(await getJson(`https://api.open-meteo.com/v1/forecast?${query}`));
@@ -54,7 +65,8 @@ export async function fetchWeather(place: Place): Promise<WeatherHour[]> {
     const temperature = hourly.temperature_2m[i], radiation = hourly.shortwave_radiation[i], wind = hourly.wind_speed_10m[i], code = hourly.weather_code[i];
     if (temperature == null || radiation == null || wind == null || code == null) return [];
     const cover = coverFrom(hourly.cloud_cover_low?.[i], hourly.cloud_cover_mid?.[i], hourly.cloud_cover_high?.[i]);
-    return [{ start: t * 1000, temperature, radiation, wind, code, isDay: hourly.is_day[i] === 1, ...(cover != null && { cover }) }];
+    const rain = hourly.precipitation?.[i + 1], gusts = hourly.wind_gusts_10m?.[i + 1], sight = hourly.visibility?.[i];
+    return [{ start: t * 1000, temperature, radiation, wind, code: codeOf(code, hourly.weather_code[i + 1]), isDay: hourly.is_day[i] === 1, ...(cover != null && { cover }), ...(rain != null && { rain }), ...(gusts != null && { gusts }), ...(sight != null && { sight }) }];
   });
   return letSunThrough(weather, place);
 }

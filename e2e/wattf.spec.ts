@@ -306,3 +306,11 @@ test('says that the dishwasher is done until someone taps it away', async ({ pag
     await expect(page.getByRole('status')).toHaveCount(0);
   }
 });
+
+test('says what weather is coming, and the date', async ({ page }) => {
+  await day(page, 'Regen');
+  await expect(page.getByRole('list', { name: 'Weer' }).getByRole('listitem')).toHaveText(['Zware windstoten verwacht vanaf 19:00', 'Regen tot 17:00']);
+  await expect(page.locator('.dial .date')).toHaveText(/^(ma|di|wo|do|vr|za|zo) \d+ [a-z]+$/);
+  await day(page, 'Veel zon');
+  await expect(page.getByRole('list', { name: 'Weer' })).toHaveCount(0);
+});

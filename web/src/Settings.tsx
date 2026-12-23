@@ -23,7 +23,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
         </Row>
       )}
       {!demo?.day && places.names().length === 0 && (
-        <Row name="Weer van" note="Kies een stad bij jou in de buurt.">
+        <Row name="Weer van" note="Kies een stad bij jou in de buurt. Meldingen over het weer zijn een verwachting, geen officiële waarschuwing.">
           <select aria-label="Weer van" value={s.place ?? ''} onChange={(e) => change({ place: e.target.value || null })}>
             <option value="">Midden van Nederland</option>
             {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}

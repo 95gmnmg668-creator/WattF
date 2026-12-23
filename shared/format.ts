@@ -1,4 +1,4 @@
-import { HOUR, localHour, startOfDay } from './time.ts';
+import { HOUR, ZONE, localHour, startOfDay } from './time.ts';
 
 export const euro = (n: number) => `${n < -0.004 ? '−' : ''}€${Math.abs(n).toFixed(2).replace('.', ',')}`;
 
@@ -23,6 +23,10 @@ export const ago = (ms: number, now: number) => `${ms < startOfDay(now) ? 'giste
 
 /** "van 13:00 tot 16:00" or "morgen van 05:00 tot 09:00". */
 export const period = ({ start, end }: { start: number; end: number }, now: number) => `${moment(start, now).replace(/(?=\d\d:)/, 'van ')} tot ${clock(end)}`;
+
+const day = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, weekday: 'short', day: 'numeric', month: 'short' });
+/** "wo 23 dec" */
+export const dayOf = (ms: number) => day.format(ms).replaceAll('.', '');
 
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
