@@ -14,11 +14,12 @@ const schema = z.object({
   place: z.string().refine((name) => Object.hasOwn(PLACES, name), 'onbekende plaats').nullable(),
   keepReading: z.boolean(), keepAwake: z.boolean(), operateDaikin: z.boolean(), tipsOff: z.array(z.enum(SKY_TIPS)).max(SKY_TIPS.length),
   unloader: z.string().trim().max(14),
+  deviceOrder: z.array(z.string().max(100)).max(100),
   roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
 }).strict();
 export const settingsPatch = schema.partial();
 
-export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, keepReading: true, keepAwake: false, operateDaikin: false, tipsOff: [], unloader: '', roomNames: {} };
+export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, keepReading: true, keepAwake: false, operateDaikin: false, tipsOff: [], unloader: '', deviceOrder: [], roomNames: {} };
 
 export class SettingsStore {
   current: Settings;

@@ -223,6 +223,8 @@ export interface Settings {
   tipsOff: SkyKind[];
   /** Who empties the dishwasher, or nothing. */
   unloader: string;
+  /** Ids of the devices as someone put them on the screen. Devices that are not in it come last. */
+  deviceOrder: string[];
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
