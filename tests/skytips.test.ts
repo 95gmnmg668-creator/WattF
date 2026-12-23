@@ -32,9 +32,8 @@ describe('laundry outside', () => {
   });
 
   it('says so when the machine is done, and quietly before that', () => {
-    expect(tip(12.1)).toMatchObject({ title: 'Hang je was buiten.', urgent: false });
+    expect(tip(12.1)).toMatchObject({ id: 'laundry', urgent: false });
     expect(tip(12.1)!.text).toMatch(/waarschijnlijk klaar.*naar schatting.*tot het donker is.*€0,45/);
-    expect(tip(11)).toMatchObject({ title: 'Je was kan straks naar buiten.' });
     expect(tip(11)!.text).toContain('rond 12:00 klaar');
   });
 
@@ -91,8 +90,8 @@ describe('windows and leaving', () => {
   });
   it('looks at the way to an appointment', () => {
     const rain = sky(() => ({ code: 61, rain: 1 }));
-    expect(leaveTip(at(14.5), at(13), rain)).toMatchObject({ title: 'Neem iets mee tegen de regen.', urgent: false });
-    expect(leaveTip(at(14.5), at(13), sky(() => ({ sight: 100, code: 45 })))).toMatchObject({ title: 'Vertrek wat eerder.', urgent: true });
+    expect(leaveTip(at(14.5), at(13), rain)).toMatchObject({ id: 'leave', urgent: false });
+    expect(leaveTip(at(14.5), at(13), sky(() => ({ sight: 100, code: 45 })))).toMatchObject({ id: 'leave', urgent: true });
     expect(leaveTip(at(14.5), at(13), sky())).toBeNull();
     expect(leaveTip(undefined, at(13), rain)).toBeNull();
   });

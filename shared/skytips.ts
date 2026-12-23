@@ -1,7 +1,7 @@
 import { at, clock, euro, moment } from './format.ts';
 import { heavyGusts, isIce, isSnow, rainOf, windOf } from './outside.ts';
 import { runCost, WORTH_A_TIP, type Forecast } from './plan.ts';
-import { HOUR, localHour, startOfDay } from './time.ts';
+import { HOUR, localHour, ofTheDay, startOfDay } from './time.ts';
 import type { Load, PriceSlot, WeatherHour } from './types.ts';
 
 /** Every tip about the weather, each of which can be switched off. */
@@ -9,6 +9,17 @@ export const SKY_TIPS = ['laundry', 'sun', 'cold', 'windows', 'leave', 'nice'] a
 export type SkyKind = (typeof SKY_TIPS)[number];
 /** `urgent`: goes before every tip that saves money. */
 export interface SkyTip { id: SkyKind; urgent: boolean; title: string; text: string }
+
+/** The same thing in other words, so that nobody stops reading it. Each says what to do. */
+const WORDS = {
+  laundry: ['Hang je was buiten.', 'De waslijn wacht op je.', 'Je was wil naar buiten.', 'Laat de droger uit, hang je was buiten.'],
+  soon: ['Je was kan straks naar buiten.', 'Straks aan de lijn met je was.', 'Houd de waslijn vast vrij.'],
+  sun: ['Bewaar de was tot morgen.', 'Morgen wast de zon mee.', 'Laat de wasmand nog een dag staan.'],
+  cold: ['Morgen wordt het kouder.', 'Leg voor morgen een trui klaar.', 'Houd de warmte vanavond binnen.'],
+  windows: ['Doe je ramen dicht.', 'Zijn alle ramen dicht?', 'Loop even langs je ramen.'],
+  slow: ['Vertrek wat eerder.', 'Neem wat extra tijd voor onderweg.', 'Reken op een langere reis.'],
+  rain: ['Neem iets mee tegen de regen.', 'Vergeet je jas niet.', 'Paraplu mee?']
+} as const;
 
 type Run = Pick<Load, 'kwh' | 'hours'>;
 
@@ -56,7 +67,7 @@ export function laundryTip(wash: { end: number; sure: boolean }, dryer: Run, now
   if (!dry || saving == null || saving < WORTH_A_TIP) return null;
   const done = now >= wash.end, probably = wash.sure ? '' : 'waarschijnlijk ';
   return {
-    id: 'laundry', urgent: false, title: done ? 'Hang je was buiten.' : 'Je was kan straks naar buiten.',
+    id: 'laundry', urgent: false, title: ofTheDay(done ? WORDS.laundry : WORDS.soon, now),
     text: `${done ? `De wasmachine is ${probably}klaar.` : `De wasmachine is ${probably}rond ${clock(quarter(wash.end))} klaar.`} De was is naar schatting rond ${clock(quarter(dry.ready))} droog en kan tot ${dry.dark ? 'het donker is' : clock(dry.until)} buiten hangen. Zonder droger scheelt dat ongeveer ${euro(saving)}.`
   };
 }
@@ -85,8 +96,8 @@ export function sunTip(runs: Run[], now: number, weather: WeatherHour[], prices:
   for (let t = spell.start; t < spell.end; t += HOUR) { const c = cost(t); if (c != null) later.push(c); }
   if (costNow == null || !later.length || costNow - Math.min(...later) < WORTH_A_TIP) return null;
   return {
-    id: 'sun', urgent: false, title: 'Bewaar de was tot morgen.',
-    text: `Dan is er veel zon tussen ${Math.round(localHour(spell.start))} en ${Math.round(localHour(spell.end))} uur. ${runs.length > 1 ? 'Wassen en drogen' : 'Wassen'} is dan naar schatting ${euro(costNow - Math.min(...later))} goedkoper dan nu.`
+    id: 'sun', urgent: false, title: ofTheDay(WORDS.sun, now),
+    text: `Morgen is er veel zon tussen ${Math.round(localHour(spell.start))} en ${Math.round(localHour(spell.end))} uur. ${runs.length > 1 ? 'Wassen en drogen' : 'Wassen'} is dan naar schatting ${euro(costNow - Math.min(...later))} goedkoper dan nu.`
   };
 }
 
@@ -100,8 +111,8 @@ export function coldTip(heating: (outside: number) => number, now: number, weath
   const kwh = 24 * (mean(next.map((w) => heating(w.temperature))) - mean(today.map((w) => heating(w.temperature)))), extra = kwh * mean(paid.map((p) => p.buy));
   if (extra < WORTH_A_TIP) return null;
   return {
-    id: 'cold', urgent: false, title: 'Morgen wordt het kouder.',
-    text: `Gemiddeld ${drop} graden kouder. Verwarmen kost dan in een gemiddeld huis naar schatting ${euro(extra)} meer. Houd vanavond de deuren dicht.`
+    id: 'cold', urgent: false, title: ofTheDay(WORDS.cold, now),
+    text: `Morgen is het gemiddeld ${drop} graden kouder. Verwarmen kost dan in een gemiddeld huis naar schatting ${euro(extra)} meer. Houd vanavond de deuren dicht.`
   };
 }
 
@@ -115,7 +126,7 @@ export function windowsTip(now: number, weather: WeatherHour[]): SkyTip | null {
   if (!first) return null;
   const wind = ahead.some(blows), what = ahead.some((w) => w.code >= 95) ? 'onweer' : wind ? 'veel wind' : 'harde regen';
   const when = first.start <= now ? `Er is nu kans op ${what}.` : `${at(first.start, now).replace(/^./, (c) => c.toUpperCase())} wordt ${what} verwacht.`;
-  return { id: 'windows', urgent: true, title: 'Doe je ramen dicht.', text: `${when}${wind ? ' Staat er iets los buiten, zet het dan vast.' : ''}` };
+  return { id: 'windows', urgent: true, title: ofTheDay(WORDS.windows, now), text: `${when}${wind ? ' Staat er iets los buiten, zet het dan vast.' : ''}` };
 }
 
 /** Weather on the way to an appointment. */
@@ -124,6 +135,6 @@ export function leaveTip(start: number | undefined, now: number, weather: Weathe
   // on the way there, so mostly in the hour before
   const way = weather.filter((w) => w.start + HOUR > Math.max(now, start - HOUR) && w.start < start);
   const slow = way.some(isIce) ? 'ijzel' : way.some((w) => windOf(w) === 'storm') ? 'storm' : way.some(isSnow) ? 'sneeuw' : way.some((w) => w.sight != null && w.sight < 200) ? 'dichte mist' : way.some((w) => rainOf(w) === 'heavy') ? 'harde regen' : null;
-  if (slow) return { id: 'leave', urgent: true, title: 'Vertrek wat eerder.', text: `Onderweg naar je afspraak van ${moment(start, now)} wordt ${slow} verwacht.` };
-  return way.some((w) => rainOf(w) === 'rain') ? { id: 'leave', urgent: false, title: 'Neem iets mee tegen de regen.', text: `Onderweg naar je afspraak van ${moment(start, now)} wordt regen verwacht.` } : null;
+  if (slow) return { id: 'leave', urgent: true, title: ofTheDay(WORDS.slow, now), text: `Onderweg naar je afspraak van ${moment(start, now)} wordt ${slow} verwacht.` };
+  return way.some((w) => rainOf(w) === 'rain') ? { id: 'leave', urgent: false, title: ofTheDay(WORDS.rain, now), text: `Onderweg naar je afspraak van ${moment(start, now)} wordt regen verwacht.` } : null;
 }
