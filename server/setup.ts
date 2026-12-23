@@ -6,6 +6,7 @@ import { homeConnectDishwasher } from './control/homeconnect.ts';
 import { HueLamps } from './control/hue.ts';
 import { CommandLog } from './control/log.ts';
 import { Engine, type Sources } from './engine.ts';
+import { FinishWatch } from './finish.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
 import { Recogniser } from './recogniser.ts';
@@ -41,6 +42,11 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
+  if (!demo) {
+    const finish = engine.finish = new FinishWatch(dir);
+    hub.onRead((d) => { if (d.kind === 'dishwasher') finish.seen(d, d.seen!); });
+    hub.onFail((d) => { if (d.kind === 'dishwasher') finish.silent(d, Date.now()); });
+  }
   if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
   await engine.start();
   // a recording that someone started goes on when the phone locks

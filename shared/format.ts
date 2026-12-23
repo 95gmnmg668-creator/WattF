@@ -18,6 +18,9 @@ export function moment(ms: number, now: number): string {
 /** The same moment inside a sentence: "om 18:00" or "morgen om 10:00". */
 export const at = (ms: number, now: number) => moment(ms, now).replace(/(?=\d\d:)/, 'om ');
 
+/** Something that is over, after "sinds": "14:10" or "gisteren 23:40". */
+export const ago = (ms: number, now: number) => `${ms < startOfDay(now) ? 'gisteren ' : ''}${clock(ms)}`;
+
 /** "van 13:00 tot 16:00" or "morgen van 05:00 tot 09:00". */
 export const period = ({ start, end }: { start: number; end: number }, now: number) => `${moment(start, now).replace(/(?=\d\d:)/, 'van ')} tot ${clock(end)}`;
 

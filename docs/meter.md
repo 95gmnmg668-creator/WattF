@@ -44,7 +44,14 @@ Voor een Bosch-vaatwasser die al in de Home Connect-app staat. WattF kijkt allee
 
 Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende keer is `npm run meter` genoeg. De gegevens van de vaatwasser komen via internet, van Bosch. WattF kijkt hooguit elke vier minuten.
 
-Het koppelen in deze stand is alleen met een nagebootste vaatwasser getest.
+Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. De balk verdwijnt als je op *Oké* tikt, als de deur daarna dichtgaat of als er een nieuw programma begint. Goed om te weten:
+
+- De melding komt hooguit vier minuten na het einde. Is er dan nergens een scherm open, dan staat hij er kort nadat je WattF weer opent. Je iPhone geeft zelf geen seintje.
+- WattF onthoudt wanneer het programma klaar hoort te zijn. Heeft WattF het programma niet zien draaien en staat de vaatwasser alweer uit, dan komt er geen melding.
+- Sommige Bosch-vaatwassers zetten zelf de deur open om te drogen. Een deur die binnen een kwartier na het einde opengaat, haalt de melding daarom niet weg. Gaat hij later open, dan wel.
+- Geeft de vaatwasser geen antwoord meer, dan staat er dat hij klaar *hoort* te zijn.
+
+Het koppelen in deze stand en de melding zijn alleen met een nagebootste vaatwasser getest.
 
 ## Je boiler erbij
 

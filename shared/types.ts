@@ -240,6 +240,9 @@ export interface Money {
 /** Euros saved by following tips, always an estimate. `since` is where counting starts: the first of the month, or later. */
 export interface Saved { today: number; month: number; since: number }
 
+/** The dishwasher is done and nobody has reacted yet. `sure` is false when it stopped answering and only the expected end is known. */
+export interface Finish { name: string; at: number; sure: boolean }
+
 export interface LightNote { roomIds: string[]; names: string[]; hours: number; cost: number }
 
 export interface SourceStatus { id: string; name: string; ok: boolean; at: number | null; detail: string }
@@ -263,6 +266,7 @@ export interface State {
   /** What the family calendar says about the coming hours. Only the imagined home has one. */
   agenda: Reminder[];
   heating: HeatingTip | null;
+  finish: Finish | null;
   devices: Device[];
   /** Watts through the meter: from the grid is positive, back to the grid negative. */
   net: number | null;

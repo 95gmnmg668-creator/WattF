@@ -52,6 +52,8 @@ export function useWattf() {
     learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
     /** Resolves once WattF knows whether it worked. */
     lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
+    /** Tapped away: the dishwasher is done and someone knows. */
+    dismiss: (at: number) => void run('/api/finish', { at }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }
