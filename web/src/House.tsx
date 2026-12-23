@@ -50,7 +50,7 @@ const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30
 /** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
 export function House({ state, seen, labels }: { state: State; seen: number | null; labels: Bubble[] }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
-  const falls = moment.weather && rainOf(moment.weather), blows = moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather)), bent = blows ? (blows === 'hard' ? 7 : 13) : 0;
+  const falls = moment.weather && rainOf(moment.weather), blows = moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather)), bent = blows ? (blows === 'hard' ? -7 : -13) : 0;
   const { sun, moon } = lightsAt(moment, labels), night = starlight(moment);
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
