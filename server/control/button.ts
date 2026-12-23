@@ -2,7 +2,7 @@ import { localHour } from '../../shared/time.ts';
 import type { Command, StartLook, StartProgram } from '../../shared/types.ts';
 import { HttpError } from '../adapters/homeconnect-session.ts';
 import { last, programName } from '../adapters/homeconnect.ts';
-import { startOnce, LONG_RUN } from './dishwasher.ts';
+import { startOnce, stopOnce, LONG_RUN } from './dishwasher.ts';
 import type { Chosen, Dishwasher, Offer } from './homeconnect.ts';
 import type { CommandLog } from './log.ts';
 
@@ -42,13 +42,13 @@ function inWords(e: unknown): NotNow {
 /**
  * The start button on the screen. Never does anything by itself: someone first sees what would start and then confirms
  * exactly that. Proposes Eco at night and Auto by day, with extra dry whenever the program
- * has it. If the program on the machine changed in the meantime, nothing is sent.
+ * has it. The same goes for stopping. If the program on the machine changed in the meantime, nothing is sent.
  */
 export class StartButton {
   private busy = false;
   /** What the screens were shown, by id. */
   private shown = new Map<string, Chosen>();
-  private options: { device: string; machine: Dishwasher; log: CommandLog; cheaper: Cheaper; hours?: number; clock?: () => number; wait?: (ms: number) => Promise<void>; /** Called when it is known whether it worked. */ done?: () => void };
+  private options: { device: string; machine: Dishwasher; log: CommandLog; cheaper: Cheaper; hours?: number; clock?: () => number; wait?: (ms: number) => Promise<void>; /** Called when it is known whether it worked. */ done?: () => void; /** Called when a stop was sent and again when it worked: what ends now is not clean. */ stopped?: () => void };
 
   constructor(options: StartButton['options']) { this.options = options; }
 
@@ -92,7 +92,7 @@ export class StartButton {
 
   /** Starts what someone confirmed, now or at `at`. Comes back once it is sent; whether it worked follows in the log. */
   async start(program: string, at: number | null): Promise<Command> {
-    if (this.busy) throw new NotNow('Er is al een start onderweg.');
+    if (this.busy) throw new NotNow('Er is al een opdracht onderweg.');
     this.busy = true;
     const { device, machine, log, wait, done } = this.options;
     try {
@@ -106,6 +106,32 @@ export class StartButton {
       });
     } catch (e) {
       this.busy = false;
+      throw inWords(e);
+    }
+  }
+
+  /**
+   * Stops what someone confirmed: the program that runs, or the start that still waits. If the waiting program began in the
+   * meantime, nothing is sent. Comes back once it is sent, like a start.
+   */
+  async stop(washing: boolean): Promise<Command> {
+    if (this.busy) throw new NotNow('Er is al een opdracht onderweg.');
+    this.busy = true;
+    const { device, machine, log, wait, done, stopped } = this.options;
+    try {
+      const { what, obstacle } = await machine.going();
+      if (what === 'stopping') throw new NotNow('De vaatwasser is al aan het stoppen.');
+      if (!what) throw new NotNow('De vaatwasser is niet meer bezig.');
+      if ((what === 'washing') !== washing) throw new NotNow(washing ? 'Het programma loopt nog niet. Kijk het nog even na.' : 'Het programma is net begonnen. Kijk het nog even na.');
+      if (obstacle) throw new NotNow(obstacle);
+      return await new Promise<Command>((resolve, reject) => {
+        stopOnce({ device, machine, log, now: () => this.now(), wait, sent: (c) => { stopped?.(); resolve(c); } }, washing)
+          .then((c) => { if (c.status === 'confirmed') stopped?.(); resolve(c); }, reject).finally(() => { this.busy = false; done?.(); });
+      });
+    } catch (e) {
+      this.busy = false;
+      // the screen still shows the old state
+      done?.();
       throw inWords(e);
     }
   }

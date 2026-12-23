@@ -19,6 +19,7 @@ const codeBody = z.object({ code: z.string().max(20) }).strict();
 const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget']) }).strict();
 const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
+const stopBody = z.object({ device: z.string().max(100), washing: z.boolean() }).strict();
 const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
@@ -87,18 +88,21 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         if (!question.success) return json(400, { error: z.prettifyError(question.error) });
         return json(200, engine.ask(question.data.text, question.data.previous));
       }
-      if ((path === '/api/look' && req.method === 'POST') || (path === '/api/start' && req.method === 'PUT')) {
+      if ((path === '/api/look' && req.method === 'POST') || (['/api/start', '/api/stop'].includes(path) && req.method === 'PUT')) {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
-        const looking = path === '/api/look', wish = (looking ? lookBody : startBody).safeParse(body);
+        const looking = path === '/api/look', stopping = path === '/api/stop', wish = (looking ? lookBody : stopping ? stopBody : startBody).safeParse(body);
         if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
         const button = engine.starts.get(wish.data.device);
-        if (!button) return json(404, { error: 'WattF mag de vaatwasser niet starten' });
+        if (!button) return json(404, { error: 'WattF mag de vaatwasser niet bedienen' });
         try {
           if (looking) return json(200, await button.look());
-          const { program, at } = startBody.parse(body);
-          await button.start(program, at);
+          if (stopping) await button.stop(stopBody.parse(body).washing);
+          else {
+            const { program, at } = startBody.parse(body);
+            await button.start(program, at);
+          }
           return json(200, engine.state());
         } catch (e) {
           if (e instanceof NotNow) return json(409, { error: e.message });

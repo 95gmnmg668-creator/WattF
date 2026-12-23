@@ -30,7 +30,7 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
   // nothing ever calls these by itself: only a tap on the screen does
   for (const { id, link } of config.devices) if (link?.type === 'hue' && link.control) engine.lamps.set(id, new HueLamps({ host: link.host, key: link.key, log, device: id }));
   for (const { id, link, run } of config.devices) if (link?.type === 'homeconnect' && link.button) engine.starts.set(id, new StartButton({
-    device: id, machine: homeConnectDishwasher(link, tokens), log, hours: run?.hours, cheaper: (h) => engine.dishwasherCheaper(h), clock: () => engine.now(), done: () => void hub.refresh(id)
+    device: id, machine: homeConnectDishwasher(link, tokens), log, hours: run?.hours, cheaper: (h) => engine.dishwasherCheaper(h), clock: () => engine.now(), done: () => void hub.refresh(id), stopped: () => engine.finish?.stopped()
   }));
   // these wait for the setting on the screen, which is off by default
   for (const { id, link } of config.devices) if (link?.type === 'onecta') engine.climate.set(id, new OnectaControl({ device: id, part: link.part, gateway: link.gateway, link, tokens, log, looked: () => hub.refresh(id) }));

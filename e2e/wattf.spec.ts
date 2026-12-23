@@ -330,9 +330,9 @@ test('says what weather is coming, and the date', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Weer' })).toHaveCount(0);
 });
 
-test('starts the dishwasher only after a second tap', async ({ page }) => {
-  let running = false, allowed = false;
-  const started: unknown[] = [], night = { at: Date.now() + 8 * 3_600_000, gain: 0.3 };
+test('starts the dishwasher only after a second tap, and stops it the same way', async ({ page }) => {
+  let running = false, allowed = false, last: object | null = null;
+  const started: unknown[] = [], ended: unknown[] = [], night = { at: Date.now() + 8 * 3_600_000, gain: 0.3 };
   const programs = [
     { id: 'auto', name: 'Auto', extras: ['Extra droog'], dry: true, hours: 2.5, exact: false, later: night },
     { id: 'eco', name: 'Eco', extras: ['Extra droog'], dry: true, hours: 4, exact: true, later: night },
@@ -340,7 +340,7 @@ test('starts the dishwasher only after a second tap', async ({ page }) => {
   ];
   await page.route('**/api/state', async (route) => {
     const response = await route.fetch(), state = await response.json() as { devices: { id: string; report: object }[] };
-    const devices = state.devices.map((d) => (d.id === 'dishwasher' ? { ...d, control: { last: null, start: true }, report: running ? { activity: 'running', program: 'Eco' } : d.report } : d));
+    const devices = state.devices.map((d) => (d.id === 'dishwasher' ? { ...d, control: { last, start: true }, report: last ? { activity: 'finished' } : running ? { activity: 'running', program: 'Eco' } : d.report } : d));
     await route.fulfill({ response, json: { ...state, devices } });
   });
   await page.route('**/api/look', (route) => route.fulfill({ json: allowed ? { obstacle: null, programs, suggested: 'auto', tonight: 'eco', machine: 'Eco' } : { obstacle: 'De deur staat nog open. Doe hem dicht.' } }));
@@ -366,8 +366,17 @@ test('starts the dishwasher only after a second tap', async ({ page }) => {
   await page.getByRole('button', { name: 'Eco', exact: true }).click();
   await page.getByRole('button', { name: 'Start nu' }).click();
   await expect(page.locator('.detail').getByText('Bezig met Eco')).toBeVisible();
-  await expect(page.locator('.start')).toHaveCount(0);
   expect(started).toEqual([{ device: 'dishwasher', program: 'eco', at: null }]);
+  await page.route('**/api/stop', async (route) => { ended.push(route.request().postDataJSON()); last = { id: '1', device: 'dishwasher', action: 'stop', washing: true, by: 'person', at: Date.now(), start: Date.now(), expires: Date.now(), status: 'confirmed' }; await route.fulfill({ json: {} }); });
+  await page.getByRole('button', { name: 'Stop programma' }).click();
+  await expect(page.getByText('Eco stoppen?')).toBeVisible();
+  await page.getByRole('button', { name: 'Toch niet' }).click();
+  expect(ended).toEqual([]);
+  await page.getByRole('button', { name: 'Stop programma' }).click();
+  await page.getByRole('button', { name: 'Ja, stop' }).click();
+  await expect(page.locator('.list').getByText('Gestopt')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Er zit schone vaat in' })).toHaveCount(0);
+  expect(ended).toEqual([{ device: 'dishwasher', washing: true }]);
 });
 
 test('shows a tip about the weather, and leaves it out when someone does not want it', async ({ page }) => {
