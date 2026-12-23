@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
-import { clock, watts } from '../../shared/format.ts';
-import type { Command, Device, Dishes, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
+import { watts } from '../../shared/format.ts';
+import type { Command, Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
 import type { Learn, Wish } from './api.ts';
 import { Climate } from './Climate.tsx';
+import { Learning } from './Learning.tsx';
 import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
 import { details, power, status } from './deviceText.ts';
@@ -16,8 +17,7 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
-  const [id, setId] = useState<string | null>(null);
+export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
   const rename = (roomNames: Record<string, string>) => change({ roomNames: { ...state.settings.roomNames, ...roomNames } });
@@ -26,7 +26,7 @@ export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, re
       <div className="list">
         {state.devices.map((d) => (
           <Fragment key={d.id}>
-            <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => setId(phone && d === selected ? null : d.id)}>
+            <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => open(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
             {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
@@ -46,10 +46,12 @@ export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, re
 
 function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
-  const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} known={device.recognise} act={(action) => learn(device.id, action)} />, now = !!device.recognise?.recording;
+  const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} now={state.now} known={device.recognise} act={(action) => learn(device.id, action)} />, first = !!device.recognise?.result;
+  // nothing else matters then
+  if (device.recognise?.recording) return learning;
   return (
     <>
-      {now && learning}
+      {first && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
       {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
@@ -57,7 +59,7 @@ function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, r
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
-      {!now && learning}
+      {!first && learning}
     </>
   );
 }
@@ -171,31 +173,6 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
       <section>{rooms.map(row)}</section>
       {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder kamer</h2>}<ul>{loose.map(single)}</ul></section>}
       {zones.length > 0 && <section><h2>Zones</h2>{zones.map(row)}</section>}
-    </div>
-  );
-}
-
-const RESULT = {
-  learned: 'Opgenomen. Vanaf nu probeert WattF hem te herkennen.',
-  mixed: 'Opgenomen, maar er ging tegelijk nog iets groots aan. Nog een keer opnemen maakt het zekerder.',
-  nothing: 'Er was te weinig te zien op de meter. Er is niets bewaard.'
-};
-
-/** WattF sees by itself when the appliance goes on, so starting the recording is all someone has to do. */
-function Learning({ name, known, act }: { name: string; known: Recognition; act: (action: Learn) => void }) {
-  const { recording, recordings, result } = known;
-  if (recording) return (
-    <div className="learning" role="status">
-      <p>{recording.begun == null ? `Zet de ${name} aan zoals je altijd doet. WattF ziet zelf wanneer hij begint.` : `WattF kijkt mee sinds ${clock(recording.begun)}. Tik als hij klaar is, of laat het zo. Dan stopt het vanzelf.`}</p>
-      {recording.begun != null && <button type="button" onClick={() => act('finish')}>Hij is klaar</button>}
-      <button type="button" className="second" onClick={() => act('cancel')}>Stop zonder bewaren</button>
-    </div>
-  );
-  return (
-    <div className="learning">
-      <p role="status">{result ? RESULT[result] : recordings ? `WattF herkent de ${name} aan ${recordings === 1 ? 'één opname' : `${recordings} opnames`}. Het blijft een schatting.` : `WattF kan de ${name} leren herkennen aan het verbruik op de meter.`}</p>
-      <button type="button" onClick={() => act('start')}>{recordings ? 'Neem nog een beurt op' : 'Neem een beurt op'}</button>
-      {recordings > 0 && <button type="button" className="second" onClick={() => act('forget')}>Vergeet de opnames</button>}
     </div>
   );
 }

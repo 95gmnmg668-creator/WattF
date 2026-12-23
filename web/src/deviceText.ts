@@ -32,7 +32,7 @@ const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', '
 
 export function status(d: Device): string {
   const guess = d.recognise?.guess;
-  if (d.recognise?.recording) return 'Wordt opgenomen';
+  if (d.recognise?.recording) return 'Neemt op';
   if (guess) return `${guess.likely ? 'Waarschijnlijk' : 'Misschien'} ${guess.busy ? 'bezig' : 'gedraaid'}`;
   if (d.availability === 'unlinked') return 'Niet gekoppeld';
   if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';

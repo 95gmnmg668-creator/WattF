@@ -16,7 +16,7 @@ const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...st
 
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
 const codeBody = z.object({ code: z.string().max(20) }).strict();
-const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'cancel', 'forget']) }).strict();
+const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget']) }).strict();
 const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);

@@ -17,7 +17,8 @@ const SCREENS = [
 
 export function App() {
   const { state, lost, locked, change, example, answer, dishes, learn, lamp, climate, tvOff, refresh } = useWattf();
-  const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu');
+  const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu'), [device, open] = useState<string | null>(null);
+  const recording = state?.devices.find((d) => d.recognise?.recording);
 
   // the background shows the weather of the hour under someone's finger
   const [seen, setSeen] = useState<number | null>(null);
@@ -30,15 +31,16 @@ export function App() {
         {moment && screen === 'nu' && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
-            <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => setScreen(s.id)}>
+            <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => { if (s.id !== screen) open(null); setScreen(s.id); }}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d={s.icon} /></svg>{s.label}
             </button>
           ))}
+          {recording && <button type="button" className="recording" aria-label={`WattF neemt de ${recording.name.toLowerCase()} op`} onClick={() => { setScreen('apparaten'); open(recording.id); }}><i aria-hidden="true" />Neemt op</button>}
         </nav>
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} dishes={dishes} refresh={refresh} />
-          : screen === 'apparaten' ? <Devices state={state} change={change} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} />}
       </main>

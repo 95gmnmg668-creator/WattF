@@ -4,13 +4,16 @@ De P1-meter ziet het totaal en niet welk apparaat het is. Een wasmachine, droger
 
 ## Een beurt opnemen
 
-1. Kies een moment waarop verder weinig groots aangaat. In het donker is het beste, want dan verandert er niets door de zon.
-2. Open bij *Apparaten* een apparaat zonder koppeling, zoals de droger, wasmachine of oven, en tik op **Neem een beurt op**.
-3. Zet het apparaat aan zoals je altijd doet, en blijf in de buurt zoals bij elke beurt.
+1. Open bij *Apparaten* een apparaat zonder koppeling, zoals de droger, wasmachine of oven, en tik op **Neem een beurt op**.
+2. Zet het apparaat aan zoals je altijd doet, en blijf in de buurt zoals bij elke beurt.
+3. Laat andere grote apparaten uit tot er *Alles mag weer aan* staat. Dat is 7 minuten nadat WattF het apparaat zag beginnen.
+4. Staat er *Genoeg gezien*, dan kun je stoppen en bewaren. Dat is na 20 minuten, en bij een wasmachine of vaatwasser na 40 minuten.
 
-WattF ziet zelf wanneer het begint. Tik op **Hij is klaar**, of laat het zo: 1,5 uur na het laatste verwarmen stopt de opname vanzelf. Tik je zelf, dan weet WattF ook hoe lang een beurt duurt en kan het later schatten wanneer hij klaar is. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF op de Mac draait. De Mac mag niet in slaap vallen.
+Het scherm laat live zien hoeveel watt het hele huis gebruikt, met de piek, en wat daarvan het apparaat is. Op elk scherm staat *Neemt op* zolang het duurt.
 
-Ging er tegelijk iets anders groots aan, dan zegt WattF dat. Een nieuwe, schone opname vervangt dan de oude.
+Laat je het zo, dan stopt de opname 1,5 uur na het laatste verwarmen vanzelf. Is het apparaat zelf ook klaar als je stopt, dan weet WattF hoe lang een beurt duurt en kan het later schatten wanneer hij klaar is. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF op de Mac draait. De Mac mag niet in slaap vallen.
+
+Ging er in de eerste minuten nog iets groots aan, dan zegt WattF dat. Een nieuwe, schone opname vervangt dan de oude. In het donker opnemen is het beste, want dan verandert er niets door de zon.
 
 Opnames staan in `data/meter/recognise` op je Mac. **Vergeet de opnames** wist ze.
 
@@ -32,7 +35,7 @@ Getest op openbare metingen van echte apparaten uit [tracebase](https://github.c
 |---|---:|---:|
 | Droger, meter per fase | 97% | 99% |
 | Vaatwasser, meter per fase | 97% | 94% |
-| Wasmachine, meter per fase | 80% | 85% |
+| Wasmachine, meter per fase | 80% | 84% |
 | Oven (verzonnen), meter per fase | 99% | 88% |
 | Droger, alleen totaal | 94% | 97% |
 | Vaatwasser, alleen totaal | 83% | 83% |
@@ -43,7 +46,17 @@ Met twee opnames van de wasmachine, het liefst van twee verschillende programma'
 
 Is de vaatwasser gekoppeld en doet die dus niet mee, dan klopte "waarschijnlijk" bij de andere apparaten iets minder vaak: per fase 82% bij de wasmachine, 98% bij de droger en 85% bij de oven. Soms wordt de vaatwasser dan voor een ander apparaat aangezien.
 
-Zelf narekenen: `node research/recognise.ts <map van tracebase>`.
+Hoe een opname verloopt maakt zo veel uit, per fase:
+
+| Opname | Droger | Vaatwasser | Wasmachine |
+|---|---:|---:|---:|
+| De hele beurt, verder niets aan | 97% | 97% | 80% |
+| Na 7 minuten gaan er andere apparaten aan | 97% | 94% | 79% |
+| Er gaat van alles aan, ook in het begin | 88% | 91% | 74% |
+| Gestopt na 20 minuten | 97% | 90% | 75% |
+| Gestopt na 40 minuten | 97% | 93% | 79% |
+
+Zelf narekenen: `node research/recognise.ts <map van tracebase>`. Bovenin dat bestand staat hoe je de andere opnames kiest.
 
 Wat deze cijfers niet zeggen:
 

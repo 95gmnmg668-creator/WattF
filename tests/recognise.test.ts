@@ -96,7 +96,7 @@ it('takes an appliance with a name of its own', () => {
 
 it('ends a recording by itself and knows the appliance the next time', () => {
   const r = taught();
-  expect(r.status('dryer')).toEqual({ recordings: 1, recording: null, result: 'learned' });
+  expect(r.status('dryer')).toMatchObject({ recordings: 1, recording: null, result: 'learned' });
   expect(watch(r, [{ name: 'dryer', phase: 2, at: 10 }], [5, 25, 55])).toEqual(['', 'dryer', 'dryer']);
 });
 
@@ -124,10 +124,36 @@ it('does not learn or recognise a linked appliance, also when it was recorded be
 
 it('says so when something else big was on during a recording, and prefers a clean one', () => {
   const r = new Recogniser(folder(), devices);
-  learn(r, 'dryer', 2, [{ name: 'washer', phase: 1, at: 30 }]);
+  learn(r, 'dryer', 2, [{ name: 'washer', phase: 1, at: 4 }]);
   expect(r.status('dryer')).toMatchObject({ recordings: 1, result: 'mixed' });
   learn(r, 'dryer', 2);
   expect(r.status('dryer')).toMatchObject({ recordings: 1, result: 'learned' });
+});
+
+it('shows during a recording what it sees, and when other things may come on', () => {
+  const r = new Recogniser(folder(), devices), seen = new Map<number, ReturnType<Recogniser['status']>['recording']>();
+  let highest = 0;
+  r.start('dryer');
+  for (const x of meter([{ name: 'kettle', phase: 0, at: 2 }, { name: 'dryer', phase: 2, at: 8 }, { name: 'washer', phase: 1, at: 20 }], 32)) {
+    r.add(x.at, x.watts);
+    if (x.at <= clock + 30 * MINUTE) highest = Math.max(highest, x.watts.reduce((a, b) => a + b, 0));
+    seen.set((x.at - clock) / MINUTE, r.status('dryer').recording);
+  }
+  // a kettle is on too shortly to be the dryer
+  expect(seen.get(1)).toMatchObject({ stage: 'waiting', begun: null, watts: null, heats: [] });
+  expect(seen.get(7)).toMatchObject({ stage: 'waiting', begun: null });
+  expect(seen.get(11)).toMatchObject({ stage: 'alone', heating: true, doubt: false });
+  expect((seen.get(11)!.begun! - clock) / MINUTE).toBeCloseTo(8, 0);
+  expect(seen.get(16)).toMatchObject({ stage: 'free' });
+  expect(seen.get(30)).toMatchObject({ stage: 'enough', doubt: false });
+  const { line, heats } = seen.get(30)!;
+  expect(line.length).toBeLessThanOrEqual(150);
+  expect(Math.max(...line.map((p) => p.watts))).toBe(highest);
+  expect(heats).toHaveLength(1);
+  // stopped halfway, and still good enough for the next time
+  expect(r.stop('dryer')).toBe(true);
+  expect(r.status('dryer')).toMatchObject({ recordings: 1, recording: null, result: 'learned', last: { heats: [{}] } });
+  expect(watch(r, [{ name: 'dryer', phase: 2, at: 10 }], [5, 25])).toEqual(['', 'dryer']);
 });
 
 it('keeps nothing when nothing went on, and stops waiting', () => {
@@ -135,7 +161,7 @@ it('keeps nothing when nothing went on, and stops waiting', () => {
   r.start('washer');
   expect(r.start('dryer')).toBe(false);
   for (const x of meter([], 50)) r.add(x.at, x.watts);
-  expect(r.status('washer')).toEqual({ recordings: 0, recording: null, result: 'nothing' });
+  expect(r.status('washer')).toEqual({ recordings: 0, recording: null, result: 'nothing', last: null });
   expect(readdirSync(dir)).toEqual([]);
 });
 
@@ -166,7 +192,7 @@ it('shows the estimate in the meter mode, and goes on reading for a recording wh
   expect((await learnt({ device: 'dryer', action: 'explode' })).status).toBe(400);
   expect(home.requests).toEqual([]);
   const state = await (await learnt({ device: 'dryer', action: 'start' })).json() as { devices: { id: string; recognise?: object }[] };
-  expect(state.devices.find((d) => d.id === 'dryer')!.recognise).toEqual({ recordings: 0, guess: null, recording: { begun: null }, result: null });
+  expect(state.devices.find((d) => d.id === 'dryer')!.recognise).toMatchObject({ recordings: 0, guess: null, recording: { begun: null, stage: 'waiting' }, result: null });
   await expect.poll(() => home.requests.length, { timeout: 4000 }).toBeGreaterThan(0);
   expect((await learnt({ device: 'dryer', action: 'cancel' })).status).toBe(200);
   server.close();

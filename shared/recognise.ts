@@ -96,7 +96,8 @@ export class Blocks {
 }
 
 /**
- * One recorded run: the blocks in order, in minutes from the first one. `mixed`: something else big was on as well.
+ * One recorded run: the blocks in order, in minutes from the first one. `mixed`: something else big came on so soon that
+ * nobody knows for sure which of the two it is.
  * `cycle` is for an oven: after warming up it switches on and off all the time, as often as someone bakes long. Then
  * `blocks` holds the warming up only, and the cycle how long and how often it is on, in minutes.
  */
@@ -132,6 +133,18 @@ function cycleAfter(first: Block, blocks: Block[]) {
   return every > 12 * MINUTE ? null : { own, watts: middle(own.map((b) => b.watts)), on: middle(own.map((b) => b.end! - b.start)) / MINUTE, every: every / MINUTE };
 }
 
+/** Once an appliance has been on this long WattF knows which one it is, and then other things may come on as well. */
+export const ALONE = 7 * MINUTE;
+
+/** The blocks of the appliance that is being recorded, as far as anyone can tell now. Something that is on only shortly is not it. */
+export function ownBlocks(blocks: Block[], now: number): Block[] {
+  const all = joined(blocks).filter((b) => (b.end ?? now) - b.start >= MINUTE / 2), long = (b: Block) => (b.end ?? now) - b.start;
+  const main = all.find((b) => long(b) >= 5 * MINUTE) ?? all.find((b) => long(b) >= 2 * MINUTE && cycleAfter(b, blocks)) ?? all.find((b) => b.end == null);
+  if (!main) return [];
+  const cycle = cycleAfter(main, blocks);
+  return [main, ...(cycle ? cycle.own : all.filter((b) => b !== main && b.start > main.start && b.phase === main.phase && similar(b.watts, main.watts) < 0.15))];
+}
+
 /** Makes a profile from the blocks of one recording. null when nothing stood out enough to be recognised later. */
 export function profileOf(blocks: Block[], phases: number, until: number): Profile | null {
   const long = joined(blocks).map((b) => ({ ...b, minutes: ((b.end ?? until) - b.start) / MINUTE })).filter((b) => b.minutes >= 1);
@@ -140,10 +153,10 @@ export function profileOf(blocks: Block[], phases: number, until: number): Profi
   if (!main) return null;
   const cycle = cycleAfter(main, blocks);
   if (cycle) {
-    const strange = long.some((b) => b.minutes >= 5 && b.start !== main.start);
+    const strange = long.some((b) => b.minutes >= 5 && b.start !== main.start && b.start < main.start + ALONE);
     return { phase: main.phase, phases, rise: main.rise, watts: main.watts, blocks: [{ from: 0, minutes: main.minutes }], mixed: strange, cycle: { watts: cycle.watts, on: cycle.on, every: cycle.every } };
   }
-  const own = long.filter((b) => b.phase === main.phase && similar(b.watts, main.watts) < 0.15), mixed = long.some((b) => !own.includes(b) && b.minutes >= 5);
+  const own = long.filter((b) => b.phase === main.phase && similar(b.watts, main.watts) < 0.15), mixed = long.some((b) => !own.includes(b) && b.minutes >= 5 && b.start < main.start + ALONE);
   return { phase: main.phase, phases, rise: main.rise, watts: main.watts, blocks: own.map((b) => ({ from: (b.start - own[0]!.start) / MINUTE, minutes: b.minutes })), mixed };
 }
 

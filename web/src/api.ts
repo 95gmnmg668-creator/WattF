@@ -4,7 +4,7 @@ import { Locked } from './access.ts';
 import { request } from './source.ts';
 
 export type Wish = { on: boolean } | { target: number };
-export type Learn = 'start' | 'finish' | 'cancel' | 'forget';
+export type Learn = 'start' | 'finish' | 'stop' | 'cancel' | 'forget';
 
 const EVERY = 5000;
 
