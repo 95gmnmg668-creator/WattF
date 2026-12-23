@@ -4,6 +4,7 @@ import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketS
 import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { showerTip } from '../shared/shower.ts';
+import { weatherNotes } from '../shared/outside.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
@@ -377,10 +378,11 @@ export class Engine {
       // without a price nobody knows, and at night it only starts for someone who wants that
       return !advice.length || (!settings.dishwasherNight && (hour < 7 || hour >= 23)) ? null : now;
     };
+    const outlook = this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR);
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
-      prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
+      prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
       agenda: this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [],

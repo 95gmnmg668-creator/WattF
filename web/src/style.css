@@ -61,6 +61,7 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 @media (prefers-reduced-motion: no-preference) {
   .sky { transition: background-color 0.9s ease; }
   .scene :not(.specks *) { transition: fill 0.9s ease, stroke 0.9s ease; }
+  .scene .bends { transition: transform 0.9s ease; }
   .scene .specks { transition: opacity 0.9s ease; }
   .scene :is(.sun, .moon) { transition: transform 0.9s ease-out, opacity 0.9s ease, fill 0.9s ease; }
   .layer { transition: opacity 0.9s ease, fill 0.9s ease; }
@@ -94,6 +95,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dial .time { font-size: 23px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
 .dial .span { font-size: 19px; }
+.dial .date { font-size: 18px; fill: rgb(255 255 255 / 0.8); }
 .dial .legend { font-size: 18px; font-variant-numeric: tabular-nums; }
 .dial :is(.track, .use) { fill: none; stroke: rgb(255 255 255 / 0.12); stroke-width: 12; }
 .dial .use { stroke: #7cc8ff; stroke-linecap: round; }
@@ -102,6 +104,10 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .advice h1 { font-size: 2.125rem; line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
 .peak { display: flex; align-items: center; gap: 0.625rem; font-size: 1.125rem; font-weight: 600; }
 .peak .next { height: 2.75rem; min-height: 44px; margin: -0.625rem -0.5rem -0.625rem auto; padding: 0 0.5rem; display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 500; white-space: nowrap; }
+.outside { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.375rem; font-size: 1.125rem; font-weight: 500; }
+.outside li { display: flex; align-items: center; gap: 0.625rem; }
+.outside svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.outside .severe { font-weight: 700; color: #ffd23f; }
 .gain { margin-top: -0.625rem; }
 .next svg { height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .peak span { flex: none; width: 0.875rem; height: 0.875rem; border-radius: 50%; }

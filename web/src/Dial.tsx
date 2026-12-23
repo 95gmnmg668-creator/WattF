@@ -1,8 +1,9 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { bandOf, colorOf, sizeOf } from '../../shared/bands.ts';
+import { rainOf } from '../../shared/outside.ts';
 import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
-import { capital, clock, euro, watts } from '../../shared/format.ts';
+import { capital, clock, dayOf, euro, watts } from '../../shared/format.ts';
 import { House, lightsAt, type Bubble } from './House.tsx';
 import { Moon } from './Moon.tsx';
 import { coverOf, isWet, momentAt } from './Sky.tsx';
@@ -32,7 +33,7 @@ function ring(a: number, z: number, size: number): string {
 }
 
 function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
-  const { code, isDay } = weather, cover = coverOf(weather), wet = isWet(code), snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
+  const { code, isDay } = weather, cover = coverOf(weather), wet = isWet(code), falls = rainOf(weather), snow = (code >= 71 && code <= 77) || code === 85 || code === 86;
   if (code === 45 || code === 48) return <path d="M-18 -10h28M-10 0h28M-18 10h28" stroke="#fff" strokeWidth="5" strokeLinecap="round" />;
   const light = (r: number) => (isDay ? <circle r={r} fill="#ffd23f" /> : <Moon date={date} r={r} />);
   if (cover < 0.15) return light(17);
@@ -41,7 +42,7 @@ function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
   return (
     <g transform={wet || snow ? 'translate(0 -6)' : undefined}>
       <path d="M-14 14a10 10 0 0 1-1-20 14 14 0 0 1 27-2 11 11 0 0 1 2 22z" fill="#fff" />
-      {wet && <path d="M-8 20l-3 8M2 20l-3 8M12 20l-3 8" stroke="#fff" strokeWidth="3.500" strokeLinecap="round" />}
+      {wet && <path d={falls === 'drizzle' ? 'M-9 22h.01M1 22h.01M11 22h.01' : falls === 'heavy' ? 'M-11 19l-4 11M-3 19l-4 11M5 19l-4 11M13 19l-4 11' : 'M-8 20l-3 8M2 20l-3 8M12 20l-3 8'} stroke="#fff" strokeWidth="3.500" strokeLinecap="round" />}
       {snow && <path d="M-9 24h.01M1 24h.01M11 24h.01" stroke="#fff" strokeWidth="6" strokeLinecap="round" />}
     </g>
   );
@@ -139,7 +140,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} labels={labels} />
-      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
+      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${dayOf(now)}, ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
         {weather && <g className="outside" transform={later ? 'translate(192 181) scale(0.8)' : 'translate(224 177) scale(0.92)'} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
         <text x={!weather ? 270 : later ? 289 : 306} y="187" className={later ? 'time span' : 'time'}>{time}</text>
         {passed.map((s) => {
@@ -170,6 +171,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         {cost != null && <text x="270" y="303">{later ? 'per uur, geschat' : 'per uur'}</text>}
         {/* each ring with its own colour and name */}
         {rate && <text x="270" y="332" className="legend rate"><tspan fill={colorOf(tariff.buy)}>●</tspan> {tariff.known ? `Tarief ${rate}` : capital(rate)}</text>}
+        <text x="270" y="386" className="date">{dayOf(at)}</text>
         <text x="280" y="357" className="legend">{usage}</text>
         <g className="sign" transform={`translate(${265 - usage.length * 4.85} 350.5)`}><Bolt r={9} /></g>
       </svg>
