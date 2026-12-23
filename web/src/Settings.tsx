@@ -23,7 +23,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
         </Row>
       )}
       {!demo?.day && places.names().length === 0 && (
-        <Row name="Weer van" note="Kies een stad bij jou in de buurt.">
+        <Row name="Weer van" note="Kies een stad bij jou in de buurt. Meldingen over het weer zijn een verwachting, geen officiële waarschuwing.">
           <select aria-label="Weer van" value={s.place ?? ''} onChange={(e) => change({ place: e.target.value || null })}>
             <option value="">Midden van Nederland</option>
             {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}
@@ -57,7 +57,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
       {state.devices.some((d) => d.kind === 'dishwasher' && !d.simulated && d.availability !== 'unlinked') && (
-        <Row name="Wie ruimt de vaatwasser uit?" note="Staat bij de melding op Nu. De naam blijft op je eigen computer. Leeg laten mag.">
+        <Row name="Wie ruimt de vaatwasser uit?" note="Staat bij de melding op Nu, en krijgt een compliment na het uitruimen. De naam blijft op je eigen computer. Leeg laten mag.">
           <Name label="Wie ruimt de vaatwasser uit?" value={s.unloader} save={(unloader) => change({ unloader })} />
         </Row>
       )}

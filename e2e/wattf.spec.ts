@@ -312,9 +312,18 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
     await expect(page.getByRole('status')).toContainText('Schone vaat voor Robin');
     await expect(page.getByRole('status')).toContainText('Al 4 uur');
     await page.getByRole('button', { name: 'Uitgeruimd' }).click();
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('status')).toContainText('Lekker bezig, Robin.');
+    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 9000 });
   }
   expect(taps.map((t) => t.action)).toEqual(['seen', 'emptied', 'seen', 'emptied']);
+});
+
+test('says what weather is coming, and the date', async ({ page }) => {
+  await day(page, 'Regen');
+  await expect(page.getByRole('list', { name: 'Weer' }).getByRole('listitem')).toHaveText(['Zware windstoten verwacht vanaf 19:00', 'Regen tot 17:00']);
+  await expect(page.locator('.dial .date')).toHaveText(/^(ma|di|wo|do|vr|za|zo) \d+ [a-z]+$/);
+  await day(page, 'Veel zon');
+  await expect(page.getByRole('list', { name: 'Weer' })).toHaveCount(0);
 });
 
 test('starts the dishwasher only after a second tap', async ({ page }) => {
