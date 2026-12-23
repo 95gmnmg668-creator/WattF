@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
 import { aircoMode, chosen, spot, type Shortcut } from '../../shared/shortcuts.ts';
-import { clock } from '../../shared/format.ts';
-import type { Command, Report, State } from '../../shared/types.ts';
+import { clock, list } from '../../shared/format.ts';
+import type { Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
 import { asks } from './Climate.tsx';
 import { look } from './Downstairs.tsx';
@@ -26,28 +26,55 @@ const DOUBLE = 500;
 /** How long it stays visible that something did not work. */
 const FAILED = 3 * 60_000;
 const START_WAITS = 2 * 60_000;
+/** From here on a press is a long one. */
+const LONG = 450;
 
 /** Not with a colon, that would look like a time of day. */
 const left = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}u${String(minutes % 60).padStart(2, '0')}`);
 
 const wrong = (c: Command | null | undefined, now: number) => (c && (c.status === 'failed' || c.status === 'expired') && now - c.at < FAILED ? c : null);
 
-interface Tell { say: (text: string | null) => void; open: (device: string) => void }
+interface Tell { say: (text: string | null) => void; open: (device: string) => void; /** Whether someone pressed this circle for long, to see more. */ more: boolean; show: (more: boolean) => void }
 
-function Circle({ kind, label, on, busy = false, able = true, word, tap, state }: { kind: Shortcut['kind']; label: string; /** null when it is no switch. */ on: boolean | null; busy?: boolean; able?: boolean; word?: string; tap: () => void; /** For the colour of the circle. */ state?: string }) {
+function Circle({ kind, label, on, busy = false, able = true, word, tap, hold, state }: { /** A long press, or the menu key. */ hold?: () => void; kind: Shortcut['kind']; label: string; /** null when it is no switch. */ on: boolean | null; busy?: boolean; able?: boolean; word?: string; tap: () => void; /** For the colour of the circle. */ state?: string }) {
+  const press = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean }>({ long: false }), lift = () => clearTimeout(press.current.timer);
+  // Android has its own event for a long press, so whichever comes first counts
+  const held = () => { lift(); if (press.current.long) return; press.current.long = true; hold?.(); };
+  const down = (e: React.PointerEvent) => { lift(); press.current = { long: false, ...(hold && e.button === 0 && { timer: setTimeout(held, LONG) }) }; };
+  const menu = (e: React.MouseEvent) => { if (!hold) return; e.preventDefault(); held(); };
+  // letting go after a long press is not a tap
+  const click = () => { lift(); const { long } = press.current; press.current.long = false; if (!long && !busy) tap(); };
   return (
-    <button type="button" {...(on != null && { role: 'switch', 'aria-checked': on })} aria-label={label} aria-busy={busy} aria-disabled={busy || undefined} disabled={!able && !busy} data-state={state ?? (on ? 'on' : undefined)} onClick={() => { if (!busy) tap(); }}>
+    <button type="button" {...(on != null && { role: 'switch', 'aria-checked': on })} aria-label={label} aria-busy={busy} aria-disabled={busy || undefined} disabled={!able && !busy} data-state={state ?? (on ? 'on' : undefined)}
+      onPointerDown={down} onPointerUp={lift} onPointerLeave={lift} onPointerCancel={lift} onContextMenu={menu} onClick={click}>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d={ICONS[kind]} /></svg>{word && <small aria-hidden="true">{word}</small>}
     </button>
   );
 }
 
-function LampsCircle({ of: { device, kind, name }, state, set, open }: { of: Shortcut; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> } & Tell) {
+/** The other rooms and zones, each with one tap on or off. */
+function Rooms({ device, state, set }: { device: Shortcut['device']; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> }) {
+  const [tapped, setTapped] = useState<Record<string, boolean>>({}), { report: { lamps = [], groups = [] }, control } = device, last = control!.last;
+  const several = (g: LampGroup) => g.type === 'zone' && !g.downstairs;
+  return (
+    <div className="more" role="group" aria-label="Andere lampen">
+      {[...groups.filter(several), ...groups.filter((g) => g.type === 'room')].map((g) => {
+        const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.some((l) => l.on), id = own.length === 1 ? own[0]!.id : g.id;
+        const wish = tapped[id] ?? (last?.part === id && waits(last, state.now) ? last.action === 'on' : null);
+        const tap = async () => { if (wish != null) return; setTapped((t) => ({ ...t, [id]: !lit })); await set(device.id, id, !lit); setTapped((t) => Object.fromEntries(Object.entries(t).filter(([x]) => x !== id))); };
+        return <button key={g.id} type="button" role="switch" aria-checked={wish ?? lit} aria-busy={wish != null} aria-disabled={wish != null || undefined} disabled={wish == null && (!able.length || device.availability !== 'live')} data-state={(wish ?? lit) ? 'on' : undefined} onClick={() => void tap()}>{g.name}</button>;
+      })}
+    </div>
+  );
+}
+
+function LampsCircle({ of: { device, kind, name }, state, set, open, more, show }: { of: Shortcut; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> } & Tell) {
   const [tapped, setTapped] = useState<boolean | null>(null), { rooms, able, lit } = look(device, state.settings.downstairs), last = device.control!.last;
-  if (!rooms) return <Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} />;
+  const hold = () => show(!more), others = more && <Rooms device={device} state={state} set={set} />;
+  if (!rooms) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} hold={hold} />{others}</>;
   const wish = tapped ?? (last?.part === DOWNSTAIRS && waits(last, state.now) ? last.action === 'on' : null);
   const tap = async () => { const to = !lit; setTapped(to); await set(device.id, DOWNSTAIRS, to); setTapped(null); };
-  return <Circle kind={kind} label={name} on={wish ?? lit > 0} busy={wish != null} able={able && device.availability === 'live'} tap={() => void tap()} />;
+  return <><Circle kind={kind} label={name} on={wish ?? lit > 0} busy={wish != null} able={able && device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
 }
 
 function AircoCircle({ of: { device, kind, name }, state, several, set }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
@@ -58,9 +85,9 @@ function AircoCircle({ of: { device, kind, name }, state, several, set }: { of: 
   return <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={wish != null || !!pending} able={device.availability === 'live' && (activity === 'on' || activity === 'off')} word={several ? spot(name) : word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void tap()} />;
 }
 
-/** Two taps start Auto with extra dry. The first one asks the machine whether that is possible, and starts nothing. */
-function DishwasherCircle({ of: { device, kind, name }, state, say, open, refresh }: { of: Shortcut; state: State; refresh: () => void } & Tell) {
-  const [ready, setReady] = useState<{ program: string; at: number } | null>(null), [busy, setBusy] = useState(false), { report: { activity, startsAt, minutesLeft }, control } = device, last = control!.last;
+/** Two taps start Auto with extra dry. The first one asks the machine whether that is possible, and starts nothing. After a long press the other programs stand there, and those take two taps as well. */
+function DishwasherCircle({ of: { device, kind, name }, state, say, open, more, show, refresh }: { of: Shortcut; state: State; refresh: () => void } & Tell) {
+  const [ready, setReady] = useState<{ program: string; at: number } | null>(null), [busy, setBusy] = useState(false), [programs, setPrograms] = useState<StartProgram[]>([]), { report: { activity, startsAt, minutesLeft }, control } = device, last = control!.last;
   useEffect(() => {
     if (!ready) return;
     const forget = setTimeout(() => { setReady(null); say(null); }, ARMED);
@@ -69,42 +96,80 @@ function DishwasherCircle({ of: { device, kind, name }, state, say, open, refres
   const runs = activity === 'running', later = activity === 'ready';
   if (runs || later) return <Circle kind={kind} label={`${name} ${runs ? 'loopt' : 'start later'}, open`} on={null} state="on" word={runs ? (minutesLeft ? left(minutesLeft) : 'loopt') : startsAt ? clock(startsAt) : 'later'} tap={() => open(device.id)} />;
   const sent = (last?.action === 'start' && (last.status === 'requested' || last.status === 'sent') && state.now - last.at < START_WAITS) || stops(last, state.now);
-  const see = async () => {
+  const full = state.finish ? 'Er zit nog schone vaat in. ' : '';
+  const ask = async () => {
     setBusy(true); say(null);
     const found = await lookAt(device.id);
     setBusy(false);
-    if (typeof found === 'string') return say(found);
-    if (found.obstacle != null) return say(found.obstacle);
+    if (typeof found === 'string') say(found);
+    else if (found.obstacle != null) say(found.obstacle);
+    else return found;
+    return null;
+  };
+  const hold = async () => {
+    if (busy || sent) return;
+    setReady(null); say(null);
+    if (more) return show(false);
+    const found = await ask();
+    if (!found) return;
+    setPrograms(found.programs); show(true);
+  };
+  const choose = ({ id, name, extras }: StartProgram, at: number) => {
+    setReady({ program: id, at });
+    say(`${full}Tik nog eens op ${name} om te starten${extras.length ? `, met ${list(extras)}` : ''}.`);
+  };
+  const see = async () => {
+    show(false);
+    const found = await ask();
+    if (!found) return;
     if (!found.quick) return say('Auto met Extra droog kan nu niet. Kies een programma bij Apparaten.');
     setReady({ program: found.quick, at: Date.now() });
-    say(`${state.finish ? 'Er zit nog schone vaat in. ' : ''}Tik nog eens voor Auto met Extra droog.`);
+    say(`${full}Tik nog eens voor Auto met Extra droog.`);
   };
   const start = async ({ program, at }: { program: string; at: number }) => {
     if (Date.now() - at < DOUBLE) return;
     setReady(null); setBusy(true); say(null);
     say(await confirmStart(device.id, program, null));
-    setBusy(false);
+    setBusy(false); show(false);
     refresh();
   };
-  return <Circle kind={kind} label={ready ? `Start ${name.toLowerCase()} op Auto met Extra droog` : name} on={null} busy={busy || sent} able={device.availability === 'live'} state={ready ? 'asks' : undefined} word={ready ? 'start?' : undefined} tap={() => void (ready ? start(ready) : see())} />;
+  const quick = more ? null : ready;
+  return (
+    <>
+      <Circle kind={kind} label={quick ? `Start ${name.toLowerCase()} op Auto met Extra droog` : name} on={null} busy={busy || sent} able={device.availability === 'live'} state={quick ? 'asks' : undefined} word={quick ? 'start?' : undefined} tap={() => void (quick ? start(quick) : see())} hold={() => void hold()} />
+      {more && !sent && (
+        <div className="more" role="group" aria-label="Programma’s">
+          {programs.map((p) => { const asks = ready != null && ready.program === p.id; return <button key={p.id} type="button" disabled={busy} data-state={asks ? 'on' : undefined} onClick={() => { if (asks) void start(ready); else choose(p, Date.now()); }}>{asks ? `Start ${p.name}?` : p.name}</button>; })}
+        </div>
+      )}
+    </>
+  );
 }
 
 /** The round buttons on the first screen, for what someone does every day. On a narrow screen they wait behind three dots, so that the drawing stays free. */
 export function Shortcuts({ state, lamp, climate, open, refresh }: { state: State; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; open: (device: string) => void; refresh: () => void }) {
-  const [said, say] = useState<string | null>(null), [closed, close] = useState<string | null>(null), [unfolded, unfold] = useState(false), narrow = useUpright(), shown = chosen(state.devices, state.settings, state.now);
+  const [said, say] = useState<string | null>(null), [closed, close] = useState<string | null>(null), [unfolded, unfold] = useState(false), [more, setMore] = useState<string | null>(null), narrow = useUpright(), shown = chosen(state.devices, state.settings, state.now);
   useEffect(() => {
     if (!said) return;
     const forget = setTimeout(() => say(null), ARMED);
     return () => clearTimeout(forget);
   }, [said]);
+  const all = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const away = (e: PointerEvent) => { if (!all.current?.contains(e.target as Node)) setMore(null); }, key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(null); };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key); };
+  }, [more]);
   if (!shown.length) return null;
-  const failed = shown.map(({ kind, device }) => wrong(kind === 'lamps' ? device.control!.failed?.find((c) => c.part === DOWNSTAIRS) : device.control!.last, state.now)).find((c) => c && c.id !== closed);
+  const failed = shown.map(({ kind, device }) => wrong(kind === 'lamps' ? device.control!.failed?.find((c) => c.part === DOWNSTAIRS || more === DOWNSTAIRS) : device.control!.last, state.now)).find((c) => c && c.id !== closed);
   const text = said ?? (failed ? `Niet gelukt. ${failed.reason}.` : null);
   return (
-    <div className="shortcuts">
-      {narrow && <button type="button" className="dots" aria-label="Snel bedienen" aria-expanded={unfolded} onClick={() => { unfold(!unfolded); say(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></button>}
+    <div className="shortcuts" ref={all}>
+      {narrow && <button type="button" className="dots" aria-label="Snel bedienen" aria-expanded={unfolded} onClick={() => { unfold(!unfolded); setMore(null); say(null); }}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></button>}
       {(!narrow || unfolded) && <div className="circles" role="group" aria-label="Snel bedienen">{shown.map((s) => {
-        const tell = { of: s, state, say, open };
+        const tell = { of: s, state, say, open, more: more === s.id, show: (on: boolean) => setMore((m) => (on ? s.id : m === s.id ? null : m)) };
         return s.kind === 'lamps' ? <LampsCircle key={s.id} {...tell} set={lamp} /> : s.kind === 'airco' ? <AircoCircle key={s.id} {...tell} several={shown.filter((x) => x.kind === 'airco').length > 1} set={climate} /> : <DishwasherCircle key={s.id} {...tell} refresh={refresh} />;
       })}</div>}
       <div role="status">{text && <p onClick={() => { if (said) say(null); else if (failed) close(failed.id); }}>{text}</p>}</div>
