@@ -9,7 +9,7 @@ import LGTV from 'lgtv2';
 import { z } from 'zod';
 import type { Report } from '../shared/types.ts';
 import { baseUrl, localJson } from './adapters/http.ts';
-import { tokenSchema } from './adapters/homeconnect.ts';
+import { tokenSchema } from './adapters/homeconnect-session.ts';
 import { createAdapter } from './adapters/index.ts';
 import { DATA_DIR, parseConfig, type DeviceConfig, type Link } from './config.ts';
 import { problemIn } from './problem.ts';
@@ -31,17 +31,16 @@ export async function pairHue(host: string, tries = 30, pause = 2000): Promise<s
   throw new Error('de knop is niet op tijd ingedrukt');
 }
 
-/** Home Connect login with a code, so no password ever reaches WattF. */
-export async function pairHomeConnect(clientId: string, tokens: TokenStore, base = 'https://api.home-connect.com') {
+/** Home Connect login with a code, so no password ever reaches WattF. Without `control` it only asks the right to look, not to start programs. */
+export async function pairHomeConnect(clientId: string, tokens: TokenStore, base = 'https://api.home-connect.com', control = false) {
   const post = async (path: string, form: Record<string, string>) => {
     const res = await fetch(`${base}/security/oauth/${path}`, { method: 'POST', body: new URLSearchParams(form), signal: AbortSignal.timeout(15_000) });
     return { ok: res.ok, body: (await res.json()) as unknown };
   };
-  // only the right to look, not to start programs
-  const start = await post('device_authorization', { client_id: clientId, scope: 'IdentifyAppliance Dishwasher-Monitor' });
+  const start = await post('device_authorization', { client_id: clientId, scope: `IdentifyAppliance Dishwasher-Monitor${control ? ' Dishwasher-Control' : ''}` });
   if (!start.ok) throw new Error(`Home Connect weigert: ${JSON.stringify(start.body)}`);
   const code = z.object({ device_code: z.string(), user_code: z.string(), verification_uri: z.string(), expires_in: z.number(), interval: z.number().default(5) }).parse(start.body);
-  console.log(`Open ${code.verification_uri} en vul deze code in: ${code.user_code}`);
+  console.log(`Open ${code.verification_uri} en vul deze code in: ${code.user_code}. Dat mag ook op je telefoon, binnen ${Math.round(code.expires_in / 60)} minuten.`);
   const until = Date.now() + code.expires_in * 1000;
   let interval = code.interval;
   while (Date.now() < until) {
@@ -143,8 +142,9 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
     }
     case 'homeconnect': {
       const clientId = (await ask('Client-id van developer.home-connect.com: ')).trim();
-      await pairHomeConnect(clientId, tokens);
-      return { type: 'homeconnect', clientId, appliance: 'Dishwasher', base: 'https://api.home-connect.com' };
+      const control = /^ja$/i.test((await ask('Mag WattF de vaatwasser zelf starten op het goedkoopste moment, zodra jij op Start op afstand drukt? Typ ja, of druk op Enter voor alleen meekijken: ')).trim());
+      await pairHomeConnect(clientId, tokens, undefined, control);
+      return { type: 'homeconnect', clientId, appliance: 'Dishwasher', base: 'https://api.home-connect.com', control };
     }
     case 'homeassistant': {
       const url = (await ask('Adres van Home Assistant, bijvoorbeeld http://homeassistant.local:8123: ')).trim().replace(/\/$/, ''), token = (await ask('Toegangstoken uit je profiel in Home Assistant: ')).trim();

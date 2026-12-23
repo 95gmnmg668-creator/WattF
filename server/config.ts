@@ -13,7 +13,7 @@ const link = z.discriminatedUnion('type', [
   z.object({ type: z.literal('homewizard'), host, token: z.string().optional() }),
   z.object({ type: z.literal('solaredge'), host, port: z.number().default(1502), unit: z.number().default(1) }),
   z.object({ type: z.literal('hue'), host, key: z.string(), rooms: z.array(z.string()).optional() }),
-  z.object({ type: z.literal('homeconnect'), clientId: z.string(), clientSecret: z.string().optional(), appliance: z.string().default('Dishwasher'), base: z.string().default('https://api.home-connect.com') }),
+  z.object({ type: z.literal('homeconnect'), clientId: z.string(), clientSecret: z.string().optional(), appliance: z.string().default('Dishwasher'), base: z.string().default('https://api.home-connect.com'), /** WattF may start it. Off unless someone turns it on. */ control: z.boolean().default(false) }),
   z.object({ type: z.literal('daikin'), host }),
   z.object({ type: z.literal('webos'), host, port: z.number().optional(), secure: z.boolean().optional() }),
   z.object({ type: z.literal('playstation'), host, port: z.number().default(9302) }),

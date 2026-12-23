@@ -8,6 +8,8 @@ import type { Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot,
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
+import type { Moment } from './control/dishwasher.ts';
+import type { CommandLog } from './control/log.ts';
 import type { Hub } from './hub.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
@@ -50,9 +52,12 @@ export class Engine {
   /** What someone switched in the imagined household, until the next morning. */
   private orders: (Order & { from: number; until: number })[] = [];
   private savings: Savings;
+  private operated = new Set<string>();
+  private commands: CommandLog | null = null;
   /** The dishwasher tip that is on the screen: what starting would have cost when it first appeared, and what it costs now. */
   private waiting: { from: number; first: number; at: number; last: number; seen: number } | null = null;
   private imagined: { key: string; month: number; since: number } | null = null;
+  private momentFor: Moment = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
   constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; savings: Savings; sources: Sources; clock?: () => number }) {
@@ -62,6 +67,12 @@ export class Engine {
     this.savings = options.savings;
     this.sources = options.sources;
     this.clock = options.clock ?? Date.now;
+  }
+
+  /** Shows on the screen which devices WattF may operate, and what it asked them. */
+  operates(devices: string[], commands: CommandLog) {
+    this.operated = new Set(devices);
+    this.commands = commands;
   }
 
   attach(config: Config, hub: Hub) {
@@ -205,6 +216,12 @@ export class Engine {
     return this.heatingPlan.tip && { ...this.heatingPlan.tip, asks: !!this.demo, answer: null };
   }
 
+  /** When a dishwasher run of this many hours should start. Now when waiting gains nothing, null when nobody can tell. */
+  dishwasherMoment(hours: number): number | null {
+    this.state();
+    return this.momentFor(hours);
+  }
+
   now(): number {
     const day = this.example();
     if (!day) return this.clock();
@@ -287,6 +304,14 @@ export class Engine {
     const contract = findContract(settings.contract), year = yearOf(now), plan = makePlan(now, prices, forecast, loads, settings);
     const heat = this.heating(now, prices, forecast, sky);
     this.follow(now, devices, plan);
+    this.momentFor = (hours) => {
+      const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
+      const load: Load = { id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true };
+      const { advice, tips } = makePlan(now, prices, forecast, [load], settings), hour = localHour(now);
+      if (tips[0]) return tips[0].at;
+      // without a price nobody knows, and at night it only starts for someone who wants that
+      return !advice.length || (!settings.dishwasherNight && (hour < 7 || hour >= 23)) ? null : now;
+    };
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
@@ -305,7 +330,7 @@ export class Engine {
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();
-    if (!this.demo) return devices;
+    if (!this.demo) return devices.map((d) => (this.commands && this.operated.has(d.id) ? { ...d, control: { last: this.commands.last(d.id) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));

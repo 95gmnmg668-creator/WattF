@@ -1,6 +1,6 @@
 import { COOLED } from '../../shared/boiler.ts';
 import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
-import type { Activity, Device, Kind, State } from '../../shared/types.ts';
+import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
 const ACTIVITY: Record<Activity, string> = { on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
 const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', estimated: 'geschat' };
@@ -17,6 +17,8 @@ const CONTROL: Partial<Record<Kind, string>> = {
   washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Aan en uit', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
   syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
 };
+
+const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd', sent: 'verstuurd, nog niet bevestigd', confirmed: 'bevestigd door het apparaat', failed: 'niet gelukt', expired: 'verlopen' };
 
 /** Used now and then: no answer is normal for these and does not mean that something is broken. */
 const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer']);
@@ -51,6 +53,7 @@ export function details(d: Device, state: State): [string, string][] {
   add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
   add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
   add('Ingesteld', report.target != null && degrees(report.target));
+  add('Start vanzelf', report.startsAt != null && moment(report.startsAt, state.now));
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
   if (advice) {
     const tip = state.plan.tips.find((t) => t.id === advice.id);
@@ -65,6 +68,10 @@ export function details(d: Device, state: State): [string, string][] {
   add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
-  add('Later bedienen', CONTROL[d.kind]);
+  if (d.control) {
+    const { last } = d.control;
+    add('WattF mag starten', 'Ja, nadat jij op Start op afstand drukt. Zelf starten kan altijd');
+    add('Laatste opdracht', last && `Starten ${at(last.start, state.now)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);
+  } else add('Later bedienen', CONTROL[d.kind]);
   return out;
 }
