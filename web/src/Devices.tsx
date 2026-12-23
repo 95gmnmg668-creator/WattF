@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { watts } from '../../shared/format.ts';
+import { arrange, moved } from '../../shared/order.ts';
 import type { Command, Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
 import type { Learn, Wish } from './api.ts';
 import { Climate } from './Climate.tsx';
@@ -8,6 +9,7 @@ import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
 import { details, power, status } from './deviceText.ts';
 import { going, Toggle } from './Toggle.tsx';
+import { useSort } from './useSort.ts';
 
 const upright = matchMedia('(max-aspect-ratio: 1/1)');
 const onTurn = (changed: () => void) => { upright.addEventListener('change', changed); return () => upright.removeEventListener('change', changed); };
@@ -17,22 +19,38 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
-  const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
-  const rename = (roomNames: Record<string, string>) => change({ roomNames: { ...state.settings.roomNames, ...roomNames } });
+  // the new order shows at once, also while WattF is still saving it
+  const [placed, setPlaced] = useState<string[] | null>(null), saving = useRef(0), list = useRef<HTMLDivElement>(null);
+  const order = placed ?? state.settings.deviceOrder, devices = arrange(state.devices, order), ids = devices.map((d) => d.id);
+  const selected = devices.find((d) => d.id === id) ?? (phone ? undefined : devices[0]);
+  const drop = async (device: string, to: number) => {
+    const mine = ++saving.current, deviceOrder = moved(order, ids, device, to);
+    // what is open on the wall stays open when another device comes first
+    if (!phone && selected) open(selected.id);
+    setPlaced(deviceOrder);
+    await change({ deviceOrder });
+    if (mine === saving.current) setPlaced(null);
+  };
+  const sort = useSort(list, ids, { begin: () => { if (phone) open(null); }, drop: (device, to) => void drop(device, to) });
+  const rename = (roomNames: Record<string, string>) => void change({ roomNames: { ...state.settings.roomNames, ...roomNames } });
   return (
     <div className="devices">
-      <div className="list">
-        {state.devices.map((d) => (
-          <Fragment key={d.id}>
+      <div className="list" ref={list} data-sorting={sort.dragging != null || undefined}>
+        {devices.map((d) => (
+          <div className="item" key={d.id} data-sort={d.id} data-dragged={d.id === sort.dragging || undefined} style={sort.style(d.id)}>
             <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => open(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
+            <button type="button" className="grip" aria-label={`Verplaats ${d.name}`} {...sort.grip(d.id, d.name)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9h12M6 15h12" /></svg>
+            </button>
             {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
-          </Fragment>
+          </div>
         ))}
         <p className="rest"><strong>Overig</strong><span>Niet herkend</span><span className="power">{state.rest == null ? 'onbekend' : `± ${watts(state.rest)}`}</span></p>
+        <p className="unseen" role="status">{sort.said}</p>
       </div>
       {selected && !phone && (
         <section className="detail" key={selected.id}>

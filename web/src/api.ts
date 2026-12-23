@@ -49,7 +49,8 @@ export function useWattf() {
 
   return {
     state, lost, locked,
-    change: (patch: Partial<Settings>) => void run('/api/settings', patch),
+    /** Resolves once the answer is on the screen. */
+    change: (patch: Partial<Settings>) => run('/api/settings', patch),
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
     refresh: () => void run('/api/state'),
     learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
