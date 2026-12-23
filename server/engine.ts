@@ -14,6 +14,7 @@ import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { HueLamps } from './control/hue.ts';
+import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import type { FinishWatch } from './finish.ts';
@@ -64,6 +65,8 @@ export class Engine {
   private savings: Savings;
   /** Lamps that someone may switch on the screen, by device. Empty unless someone turned that on. */
   readonly lamps = new Map<string, HueLamps>();
+  /** Daikin devices that someone can operate on the screen, once the setting for that is on. */
+  readonly climate = new Map<string, OnectaControl>();
   /** The same for televisions that someone may switch off. */
   readonly tvs = new Map<string, Television>();
   private operated = new Set<string>();
@@ -366,14 +369,14 @@ export class Engine {
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
-      background: this.background?.(now) ?? null,
+      background: this.background?.(now) ?? null, climate: this.climate.size > 0,
       sources: Object.values(this.status)
     };
   }
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();
-    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && this.operated.has(d.id) ? { ...d, control: { last: this.commands.last(d.id) } } : d));
+    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));

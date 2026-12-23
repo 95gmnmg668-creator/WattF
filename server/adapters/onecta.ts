@@ -1,29 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Report } from '../../shared/types.ts';
-import type { Token, TokenStore } from '../tokens.ts';
+import type { TokenStore } from '../tokens.ts';
+import { login, onectaSession, type OnectaOptions } from './onecta-session.ts';
 import type { Adapter } from './types.ts';
-
-export interface OnectaOptions { clientId: string; clientSecret: string; base: string; login: string }
 
 /**
  * Where the browser lands after the login. Nothing of WattF runs there: someone copies the address with the code from the
  * browser. Daikin refuses localhost. The code works once, for a few minutes, and only together with the client secret.
  */
 export const REDIRECT = 'https://example.com/';
-/** Daikin has no narrower right than this one, which also allows changes. That WattF only looks is up to the code below. */
+/** Daikin has no narrower right than this one, which also allows changes. What WattF does with it is up to WattF: it only looks, until someone turns on operating in the settings. */
 const SCOPE = 'openid onecta:basic.integration offline_access';
-
-const answer = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
-
-async function login(options: OnectaOptions, form: Record<string, string>): Promise<Token | null> {
-  const body = new URLSearchParams({ ...form, client_id: options.clientId, client_secret: options.clientSecret });
-  const res = await fetch(`${options.login}/token`, { method: 'POST', body, signal: AbortSignal.timeout(15_000) });
-  if (res.status === 400 || res.status === 401) return null;
-  if (!res.ok) throw new Error(`inloggen bij Daikin mislukt, status ${res.status}`);
-  const t = answer.parse(await res.json());
-  return { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 };
-}
 
 /** Login in the browser at Daikin itself, so no password ever reaches WattF. */
 export async function pairOnecta(options: OnectaOptions, tokens: TokenStore, ask: (question: string) => Promise<string>) {
@@ -42,13 +30,34 @@ export async function pairOnecta(options: OnectaOptions, tokens: TokenStore, ask
 
 const value = <T extends z.ZodType>(of: T) => z.object({ value: of });
 const gateways = z.array(z.object({ id: z.string().default(''), deviceModel: z.string().default(''), isCloudConnectionUp: value(z.boolean()).optional(), managementPoints: z.array(z.looseObject({ managementPointType: z.string() })).default([]) }));
-const setpoint = z.object({ value: z.number(), settable: z.boolean().default(false) });
+const setpoint = z.object({ value: z.number(), settable: z.boolean().default(false), minValue: z.number().optional(), maxValue: z.number().optional(), stepValue: z.number().positive().optional() });
+type Setpoint = z.infer<typeof setpoint>;
 const tank = z.object({
   onOffMode: value(z.string()).optional(),
   heatupMode: value(z.string()).optional(),
   sensoryData: value(z.object({ tankTemperature: value(z.number()).optional() })).optional(),
   temperatureControl: value(z.object({ operationModes: z.object({ heating: z.object({ setpoints: z.object({ domesticHotWaterTemperature: setpoint.optional() }) }).optional() }) })).optional()
 });
+
+/**
+ * How far WattF goes, within what Daikin allows. Water below 50 °C is where legionella grows, see docs/bedienen.md. The
+ * others are a choice: comfortable, and no heating on or off by a typing error.
+ */
+const BOUNDS = { tank: { min: 50, max: 60 }, home: { min: 16, max: 23 }, airco: { min: 16, max: 30 } };
+
+/** The temperatures someone may choose, or undefined when Daikin does not let anyone change it now. */
+export function rangeOf(set: Setpoint, part: Part): Report['range'] {
+  const { min, max } = BOUNDS[part], step = set.stepValue ?? (part === 'tank' ? 1 : 0.5);
+  const lowest = Math.max(min, set.minValue ?? min), highest = Math.min(max, set.maxValue ?? max);
+  return set.settable && lowest < highest ? { min: lowest, max: highest, step } : undefined;
+}
+
+const aim = (report: Report, set: Setpoint, part: Part) => {
+  report.target = set.value;
+  report.adjustable = set.settable;
+  const range = rangeOf(set, part);
+  if (range) report.range = range;
+};
 
 const HEATS: Record<string, Report['heats']> = { reheatOnly: 'always', scheduleOnly: 'schedule', reheatSchedule: 'both' };
 
@@ -76,7 +85,7 @@ export function parseHome(body: unknown): Report {
   const report: Report = { activity: off ? 'off' : onOffMode ? 'on' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value };
   // while cooling the target means something else, and the advice about heating does not apply
   const set = !off && (mode === 'auto' || mode.startsWith('heating')) ? temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature : undefined;
-  if (set) { report.target = set.value; report.adjustable = set.settable; }
+  if (set) aim(report, set, 'home');
   return report;
 }
 
@@ -85,7 +94,7 @@ export function parseTank(body: unknown): Report {
   const set = temperatureControl?.value.operationModes.heating?.setpoints.domesticHotWaterTemperature, off = onOffMode?.value === 'off';
   const report: Report = { activity: off ? 'off' : onOffMode ? 'on' : 'unknown', temperature: sensoryData?.value.tankTemperature?.value };
   // without heating there is no temperature to wait for
-  if (set && !off) { report.target = set.value; report.adjustable = set.settable; }
+  if (set && !off) aim(report, set, 'tank');
   const heats = heatupMode && HEATS[heatupMode.value];
   if (heats && !off) report.heats = heats;
   return report;
@@ -111,7 +120,8 @@ export function parseAirco(body: unknown, gateway?: string): Report {
   const report: Report = { activity: on ? 'on' : onOffMode ? 'off' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value };
   const set = mode && temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature;
   if (on && mode) report.mode = mode;
-  if (on && set) { report.target = set.value; report.adjustable = set.settable; }
+  if (onOffMode?.value === 'off' && mode) report.resumes = mode;
+  if (on && set) aim(report, set, 'airco');
   return report;
 }
 
@@ -119,65 +129,48 @@ const PARTS = { tank: parseTank, home: parseHome, airco: parseAirco };
 /** Which device out of the one answer that Daikin gives about all of them. */
 export type Part = keyof typeof PARTS;
 
-const EVERY = 15 * 60_000;
-type Ask = () => Promise<unknown>;
-const sessions = new WeakMap<TokenStore, Map<string, Ask>>();
+/** Where one device stands in the answer, for a command to it. */
+export interface Target {
+  gateway: string;
+  /** How Daikin names the part that takes the command. */
+  point: string;
+  /** false when Daikin has no connection to the device. */
+  up: boolean;
+  on: { value: boolean; settable: boolean } | null;
+  /** null when there is no temperature to set now, for example because it is off. */
+  set: (Setpoint & { path: string }) | null;
+  /** Boiler only: how warm the water is. */
+  water?: number;
+}
 
-/** A part of a Daikin installation, through the Onecta cloud. Only asks: there is no code here that changes anything. */
+/** null when the device is no longer in the account. */
+export function targetIn(body: unknown, part: Part, gateway?: string): Target | null {
+  const wanted = part === 'tank' ? 'domesticHotWaterTank' : 'climateControl';
+  const found = gateways.parse(body).find((g) => (part === 'airco' ? g.id === gateway : g.managementPoints.some((p) => p.managementPointType === 'domesticHotWaterTank')));
+  const raw = found?.managementPoints.find((p) => p.managementPointType === wanted);
+  if (!found) return null;
+  const up = found.isCloudConnectionUp?.value !== false;
+  if (!raw) return { gateway: found.id, point: '', up, on: null, set: null };
+  const { embeddedId, onOffMode } = z.object({ embeddedId: z.string(), onOffMode: z.object({ value: z.string(), settable: z.boolean().default(false) }).optional() }).parse(raw);
+  const on = onOffMode ? { value: onOffMode.value === 'on', settable: onOffMode.settable } : null, base = { gateway: found.id, point: embeddedId, up, on };
+  if (part === 'tank') {
+    const { sensoryData, temperatureControl } = tank.parse(raw), set = temperatureControl?.value.operationModes.heating?.setpoints.domesticHotWaterTemperature;
+    return { ...base, water: sensoryData?.value.tankTemperature?.value, set: set && on?.value ? { ...set, path: '/operationModes/heating/setpoints/domesticHotWaterTemperature' } : null };
+  }
+  const { operationMode, temperatureControl } = climate.parse(raw), mode = operationMode?.value ?? '', set = temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature;
+  // the same rule as for reading: while the heat pump cools, this is not the temperature on the screen
+  const counts = on?.value && (part === 'airco' || mode === 'auto' || mode.startsWith('heating'));
+  return { ...base, set: set && counts ? { ...set, path: `/operationModes/${mode}/setpoints/roomTemperature` } : null };
+}
+
+const EVERY = 15 * 60_000;
+
+/** A part of a Daikin installation, through the Onecta cloud. Only asks: what changes something is in server/control/onecta.ts. */
 export function onecta(options: OnectaOptions & { part?: Part; gateway?: string }, tokens: TokenStore): Adapter {
-  const ask = session(options, tokens), parse = PARTS[options.part ?? 'tank'];
+  const session = onectaSession(options, tokens), parse = PARTS[options.part ?? 'tank'];
   // Daikin allows 200 requests a day for all its devices together. This takes 96 at most.
-  return { via: 'Daikin Onecta', everyMs: EVERY, read: async () => parse(await ask(), options.gateway) };
+  return { via: 'Daikin Onecta', everyMs: EVERY, read: async () => parse(await session.ask(), options.gateway) };
 }
 
 /** Asks Daikin which air conditioners there are. */
-export const findAircos = async (options: OnectaOptions, tokens: TokenStore) => aircosIn(await session(options, tokens)());
-
-function session(options: OnectaOptions, tokens: TokenStore): Ask {
-  const known = sessions.get(tokens) ?? new Map<string, Ask>(), key = JSON.stringify([options.base, options.clientId]);
-  sessions.set(tokens, known);
-  const ask = known.get(key) ?? open(options, tokens);
-  known.set(key, ask);
-  return ask;
-}
-
-/** Everything in the account, in one request. Devices that ask within a minute of each other share the answer, also when it is an error. */
-function open(options: OnectaOptions, tokens: TokenStore): Ask {
-  let shared: { at: number; answer: Promise<unknown> } | null = null;
-  let refused: { refresh: string; at: number } | null = null, blocked = 0;
-
-  async function access(): Promise<string> {
-    const saved = tokens.get('onecta');
-    if (!saved) throw new Error('nog niet gekoppeld');
-    if (saved.expires > Date.now() + 60_000) return saved.access;
-    if (refused?.refresh === saved.refresh && Date.now() - refused.at < 3_600_000) throw new Error('koppel de boiler opnieuw');
-    const fresh = await login(options, { grant_type: 'refresh_token', refresh_token: saved.refresh });
-    if (!fresh) { refused = { refresh: saved.refresh, at: Date.now() }; throw new Error('koppel de boiler opnieuw'); }
-    tokens.set('onecta', fresh);
-    return fresh.access;
-  }
-
-  async function fetchAll(): Promise<unknown> {
-    // asking on while blocked makes the block last longer
-    if (Date.now() < blocked) throw new Error('daglimiet van Daikin bereikt');
-    const res = await fetch(`${options.base}/v1/gateway-devices`, { headers: { authorization: `Bearer ${await access()}`, accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
-    if (res.status === 429) {
-      const seconds = Number(res.headers.get('retry-after'));
-      blocked = Date.now() + Math.min(seconds > 0 ? seconds : 3600, 86_400) * 1000;
-      throw new Error('daglimiet van Daikin bereikt');
-    }
-    if (res.status === 401) {
-      // withdrawn before its time: the next read asks for a new one
-      const saved = tokens.get('onecta');
-      if (saved) tokens.set('onecta', { ...saved, expires: 0 });
-    }
-    if (!res.ok) throw new Error(`Daikin gaf status ${res.status}`);
-    return res.json();
-  }
-
-  return () => {
-    const age = shared ? Date.now() - shared.at : NaN;
-    if (!shared || !(age >= 0 && age < 60_000)) shared = { at: Date.now(), answer: fetchAll() };
-    return shared.answer;
-  };
-}
+export const findAircos = async (options: OnectaOptions, tokens: TokenStore) => aircosIn(await onectaSession(options, tokens).ask());

@@ -76,11 +76,15 @@ export function details(d: Device, state: State): [string, string][] {
     const { warm, rest, answer } = state.heating, both = [warm && `${period(warm, state.now)} een halve graad warmer`, rest && `${period(rest, state.now)} een halve graad koeler`].filter((s) => s != null);
     add(answer ? 'Met jouw toestemming' : 'Advies', capital(both.join(', ')));
   }
-  add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');
+  add('Legionellacyclus', d.kind === 'boiler' && 'Regelt de warmtepomp zelf. WattF verandert daar niets aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
   if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
-  else if (d.control && d.kind === 'tv') {
+  else if (d.control && (d.kind === 'airco' || d.kind === 'heatpump' || d.kind === 'boiler')) {
+    const { last } = d.control;
+    if (report.adjustable === false) add('Bedienen', 'Kan nu niet, Daikin laat de temperatuur niet wijzigen');
+    add('Laatste opdracht', last && `${last.action === 'set' ? degrees(last.value!) : last.action === 'on' ? 'Aan' : 'Uit'} om ${clock(last.at)}, ${COMMAND[last.status]}`);
+  } else if (d.control && d.kind === 'tv') {
     const { last } = d.control;
     add('Bedienen', 'Uitzetten, alleen als iemand hier tikt');
     add('Laatste opdracht', last && `Uitzetten om ${clock(last.at)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);
@@ -88,6 +92,6 @@ export function details(d: Device, state: State): [string, string][] {
     const { last } = d.control;
     add('WattF mag starten', 'Ja, nadat jij op Start op afstand drukt. Zelf starten kan altijd');
     add('Laatste opdracht', last && `Starten ${at(last.start, state.now)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);
-  } else add('Later bedienen', report.adjustable === false ? 'Kan nu niet, Daikin laat de temperatuur niet wijzigen' : CONTROL[d.kind]);
+  } else add('Later bedienen', report.adjustable === false ? 'Kan nu niet, Daikin laat de temperatuur niet wijzigen' : state.climate && d.via === 'Daikin Onecta' ? `${CONTROL[d.kind]!.replace(', via Daikin Onecta', '')}. Zet het aan bij Instellingen` : CONTROL[d.kind]);
   return out;
 }

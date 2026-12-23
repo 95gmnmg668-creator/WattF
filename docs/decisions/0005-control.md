@@ -1,5 +1,5 @@
 # ADR 0005: Hoe bedienen er later in komt
-Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser, voor lampen en voor het uitzetten van LG-tv's. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
+Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser, voor lampen, voor het uitzetten van LG-tv's en voor Daikin. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
 
 Koppelingen kunnen alleen lezen: de interface `Adapter` heeft geen manier om te schrijven. Bedienen staat apart in `server/control`, zodat lezen nooit per ongeluk iets verandert.
 
@@ -31,6 +31,14 @@ Er is voor de vaatwasser nog geen startknop op het scherm.
 - Het scherm toont de kamers uit de Hue-app, met per kamer één knop en daarin de losse lampen. Zones staan eronder, maar alleen als ze lampen anders combineren dan een kamer. Brandt er in een groep iets, dan zet de knop alles uit. Anders zet hij alles aan.
 - Stekkers schakelt WattF niet, want daar kan van alles achter zitten. Zit er een stekker in een zone, dan schakelt WattF de lampen eromheen los.
 - Elke opdracht gaat één keer weg. De knop gaat pas om als de bridge de nieuwe stand meldt.
+
+## Daikin: airco's, verwarming en boiler
+
+- Eén schakelaar bij Instellingen voor alles wat via Daikin gekoppeld is, standaard uit.
+- WattF doet dit nooit vanzelf. Er is altijd iemand die tikt.
+- Alleen een airco kan aan en uit. Van de verwarming en de boiler kan alleen de temperatuur anders, binnen vaste grenzen in `server/adapters/onecta.ts` en die van Daikin zelf. Voor aan en uit van die twee bestaat geen opdracht.
+- Een verse lezing vlak voor de opdracht, één keer versturen, en daarna lezen of het is gelukt. Eén opdracht tegelijk per apparaat.
+- Bij minder dan vijf verzoeken over stuurt WattF niets, want dan is niet meer te zien of het lukt.
 
 ## LG-tv's
 

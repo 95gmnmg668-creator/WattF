@@ -6,6 +6,7 @@ import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
 import { HueLamps } from './control/hue.ts';
+import { OnectaControl } from './control/onecta.ts';
 import { CommandLog } from './control/log.ts';
 import { Television } from './control/webos.ts';
 import { Engine, type Sources } from './engine.ts';
@@ -21,11 +22,13 @@ import { fetchMarket } from './sources/prices.ts';
 import { fetchWeather } from './sources/weather.ts';
 import { fileTokens, type TokenStore } from './tokens.ts';
 
-/** Operates only what someone turned on in data/config.json, so by default nothing. */
+/** Operates only what someone turned on, in data/config.json or in the settings, so by default nothing. */
 function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenStore, log: CommandLog) {
   const allowed = config.devices.flatMap((d) => (d.kind === 'dishwasher' && d.link?.type === 'homeconnect' && d.link.control ? [{ id: d.id, link: d.link, hours: d.run?.hours }] : []));
   // nothing ever calls these by itself: only a tap on the screen does
   for (const { id, link } of config.devices) if (link?.type === 'hue' && link.control) engine.lamps.set(id, new HueLamps({ host: link.host, key: link.key, log, device: id }));
+  // these wait for the setting on the screen, which is off by default
+  for (const { id, link } of config.devices) if (link?.type === 'onecta') engine.climate.set(id, new OnectaControl({ device: id, part: link.part, gateway: link.gateway, link, tokens, log, looked: () => hub.refresh(id) }));
   for (const { id, link } of config.devices) if (link?.type === 'webos' && link.control) engine.tvs.set(id, new Television({ ...link, device: id, tokens, log }));
   engine.operates([...allowed.map((d) => d.id), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {
@@ -66,5 +69,5 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   await engine.start();
   // a recording that someone started goes on when the phone locks
   hub.start(awake && ((kind) => awake() || !!engine.recogniser?.recording || (settings.current.keepReading && BACKGROUND.has(kind))));
-  return { engine, fake, access: demo ? null : new Access(dir), async stop() { hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
+  return { engine, fake, access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
 }

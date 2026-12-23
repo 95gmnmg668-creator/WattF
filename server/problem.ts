@@ -9,6 +9,7 @@ export function problemIn(error: unknown): string | null {
   if (/hangt op/.test(text)) return 'De omvormer verbreekt de verbinding. Kijk in docs/aansluiten.md bij SolarEdge.';
   if (/geen lokale verbinding/.test(text)) return 'Deze airco biedt geen lokale verbinding. Verbind hem via Home Assistant.';
   if (/daglimiet/.test(text)) return 'Daikin geeft even geen gegevens meer. WattF probeert het later vanzelf opnieuw.';
+  if (/gespaard/.test(text)) return 'WattF leest Daikin nu eens per uur, zodat er vandaag ruimte blijft om te bedienen.';
   if (SILENT.test(text)) return null;
   if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'Dit adres bestaat niet';
   if (/\b40[13]\b/.test(text)) return 'Geen toegang. Koppel het apparaat opnieuw.';

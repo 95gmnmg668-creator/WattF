@@ -1,7 +1,7 @@
 // Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home unless someone links the dishwasher, the boiler, the lamps or a television.
 //   npm run meter
 //   npm run meter -- vaatwasser   also look at the Bosch dishwasher
-//   npm run meter -- boiler       also look at the hot water tank of a Daikin heat pump
+//   npm run meter -- boiler       also look at a Daikin heat pump and its air conditioners, and operate them once someone turns that on in the settings
 //   npm run meter -- lampen       also switch Philips Hue lamps, by tapping on the screen
 //   npm run meter -- tv           also look at LG televisions, and switch them off by tapping on the screen
 import { join } from 'node:path';
@@ -161,7 +161,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
     `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Prijzen en weer komen van internet.`,
     running.engine.settings.current.keepReading ? `De meter${boiler ? ', de boiler en wat er verder via Daikin gekoppeld is, leest' : ' leest'} WattF ook als er geen scherm openstaat. Uitzetten kan bij Instellingen.` : 'Lezen gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt.',
-    bridge || tvs.some((t) => t.control) ? `${[bridge && 'Een lamp gaat alleen aan of uit als iemand op het scherm tikt.', tvs.some((t) => t.control) && 'Een tv gaat alleen uit als iemand op het scherm tikt.'].filter(Boolean).join(' ')} Verder verandert WattF niets.` : 'WattF verandert niets aan je apparaten.',
+    ...(bridge ? ['Een lamp gaat alleen aan of uit als iemand op het scherm tikt.'] : []),
+    ...(tvs.some((t) => t.control) ? ['Een tv gaat alleen uit als iemand op het scherm tikt.'] : []),
+    ...(boiler ? [running.engine.settings.current.operateDaikin ? 'Je Daikin-apparaten verandert WattF alleen als iemand op het scherm tikt. Uitzetten kan bij Instellingen.' : 'Je Daikin-apparaten bedienen staat uit. Aanzetten kan bij Instellingen.'] : []),
+    bridge || boiler || tvs.some((t) => t.control) ? 'Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'
   ], () => running.stop());

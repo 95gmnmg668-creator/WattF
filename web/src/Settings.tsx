@@ -56,6 +56,11 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
       <Row name="Vaatwasser ’s nachts" note="Een start tussen 23:00 en 07:00 voorstellen.">
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
+      {state.climate && (
+        <Row name="Daikin bedienen" note="Airco’s aan en uit, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt bij Apparaten.">
+          <Choice name="Daikin bedienen" value={s.operateDaikin} pick={(operateDaikin) => change({ operateDaikin })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
+        </Row>
+      )}
       {state.background && (
         <Row name="Blijven lezen" note={`Ook als er geen scherm openstaat. Alleen kijken: de meter en wat via Daikin gekoppeld is.${s.keepReading ? ` ${missed(state.background.missed)}` : ''}`}>
           <Choice name="Blijven lezen" value={s.keepReading} pick={(keepReading) => change({ keepReading })} options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} />
