@@ -1,6 +1,6 @@
 # Elk apparaat bedienen via WattF
 
-Bronnenonderzoek van 22 december 2026. Er is geen echt apparaat benaderd en geen opdracht verstuurd. Sinds 23 december kan WattF de vaatwasser starten, standaard uit en alleen getest met een nagebootste machine. De rest beschrijft wat ervoor nodig is. Hoe WattF opdrachten veilig afhandelt, staat in [ADR 0005](decisions/0005-control.md).
+Bronnenonderzoek van 22 december 2026. Daarbij is geen echt apparaat benaderd. Sinds 23 december kan WattF de vaatwasser starten, standaard uit. Die dag is een echte machine één keer gestart, samen met de bewoner. De rest beschrijft wat ervoor nodig is. Hoe WattF opdrachten veilig afhandelt, staat in [ADR 0005](decisions/0005-control.md).
 
 Hoe zeker iets is:
 
@@ -213,6 +213,7 @@ Welke weg kan, hangt af van het wifi-deel:
 
 - *Start op afstand* heeft twee standen. Bij **handmatig** druk je elke keer op de knop, en gaat hij uit zodra de deur opengaat. Bij **permanent** staat hij altijd aan. Handmatig is beter: het indrukken betekent "hij is vol en mag". Bij permanent kan een automatisme een lege of halfvolle machine starten.
 - *Start op afstand* vervalt meestal vanzelf na 24 uur, volgens de documentatie. WattF moet dus melden als de toestemming weg is, en niet aannemen dat gisteren nog geldt.
+- Stond er op de machine nog een uitgestelde start, dan neemt een start zonder starttijd dat uitstel over. Dat bleek op een echte machine. WattF stuurt daarom altijd een uitstel mee, ook als het nul is.
 - Een start wordt geweigerd als er al een programma actief is. WattF controleert ook of niemand op dat moment de machine bedient *(nagelezen in code)*.
 - De maximale wachttijd verschilt per machine. WattF vraagt die op en neemt 24 uur niet aan.
 - Vijf starts en vijf stops per minuut, vijftig verzoeken per minuut en gemiddeld tien per seconde. Tien fouten achter elkaar blokkeren tien minuten. WattF probeert dus nooit blind opnieuw.
@@ -387,4 +388,4 @@ Code van een ander project bewijst hoe dat project het doet, niet dat het op jou
 | HomeWizard | `python-homewizard-energy` 10.5: versie 2, schakelen en vergrendelen | Einde van versie 1, sleutel binnen 30 seconden |
 | LG, PS5, Apple TV | `lgtv2` 2.1, `playactor`, `pyatv`: uitzetten en wekken | Verbruik in stand-by |
 
-De bronpagina's zelf zijn vanuit deze omgeving niet woordelijk op te halen. Vergelijk de waarden in de laatste kolom daarom nog één keer met de bron voordat WattF een echt apparaat bedient. Voor de vaatwasser geldt dat ook, want die code is met een nagebootste machine getest.
+De bronpagina's zelf zijn vanuit deze omgeving niet woordelijk op te halen. Vergelijk de waarden in de laatste kolom daarom nog één keer met de bron voordat WattF een echt apparaat bedient. Voor de vaatwasser is dat deels gedaan: inloggen, lezen, starten en het uitstel wijzigen werkten op een echte machine.

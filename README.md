@@ -32,12 +32,12 @@ Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/me
 | Stroomprijzen, met ANWB Energie, Zonneplan, Energiedirect, NextEnergy, easyEnergy en Essent | Echt. Voor ANWB vergelijkt WattF de uitkomst met de prijzen van ANWB zelf |
 | Weer | Echt |
 | Prijzen die nog niet bekend zijn | Geschat uit eerdere dagen met vergelijkbaar weer |
-| Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten, nog nooit met echte |
+| Koppelingen met apparaten | Gebouwd en getest met nagebootste apparaten. Alleen de Bosch-vaatwasser is ook met een echte machine geprobeerd |
 | Hoeveel warm water er nog in de boiler zit | Geschat uit de gemeten temperatuur, 200 liter en een gemiddeld gebruik. Zet `litres` bij de boiler in `data/config.json` als die groter of kleiner is |
 | Besparing op de verwarming | Geschat voor een gemiddeld, goed geïsoleerd huis. WattF vraagt eerst of het een halve graad warmer of koeler mag. In de voorbeeldwoning doet een ja iets met de nagebootste verwarming, met echte apparaten is het alleen advies |
 | Bespaard | Schatting, op het scherm Prijzen. Telt alleen de vaatwasser die rond het aangeraden tijdstip start, en de verwarming na een ja: wat starten kostte toen de tip verscheen, min wat het kostte toen hij echt startte. Boiler, was en droger tellen niet mee, want daar kan WattF niet zien of een tip is gevolgd. In de voorbeeldwoning is het huishouden verzonnen |
 | Vragen stellen | Typen of dicteren met het toetsenbord, vaste regels, geen taalmodel. Antwoorden komen uit dezelfde berekening als het scherm. Uitleg in [docs/spraak.md](docs/spraak.md) |
-| Apparaten bedienen | Alleen de Bosch-vaatwasser, standaard uit en alleen getest met een nagebootste machine. De rest zit er niet in. [docs/bedienen.md](docs/bedienen.md) beschrijft per apparaat hoe het zou kunnen |
+| Apparaten bedienen | Alleen de Bosch-vaatwasser, standaard uit. Een echte machine is één keer met succes gestart, zelf het goedkoopste moment kiezen is alleen met een nagebootste machine getest. De rest zit er niet in. [docs/bedienen.md](docs/bedienen.md) beschrijft per apparaat hoe het zou kunnen |
 | Alle apparaten samen plannen | Rekenwerk in `shared/dayplan.ts`, nog niet aan het scherm gekoppeld. Wat het in een verzonnen huis oplevert staat in [research/README.md](research/README.md) |
 
 ## Ontwikkelen

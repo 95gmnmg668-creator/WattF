@@ -1,5 +1,5 @@
 # ADR 0005: Hoe bedienen er later in komt
-Status: voorstel, voor issue #3. Alleen voor de vaatwasser gebouwd, standaard uit en getest met een nagebootste machine
+Status: voorstel, voor issue #3. Alleen voor de vaatwasser gebouwd, standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
 
 Koppelingen kunnen alleen lezen: de interface `Adapter` heeft geen manier om te schrijven. Bedienen staat apart in `server/control`, zodat lezen nooit per ongeluk iets verandert.
 

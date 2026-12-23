@@ -72,12 +72,14 @@ export class DishwasherStarter {
     let command = this.command(start, by);
     const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return command; };
     update({});
+    let delay = 0;
     try {
       const obstacle = await machine.obstacle();
       if (obstacle) return update({ status: 'failed', reason: obstacle });
       if (this.now() > command.expires) return update({ status: 'expired', reason: 'Het duurde te lang' });
       const seconds = Math.max(0, start - this.now()) / 1000;
-      await machine.start(program, Math.min(program.longest, Math.round(seconds / program.step) * program.step));
+      delay = Math.min(program.longest, Math.round(seconds / program.step) * program.step);
+      await machine.start(program, delay);
       update({ status: 'sent' });
     } catch (e) {
       if (e instanceof Refused) return update({ status: 'failed', reason: e.message });
@@ -85,9 +87,9 @@ export class DishwasherStarter {
     }
     for (const pause of CHECKS) {
       await (this.options.wait ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(pause);
-      if (await machine.started().catch(() => false)) return update({ status: 'confirmed' });
+      if (await machine.started(delay).catch(() => false)) return update({ status: 'confirmed' });
     }
-    return update({ status: 'failed', reason: 'De vaatwasser meldt niet dat hij gaat starten. Kijk even op de machine' });
+    return update({ status: 'failed', reason: 'De vaatwasser meldt niet dat hij op het gevraagde moment start. Kijk even op de machine' });
   }
 
   private command(start: number, by: Command['by']): Command {

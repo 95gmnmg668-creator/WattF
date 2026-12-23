@@ -25,6 +25,8 @@ const text = async (req: IncomingMessage) => { let body = ''; for await (const p
 async function machine() {
   const m = {
     state: 'Ready', door: 'Closed', allowed: true, local: false, program: 'Dishcare.Dishwasher.Program.Eco50' as string | null, longest: 86_400, seconds: 4 * 3600,
+    /** A delay that someone set on the machine before, and what it does now. */
+    kept: 0, delay: 0, extras: [] as string[],
     /** How it answers a start: do it, refuse it with a status, do it without an answer, or stay silent and do nothing. */
     onStart: 'do' as 'do' | number | 'lose answer' | 'ignore', writes: [] as { method: string; path: string; body: unknown }[], reads: 0, scopes: [] as string[], base: ''
   };
@@ -39,8 +41,9 @@ async function machine() {
     if (req.method !== 'GET') {
       m.writes.push({ method: req.method!, path, body: body ? JSON.parse(body) : null });
       if (typeof m.onStart === 'number') return send({ error: {} }, m.onStart);
-      const options = (JSON.parse(body) as { data: { options: { value: number }[] } }).data.options;
-      if (m.onStart !== 'ignore') m.state = options.length ? 'DelayedStart' : 'Run';
+      const options = (JSON.parse(body) as { data: { options: { key: string; value: number }[] } }).data.options;
+      // a real machine falls back on the delay it still had
+      if (m.onStart !== 'ignore') { m.delay = options.find((o) => o.key.endsWith('StartInRelative'))?.value ?? m.kept; m.state = m.delay ? 'DelayedStart' : 'Run'; }
       return m.onStart === 'do' ? res.writeHead(204).end() : req.socket.destroy();
     }
     m.reads++;
@@ -48,8 +51,8 @@ async function machine() {
       { key: 'BSH.Common.Status.OperationState', value: `BSH.Common.EnumType.OperationState.${m.state}` }, { key: 'BSH.Common.Status.DoorState', value: `BSH.Common.EnumType.DoorState.${m.door}` },
       { key: 'BSH.Common.Status.RemoteControlStartAllowed', value: m.allowed }, { key: 'BSH.Common.Status.RemoteControlActive', value: true }, { key: 'BSH.Common.Status.LocalControlActive', value: m.local }
     ] } });
-    if (path.includes('/programs/available/')) return send({ data: { key: m.program, options: m.longest ? [{ key: 'BSH.Common.Option.StartInRelative', constraints: { min: 0, max: m.longest, stepsize: 60 } }] : [] } });
-    if (path.includes('/programs/')) return m.program ? send({ data: { key: m.program, options: [{ key: 'BSH.Common.Option.RemainingProgramTime', value: m.seconds }] } }) : send({ error: {} }, 404);
+    if (path.includes('/programs/available/')) return send({ data: { key: m.program, options: m.longest ? [{ key: 'BSH.Common.Option.StartInRelative', constraints: { min: 0, max: m.longest, stepsize: 60 } }, { key: 'Dishcare.Dishwasher.Option.ExtraDry' }] : [] } });
+    if (path.includes('/programs/')) return m.program ? send({ data: { key: m.program, options: [{ key: 'BSH.Common.Option.RemainingProgramTime', value: m.seconds }, { key: 'BSH.Common.Option.StartInRelative', value: m.delay }, ...m.extras.map((key) => ({ key, value: true }))] } }) : send({ error: {} }, 404);
     return send({ data: { homeappliances: [{ haId: 'VOORBEELD-1', type: 'Dishwasher', connected: true }] } });
   })(); });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -85,9 +88,23 @@ describe('starting the dishwasher', () => {
   });
   it('starts right away when waiting gains nothing', async () => {
     const { m, look, press, last } = await setUp(() => at(9)); // a moment that has passed means now
+    m.kept = 38_695;
     await press(); await look(); await look();
-    expect(m.writes[0]!.body).toEqual({ data: { key: 'Dishcare.Dishwasher.Program.Eco50', options: [] } });
+    expect(m.state).toBe('Run');
+    expect(m.writes[0]!.body).toEqual({ data: { key: 'Dishcare.Dishwasher.Program.Eco50', options: [{ key: 'BSH.Common.Option.StartInRelative', value: 0, unit: 'seconds' }] } });
     expect(last()!.status).toBe('confirmed');
+  });
+  it('does not call it confirmed when the machine starts at another moment', async () => {
+    const { m, look, press, last } = await setUp(() => at(9));
+    m.longest = 0; m.kept = 38_695;
+    await press(); await look(); await look();
+    expect(last()!.status).toBe('failed');
+  });
+  it('keeps the extra options that someone chose', async () => {
+    const { m, look, press } = await setUp();
+    m.extras = ['Dishcare.Dishwasher.Option.ExtraDry', 'Dishcare.Dishwasher.Option.Unknown'];
+    await press(); await look(); await look();
+    expect(m.writes[0]!.body).toMatchObject({ data: { options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry', value: true }, { value: 172 * 60 }] } });
   });
   it('uses the time that the program itself takes', async () => {
     const asked: number[] = [], { look, press } = await setUp((h) => { asked.push(h); return at(13); });
