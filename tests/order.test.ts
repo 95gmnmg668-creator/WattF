@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, moved } from '../shared/order.ts';
+import { arrange, moved, split } from '../shared/order.ts';
 
 const ids = (order: string[], ...shown: string[]) => arrange(shown.map((id) => ({ id })), order).map((d) => d.id);
 
@@ -20,5 +20,9 @@ describe('the order of the devices', () => {
     const order = moved(['a', 'weg', 'b', 'c'], ['a', 'b', 'c'], 'c', 0);
     expect(order).toEqual(['c', 'a', 'weg', 'b']);
     expect(ids(order, 'a', 'b', 'c', 'weg')).toEqual(['c', 'a', 'weg', 'b']);
+  });
+  it('sets apart what can only be looked at', () => {
+    const all = [{ id: 'meter' }, { id: 'tv', control: { last: null } }, { id: 'zon' }];
+    expect(split(all)).toEqual({ operate: [all[1]], look: [all[0], all[2]] });
   });
 });
