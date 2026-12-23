@@ -21,7 +21,7 @@ import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
-import { LEARNABLE, type Recogniser } from './recogniser.ts';
+import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
@@ -409,17 +409,16 @@ export class Engine {
     }) } }, now));
   }
 
-  /** Adds what the meter tells about appliances without a link. An appliance that reports its own state is always believed over an estimate. */
+  /** Adds what the meter tells about appliances without a link. A linked appliance tells for itself whether it is on. */
   private recognised(devices: Device[], now: number): Device[] {
     const { recogniser } = this;
     if (!recogniser || !devices.some((d) => d.kind === 'grid' && d.availability !== 'unlinked')) return devices;
-    const speaks = (d: Device) => d.availability === 'live' && d.report.activity != null;
     const fresh = devices.some((d) => d.kind === 'grid' && d.availability === 'live');
-    const matches = fresh ? recogniser.matches(now, devices.filter((d) => speaks(d) && d.report.activity !== 'running').map((d) => d.id)) : [];
+    const matches = fresh ? recogniser.matches(now) : [];
     return devices.map((d) => {
-      if (!LEARNABLE.has(d.kind)) return d;
-      const match = speaks(d) ? undefined : matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
-      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy } : null };
+      if (!recogniser.learns(d.id)) return d;
+      const match = matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
+      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy, ends: match.ends } : null };
       return { ...d, recognise, report: likely && match.heating ? { ...d.report, power: { value: match.watts, quality: 'estimated' as const } } : d.report };
     });
   }
