@@ -30,10 +30,23 @@ Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. R
 | Was buiten | De wasmachine draait of is hooguit drie uur klaar, en de was droogt voordat het gaat regenen, hard waait of donker wordt |
 | Zon op komst | Vanaf 13:00, als de prijzen van morgen bekend zijn, er morgen minstens twee uur veel zon is (350 W/m²) en wassen dan goedkoper is |
 | Kou op komst | Vanaf 12:00, als het morgen gemiddeld minstens 3 graden kouder is en hooguit 8 graden, en er een warmtepomp is |
-| Ramen dicht | Drie uur voor stormachtige wind, zware windstoten, onweer of harde regen |
+| Ramen dicht | Drie uur voor stormachtige wind, zware windstoten, onweer of harde regen. Van oktober tot en met december ook over blad in de dakgoot |
+| Vorst | Vanaf 12:00, als het de komende nacht -3 graden of kouder wordt en de vorige nacht niet |
 | Vertrek | Bij een afspraak binnen twee uur, als het onderweg regent of glad of mistig is. De agenda is nog verzonnen |
 
-**Mooi weer.** Een knipoog zonder bedrag, één keer per dag weg te tikken. Elke dag staat er een andere tekst, net als bij de weertips. Hij komt tussen 8 en 21 uur, als het van 11 tot 17 uur steeds 23 tot 33 graden is, droog, zonnig en met minder dan windkracht 5. Op donderdag en vrijdag gaat hij over het hele weekend, in het weekend over het strand en doordeweeks over werken. De grenzen zijn een eigen keuze. WattF kent geen vrije dagen of roosters.
+**Opmerkingen.** Een knipoog zonder bedrag, in één kleine regel onder de bedragen. Hij wijkt voor alles: er staat alleen iets als er geen tip, piek, slecht weer, afspraak, melding van de vaatwasser of opmerking over de lampen is. Sneeuw, gewone regen en mist tellen hier niet als slecht weer. Hooguit één per dag, weg te tikken, en gewone opmerkingen hooguit één dag op drie. Alleen een mooi weekend, sneeuw en de klok komen altijd in aanmerking. Elke keer staat er een andere tekst. De grenzen zijn een eigen keuze, en WattF kent geen vrije dagen of roosters.
+
+| Opmerking | Wanneer |
+|---|---|
+| Weekendje weg, strand of werken | Van 11 tot 17 uur steeds 23 tot 33 graden, droog, zonnig en minder dan windkracht 5. Donderdag en vrijdag gaat het over het hele weekend |
+| Sneeuw | Het sneeuwt nu |
+| Schaatsen | Drie dagen steeds onder nul en gemiddeld hooguit -3 graden. Of het ijs veilig is, weet WattF niet |
+| Koud en zonnig | De hele middag hooguit 5 graden, droog en zonnig |
+| Vliegerweer | September tot en met november, een droge middag met 25 tot 50 km/u wind |
+| Mist | Het is nu mistig |
+| Grauwe dag | Oktober tot en met maart, een grijze natte middag |
+| Klok | De dag voor zomertijd of wintertijd |
+| Meer licht | 22 tot en met 27 december |
 
 **De was.** Hoe snel water verdampt, volgt uit temperatuur, luchtvochtigheid, wind en zon, met de formule van Penman zoals Shuttleworth die in 1993 opschreef voor open water. De wind in een tuin telt voor de helft van de verwachting. Dat een volle waslijn droog is na 1 mm verdamping is een eigen schatting, niet gemeten. De besparing is wat de droger op dat moment zou kosten. Met zonnepanelen is dat op een zonnige dag vaak bijna niets, en dan verschijnt de tip niet.
 

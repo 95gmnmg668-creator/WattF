@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coldTip, drying, evaporation, laundryTip, leaveTip, sunTip, windowsTip } from '../shared/skytips.ts';
+import { coldTip, drying, evaporation, frostTip, laundryTip, leaveTip, sunTip, windowsTip } from '../shared/skytips.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import type { PriceSlot, WeatherHour } from '../shared/types.ts';
 
@@ -94,5 +94,20 @@ describe('windows and leaving', () => {
     expect(leaveTip(at(14.5), at(13), sky(() => ({ sight: 100, code: 45 })))).toMatchObject({ id: 'leave', urgent: true });
     expect(leaveTip(at(14.5), at(13), sky())).toBeNull();
     expect(leaveTip(undefined, at(13), rain)).toBeNull();
+  });
+});
+
+describe('autumn and winter', () => {
+  it('mentions the tap outside before the first cold night only', () => {
+    const freeze = (from: number) => sky((i) => ({ temperature: i >= from ? -4 : 3 }));
+    expect(frostTip(at(18), freeze(26))).toMatchObject({ id: 'frost', text: expect.stringContaining('−4 graden') });
+    expect(frostTip(at(18), freeze(2))).toBeNull();
+    expect(frostTip(at(9), freeze(26))).toBeNull();
+    expect(frostTip(at(18), sky(() => ({ temperature: -1 })))).toBeNull();
+  });
+  it('thinks of leaves when it pours in autumn', () => {
+    const now = Date.UTC(2027, 10, 9, 13), pours = [{ ...sky()[0]!, start: now, code: 65, rain: 7 }];
+    expect(windowsTip(now, pours)!.text).toContain('blad');
+    expect(windowsTip(at(0), [{ ...pours[0]!, start: at(0) }])!.text).not.toContain('blad');
   });
 });
