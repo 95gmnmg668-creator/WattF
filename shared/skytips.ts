@@ -1,11 +1,11 @@
 import { at, clock, euro, moment } from './format.ts';
 import { heavyGusts, isIce, isSnow, rainOf, windOf } from './outside.ts';
 import { runCost, WORTH_A_TIP, type Forecast } from './plan.ts';
-import { HOUR, localHour, ofTheDay, startOfDay } from './time.ts';
+import { HOUR, localDate, localHour, ofTheDay, startOfDay } from './time.ts';
 import type { Load, PriceSlot, WeatherHour } from './types.ts';
 
 /** Every tip about the weather, each of which can be switched off. */
-export const SKY_TIPS = ['laundry', 'sun', 'cold', 'windows', 'leave', 'nice'] as const;
+export const SKY_TIPS = ['laundry', 'sun', 'cold', 'windows', 'frost', 'leave', 'nice'] as const;
 export type SkyKind = (typeof SKY_TIPS)[number];
 /** `urgent`: goes before every tip that saves money. */
 export interface SkyTip { id: SkyKind; urgent: boolean; title: string; text: string }
@@ -17,6 +17,7 @@ const WORDS = {
   sun: ['Bewaar de was tot morgen.', 'Morgen wast de zon mee.', 'Laat de wasmand nog een dag staan.'],
   cold: ['Morgen wordt het kouder.', 'Leg voor morgen een trui klaar.', 'Houd de warmte vanavond binnen.'],
   windows: ['Doe je ramen dicht.', 'Zijn alle ramen dicht?', 'Loop even langs je ramen.'],
+  frost: ['Vannacht gaat het flink vriezen.', 'Denk aan je buitenkraan.', 'Er komt vannacht vorst aan.'],
   slow: ['Vertrek wat eerder.', 'Neem wat extra tijd voor onderweg.', 'Reken op een langere reis.'],
   rain: ['Neem iets mee tegen de regen.', 'Vergeet je jas niet.', 'Paraplu mee?']
 } as const;
@@ -124,9 +125,20 @@ export function windowsTip(now: number, weather: WeatherHour[]): SkyTip | null {
   const blows = (w: WeatherHour) => windOf(w) === 'storm' || windOf(w) === 'gale' || heavyGusts(w), pours = (w: WeatherHour) => w.code >= 95 || rainOf(w) === 'heavy';
   const first = ahead.find((w) => blows(w) || pours(w));
   if (!first) return null;
-  const wind = ahead.some(blows), what = ahead.some((w) => w.code >= 95) ? 'onweer' : wind ? 'veel wind' : 'harde regen';
+  const wind = ahead.some(blows), leaves = [10, 11, 12].includes(Number(localDate(now).slice(5, 7))) && ahead.some((w) => rainOf(w) === 'heavy'), what = ahead.some((w) => w.code >= 95) ? 'onweer' : wind ? 'veel wind' : 'harde regen';
   const when = first.start <= now ? `Er is nu kans op ${what}.` : `${at(first.start, now).replace(/^./, (c) => c.toUpperCase())} wordt ${what} verwacht.`;
-  return { id: 'windows', urgent: true, title: ofTheDay(WORDS.windows, now), text: `${when}${wind ? ' Staat er iets los buiten, zet het dan vast.' : ''}` };
+  return { id: 'windows', urgent: true, title: ofTheDay(WORDS.windows, now), text: `${when}${wind ? ' Staat er iets los buiten, zet het dan vast.' : leaves ? ' Ligt er blad in je dakgoot of putje? Haal het vast weg.' : ''}` };
+}
+
+/** From here an outdoor tap may freeze. Own choice: docs/weer.md. */
+const FREEZES = -3;
+
+/** The first night of a cold spell, for what has to be done only once. */
+export function frostTip(now: number, weather: WeatherHour[]): SkyTip | null {
+  const hour = localHour(now), midnight = startOfDay(now), lowest = (from: number, to: number) => Math.min(...weather.filter((w) => w.start >= from && w.start < to).map((w) => w.temperature));
+  const last = lowest(midnight - 6 * HOUR, midnight + 9 * HOUR), next = lowest(now, startOfDay(now, 1) + 9 * HOUR);
+  if (hour < 12 || !Number.isFinite(next) || next > FREEZES || last <= FREEZES) return null;
+  return { id: 'frost', urgent: false, title: ofTheDay(WORDS.frost, now), text: `Het wordt naar verwachting −${Math.round(-next)} graden. Heb je een kraan buiten? Sluit hem af en laat hem leeglopen.` };
 }
 
 /** Weather on the way to an appointment. */

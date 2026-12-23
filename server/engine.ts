@@ -5,8 +5,8 @@ import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { showerTip } from '../shared/shower.ts';
 import { weatherNotes } from '../shared/outside.ts';
-import { niceDay } from '../shared/nice.ts';
-import { coldTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
+import { remarkOf } from '../shared/remarks.ts';
+import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
@@ -393,7 +393,7 @@ export class Engine {
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
       agenda, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
-      nice: settings.tipsOff.includes('nice') ? null : niceDay(now, this.weatherNow()),
+      remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
@@ -415,6 +415,7 @@ export class Engine {
     const plenty: Forecast = (ms) => ({ ...forecast(ms), sun: (weather.find((w) => ms >= w.start && ms < w.start + HOUR)?.radiation ?? 0) > 50 ? 99 : 0 });
     const tips = [
       windowsTip(now, weather),
+      frostTip(now, weather),
       leaveTip(appointment, now, weather),
       wash && dryer && !busy('dryer') ? laundryTip(wash, dryer, now, weather, known, panels && !this.config.solarKwp ? plenty : forecast) : null,
       // with sun to spare now there is no reason to wait for tomorrow

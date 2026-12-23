@@ -1,5 +1,5 @@
 import type { WeatherNote } from './outside.ts';
-import type { NiceDay } from './nice.ts';
+import type { Remark } from './remarks.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
@@ -335,7 +335,8 @@ export interface State {
   outside: WeatherNote[];
   /** What to do because of the weather, the most urgent first. */
   sky: SkyTip[];
-  nice: NiceDay | null;
+  /** A wink about the day outside. */
+  remark: Remark | null;
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;

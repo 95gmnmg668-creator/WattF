@@ -9,7 +9,7 @@ import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
 
-const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', leave: 'Vertrek', nice: 'Mooi weer' };
+const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example }: { state: State; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {

@@ -4,7 +4,7 @@ const go = (page: Page, name: string) => page.getByRole('navigation').getByRole(
 const day = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 test.beforeEach(async ({ page, request }) => {
-  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, dishwasherReady: 7, dishwasherNight: false, tipsOff: [], roomNames: {} } });
+  await request.put('/api/settings', { data: { contract: 'anwb', home: true, worthDay: 0.2, dishwasherReady: 7, dishwasherNight: false, tipsOff: ['nice'], roomNames: {} } });
   await request.put('/api/demo', { data: { day: null, hour: null } });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
@@ -22,7 +22,6 @@ test('shows a very expensive peak, what it costs and what to do', async ({ page 
 test('turns around on a sunny day', async ({ page }) => {
   await day(page, 'Veel zon');
   await expect(page.getByRole('heading', { name: 'Zet nu alles aan. Je hebt zon over.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Zeker' }).click();
   await expect(page.locator('.versus').first()).toContainText('Gratis');
 });
 
@@ -414,6 +413,7 @@ test('loads a newer version of the screen by itself, but not while someone is bu
 });
 
 test('winks on a day that is too nice to stay inside, until someone taps it away', async ({ page }) => {
+  await page.request.put('/api/settings', { data: { tipsOff: [] } });
   await day(page, 'Veel zon');
   await expect(page.getByText('Lunch je vandaag buiten?')).toBeVisible();
   await page.getByRole('button', { name: 'Zeker' }).click();
