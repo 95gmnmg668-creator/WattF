@@ -9,7 +9,7 @@ import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Background, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
@@ -265,6 +265,13 @@ export class Engine {
   dishwasherMoment(hours: number): number | null {
     this.state();
     return this.momentFor(hours);
+  }
+
+  /** Someone says something about the clean dishes. The machine itself hears nothing of it. */
+  dishes(tap: Dishes) {
+    if (tap.action === 'seen') this.finish?.know(tap.at);
+    else if (tap.action === 'emptied') this.finish?.emptied(tap.at);
+    else this.finish?.full(this.config.devices.find((d) => d.kind === 'dishwasher')?.name ?? 'Vaatwasser', this.clock());
   }
 
   /** A cheaper moment for a dishwasher run of this many hours, when that saves enough to mention. */

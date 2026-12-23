@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Settings, State } from '../../shared/types.ts';
+import type { Dishes, Settings, State } from '../../shared/types.ts';
 import { Locked } from './access.ts';
 import { request } from './source.ts';
 
@@ -57,8 +57,7 @@ export function useWattf() {
     climate: (device: string, wish: Wish) => run('/api/climate', { device, ...wish }),
     /** The same for a television. */
     tvOff: (device: string) => run('/api/tv', { device }),
-    /** Tapped away: the dishwasher is done and someone knows. */
-    dismiss: (at: number) => void run('/api/finish', { at }),
+    dishes: (tap: Dishes) => void run('/api/finish', tap),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }

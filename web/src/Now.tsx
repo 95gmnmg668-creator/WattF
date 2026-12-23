@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
-import { ago, at, capital, clock, euro, list, moment, period } from '../../shared/format.ts';
+import { moodOf } from '../../shared/dishes.ts';
+import { ago, at, capital, clock, euro, lasting, list, moment, period } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Outside } from '../../shared/outside.ts';
-import type { HeatingTip, Plan, State } from '../../shared/types.ts';
+import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
 import { Ask } from './Ask.tsx';
 import { Dial, type Seen } from './Dial.tsx';
+import { Face } from './Face.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
@@ -66,7 +68,7 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
   };
 }
 
-export function Now({ state, seen, see, answer, dismiss, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dismiss: (at: number) => void; refresh: () => void } & Seen) {
+export function Now({ state, seen, see, answer, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false);
   const { outside, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState<string | null>(storage.read);
@@ -124,16 +126,31 @@ export function Now({ state, seen, see, answer, dismiss, refresh }: { state: Sta
         )}
       </section></>}
       {(finish || state.agenda.length > 0) && <div className="agenda">
-        {finish && (
-          <div className="finish" role="status">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7" /></svg>
-            <p>Je {finish.name.toLowerCase()} {finish.sure ? 'is' : 'hoort'} klaar{!finish.sure && ' te zijn'}.<span>Sinds {ago(finish.at, now)}</span></p>
-            <button type="button" onClick={() => dismiss(finish.at)}>Oké</button>
-          </div>
-        )}
+        {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={dishes} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
       </div>}
       <p className="source">{source(state)}</p>
+    </div>
+  );
+}
+
+/** Large until someone has seen it, then a quiet line until the dishes are out. */
+function CleanDishes({ finish: { name, at: since, sure, seen, told }, who, now, tap }: { finish: Finish; who: string; now: number; tap: (tap: Dishes) => void }) {
+  const age = Math.max(0, now - since), face = <Face mood={moodOf(since, now)} />, out = <button type="button" onClick={() => tap({ at: since, action: 'emptied' })}>Uitgeruimd</button>;
+  if (seen) return (
+    <div className="finish" role="status">
+      {face}
+      <p>{who ? `Schone vaat voor ${who}` : 'Schone vaat, nog uitruimen'}
+        {!told && age >= 60_000 && <span>Al {lasting(age)}</span>}
+      </p>
+      {out}
+    </div>
+  );
+  return (
+    <div className="finish" role="status">
+      {face}
+      <p>Je {name.toLowerCase()} {sure ? 'is' : 'hoort'} klaar{!sure && ' te zijn'}.<span>{age < 24 * HOUR ? `Sinds ${ago(since, now)}` : `Al ${lasting(age)}`}{who && `. ${who} ruimt uit`}</span></p>
+      <div className="taps">{out}<button type="button" className="second" onClick={() => tap({ at: since, action: 'seen' })}>Oké</button></div>
     </div>
   );
 }
