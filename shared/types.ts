@@ -149,9 +149,11 @@ export interface Command {
   device: string;
   /** Which lamp or group of lamps, for a device with several. */
   part?: string;
-  action: 'start' | 'on' | 'off' | 'set';
+  action: 'start' | 'stop' | 'on' | 'off' | 'set';
   /** The temperature it asks for, with `set`. */
   value?: number;
+  /** With `stop`: whether it was already washing, or still waiting for its start. */
+  washing?: boolean;
   /** When it has to happen. */
   start: number;
   by: 'person' | 'rule';

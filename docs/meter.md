@@ -54,7 +54,9 @@ Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende
 
 *Extra droog* gaat altijd mee. Heeft een programma dat niet, dan zegt WattF dat en start het zonder. Andere opties die op de vaatwasser aanstaan blijven aan als het programma ze heeft. De vaatwasser vertelt alleen hoe lang zijn eigen gekozen programma duurt, bij de andere rekent WattF met een schatting.
 
-Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Stoppen kan alleen op de vaatwasser zelf. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
+Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
+
+**Stoppen.** Op dezelfde plek kun je een programma stoppen dat loopt (*Stop programma*), of een start afzeggen die nog wacht (*Zeg start af*). WattF vraagt altijd eerst om een bevestiging. Bij het stoppen pompt de vaatwasser eerst het water weg, volgens een [handleiding van een ander model](https://media3.bosch-home.com/Documents/9001641455_A.pdf) duurt dat ongeveer een minuut. De vaat is dan niet schoon en WattF meldt ook niet dat hij klaar is. Voor een nieuwe start moet je misschien opnieuw op *Start op afstand* drukken en vaatwasmiddel bijvullen. Kun je starten vanaf het scherm, dan kun je ook stoppen: het is hetzelfde recht, dus opnieuw koppelen hoeft niet.
 
 Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. Tik je op *Oké*, dan blijft er een kleine regel staan: schone vaat, nog uitruimen. Het gezicht erbij kijkt eerst blij, na 1 uur neutraal, na 2 uur boos en na 4 uur woest. De nacht, van 23:00 tot 07:00, telt niet mee. De regel verdwijnt als iemand op *Uitgeruimd* tikt of als er een nieuw programma begint. Bij Instellingen kun je invullen wie uitruimt. Die krijgt na een tik op *Uitgeruimd* een compliment. Die naam blijft in de map `data` op je Mac. Goed om te weten:
 
@@ -65,7 +67,7 @@ Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. Tik je
 - Tik je op *Start* terwijl er volgens WattF nog schone vaat in zit, dan krijg je een waarschuwing. Starten kan gewoon.
 - Geeft de vaatwasser geen antwoord meer, dan staat er dat hij klaar *hoort* te zijn.
 
-Het koppelen in deze stand, de startknop en de melding zijn alleen met een nagebootste vaatwasser getest.
+Het koppelen in deze stand, de start- en stopknop en de melding zijn alleen met een nagebootste vaatwasser getest.
 
 ## Je boiler erbij
 

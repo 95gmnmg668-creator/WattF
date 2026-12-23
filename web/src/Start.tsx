@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { at, capital, clock, euro, list } from '../../shared/format.ts';
 import { HOUR } from '../../shared/time.ts';
 import type { Device, StartLook } from '../../shared/types.ts';
+import { Stop, stops } from './Stop.tsx';
 import { confirmStart, look } from './source.ts';
 
 /** After this long someone has to look again before confirming. */
@@ -34,9 +35,8 @@ export function Start({ device, now, full, refresh }: { device: Device; now: num
     refresh();
   };
 
+  if (busy !== 'start' && (activity === 'running' || activity === 'ready' || stops(last, now))) return <Stop key={activity === 'ready' ? 'waiting' : 'washing'} device={device} now={now} refresh={refresh} />;
   if (busy === 'start' || (recent && (recent.status === 'requested' || recent.status === 'sent') && now - recent.at < 2 * 60_000)) return <div className="start" role="status"><strong>De start is onderweg</strong><p>Even wachten tot de vaatwasser het bevestigt.</p></div>;
-  if (activity === 'running') return null;
-  if (activity === 'ready') return <div className="start"><p>Toch nu starten? Dat kan op de vaatwasser zelf.</p></div>;
   if (shown && shown.obstacle == null) {
     const { programs, suggested, tonight, machine } = shown, find = (id: string | null) => programs.find((p) => p.id === id);
     const current = find(picked) ?? find(suggested)!, { id, name, extras, dry, hours, exact } = current, waiting = (picked == null && find(tonight)) || current, { later } = waiting;
@@ -58,9 +58,11 @@ export function Start({ device, now, full, refresh }: { device: Device; now: num
       </div>
     );
   }
+  const ended = last?.action === 'stop' && last.status === 'confirmed' && now - last.at < RECENT ? last : null;
   const failed = recent && (recent.status === 'failed' || recent.status === 'expired') ? `Niet gelukt. ${recent.reason}` : null, trouble = shown?.obstacle ?? wrong ?? failed;
   return (
     <div className="start">
+      {ended && !shown && <p role="status">{ended.washing ? `Gestopt om ${clock(ended.at)}. De vaat is nog niet schoon.` : 'De start is afgezegd.'}</p>}
       {trouble && <p role="alert">{trouble}</p>}
       <button type="button" disabled={!!busy} onClick={() => void see()}>{busy ? 'Even kijken' : shown ? 'Kijk opnieuw' : 'Start'}</button>
     </div>

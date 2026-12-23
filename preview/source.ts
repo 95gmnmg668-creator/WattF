@@ -65,6 +65,7 @@ export const ask = async (text: string, previous: Previous): Promise<Reply> => (
 /** Nothing can be started in the preview. */
 export const look = async (): Promise<StartLook | string> => 'Kan niet in het voorbeeld.';
 export const confirmStart = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
+export const confirmStop = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 
 export async function request(path: string, body?: unknown): Promise<State> {
   let e = await engine;

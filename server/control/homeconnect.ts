@@ -28,6 +28,8 @@ export interface Chosen {
 /** A program that the machine offers, with the extra options that it takes. */
 export interface Offer { key: string; longest: number; step: number; possible: string[] }
 
+export type Going = 'washing' | 'waiting' | 'stopping' | null;
+
 /** Bosch refused, so nothing has changed. Any other error leaves it unknown whether the start arrived. */
 export class Refused extends Error {}
 
@@ -41,6 +43,10 @@ export interface Dishwasher {
   /** Every program that can be started from a distance. */
   offers(): Promise<Offer[]>;
   start(program: Chosen, delay: number): Promise<void>;
+  /** What there is to stop: a program that runs, a start that still waits, or nothing. Always a fresh answer, with the reason when it cannot be stopped from here. */
+  going(): Promise<{ what: Going; obstacle: string | null }>;
+  /** Ends the program, or takes back a start that still waits. The machine pumps the water out by itself. */
+  stop(): Promise<void>;
   /** The machine itself says that it runs, or will start after about this many seconds. */
   started(delay: number): Promise<boolean>;
 }
@@ -64,6 +70,10 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
     const { key, options } = selected.parse(answer).data, seconds = options.find((o) => ['RemainingProgramTime', 'EstimatedTotalProgramTime'].includes(last(o.key)))?.value;
     return { key, hours: typeof seconds === 'number' && seconds > 0 ? seconds / 3600 : null, extras: options.filter((o) => o.key.startsWith('Dishcare.') && o.value === true).map((o) => o.key) };
   };
+  const busy = (now: Map<string, string>) => (now.get('RemoteControlActive') === 'false' ? 'Bediening op afstand staat uit in de Home Connect-app.' : now.get('LocalControlActive') === 'true' ? 'Iemand bedient de vaatwasser. Probeer het zo nog eens.' : null);
+  const send = async (method: 'PUT' | 'DELETE', body?: string) => fetch(`${options.base}/api/homeappliances${await path()}/programs/active`, {
+    method, headers: { authorization: `Bearer ${await session.token()}`, accept: TYPE, ...(body && { 'content-type': TYPE }) }, body, signal: AbortSignal.timeout(15_000)
+  });
   return {
     async obstacle() {
       const now = await values(), state = now.get('OperationState') ?? '';
@@ -74,9 +84,7 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
       const open = !['Closed', 'Locked'].includes(now.get('DoorState') ?? '');
       if (now.get('RemoteControlStartAllowed') !== 'true') return `Druk op de vaatwasser op Start op afstand${open ? ' en doe de deur dicht' : ''}.`;
       if (open) return 'De deur staat nog open. Doe hem dicht.';
-      if (now.get('RemoteControlActive') === 'false') return 'Bediening op afstand staat uit in de Home Connect-app.';
-      if (now.get('LocalControlActive') === 'true') return 'Iemand bedient de vaatwasser. Probeer het zo nog eens.';
-      return state === 'Ready' ? null : 'De vaatwasser vraagt aandacht. Kijk even op de machine.';
+      return busy(now) ?? (state === 'Ready' ? null : 'De vaatwasser vraagt aandacht. Kijk even op de machine.');
     },
     async chosen() {
       const now = await onMachine();
@@ -106,12 +114,20 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
     async start(program, delay) {
       // Home Connect only accepts the delay together with the start itself. Zero has to be sent too: a real machine kept an older delay without it
       const later = program.longest > 0 ? [{ key: START, value: delay, unit: 'seconds' }] : [];
-      const body = JSON.stringify({ data: { key: program.key, options: [...program.extras.map((key) => ({ key, value: true })), ...later] } });
-      const url = `${options.base}/api/homeappliances${await path()}/programs/active`, authorization = `Bearer ${await session.token()}`;
-      const res = await fetch(url, { method: 'PUT', headers: { authorization, accept: TYPE, 'content-type': TYPE }, body, signal: AbortSignal.timeout(15_000) });
+      const res = await send('PUT', JSON.stringify({ data: { key: program.key, options: [...program.extras.map((key) => ({ key, value: true })), ...later] } }));
       if (res.status === 403) throw new Refused('WattF heeft geen recht om te starten. Koppel de vaatwasser opnieuw.');
       if (res.status === 409) throw new Refused('De vaatwasser neemt dit programma nu niet aan. Kies een ander programma of start hem op de machine.');
       if (res.status >= 400 && res.status < 500) throw new Refused(`Home Connect weigert de start, status ${res.status}.`);
+      if (!res.ok) throw new HttpError(res.status);
+    },
+    async going() {
+      const now = await values(), state = now.get('OperationState');
+      return { what: state === 'Run' || state === 'Pause' ? 'washing' : state === 'DelayedStart' ? 'waiting' : state === 'Aborting' ? 'stopping' : null, obstacle: busy(now) };
+    },
+    async stop() {
+      const res = await send('DELETE');
+      if (res.status === 403) throw new Refused('WattF heeft geen recht om te stoppen. Koppel de vaatwasser opnieuw.');
+      if (res.status >= 400 && res.status < 500) throw new Refused('De vaatwasser laat zich nu niet stoppen. Doe het op de machine zelf.');
       if (!res.ok) throw new HttpError(res.status);
     },
     async started(delay) {

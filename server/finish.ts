@@ -69,6 +69,9 @@ export class FinishWatch {
     if (done?.at === at) this.keep({ ...this.state, run: null, done: { ...done, seen: true } });
   }
 
+  /** Someone stopped the program. The machine then says that it is finished, but the dishes are not clean. */
+  stopped() { this.keep({ run: null, done: null, told: true }); }
+
   /** Someone took the dishes out. */
   emptied(at: number) {
     if (this.state.done?.at === at) this.keep({ ...this.state, run: null, done: null });

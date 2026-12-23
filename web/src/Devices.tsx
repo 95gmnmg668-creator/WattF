@@ -6,7 +6,7 @@ import { Climate } from './Climate.tsx';
 import { Learning } from './Learning.tsx';
 import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
-import { details, power, status } from './deviceText.ts';
+import { details, power, status, stopped } from './deviceText.ts';
 import { going, Toggle } from './Toggle.tsx';
 
 const upright = matchMedia('(max-aspect-ratio: 1/1)');
@@ -69,7 +69,7 @@ function Unload({ device, state: { finish, settings }, tap }: { device: Device; 
   const { activity } = device.report, [praised, thank] = usePraise();
   if (!finish && praised) return <div className="unload" role="status"><p>{praise(settings.unloader)}</p></div>;
   if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => { thank(); tap({ at: finish.at, action: 'emptied' }); }}>Uitgeruimd</button></div>;
-  if (activity === 'running' || activity === 'ready') return null;
+  if (activity === 'running' || activity === 'ready' || stopped(device)) return null;
   return <div className="unload"><button type="button" onClick={() => tap({ action: 'full' })}>Er zit schone vaat in</button></div>;
 }
 

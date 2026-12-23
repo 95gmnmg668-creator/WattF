@@ -36,6 +36,7 @@ async function machine() {
     /** The programs it offers, each with its extra options. */
     offers: { Eco50: ['ExtraDry', 'HalfLoad'], Auto2: ['ExtraDry', 'HalfLoad', 'VarioSpeedPlus'], Kurz60: [], Intensiv70: ['ExtraDry'], MachineCare: [] } as Record<string, string[]>, broken: '', asked: [] as string[],
     /** How it answers a start: do it, refuse it with a status, do it without an answer, or stay silent and do nothing. */
+    onStop: 'do' as 'do' | number | 'lose answer' | 'ignore', /** How many answers it says that it is still stopping. */ pumping: 0,
     onStart: 'do' as 'do' | number | 'lose answer' | 'ignore', writes: [] as { method: string; path: string; body: unknown }[], reads: 0, scopes: [] as string[], base: ''
   };
   const server = createServer((req, res) => { void (async () => {
@@ -48,6 +49,11 @@ async function machine() {
     }
     if (req.method !== 'GET') {
       m.writes.push({ method: req.method!, path, body: body ? JSON.parse(body) : null });
+      if (req.method === 'DELETE') {
+        if (typeof m.onStop === 'number') return send({ error: {} }, m.onStop);
+        if (m.onStop !== 'ignore') m.state = m.state === 'Run' ? 'Aborting' : 'Ready';
+        return m.onStop === 'do' ? res.writeHead(204).end() : req.socket.destroy();
+      }
       if (typeof m.onStart === 'number') return send({ error: {} }, m.onStart);
       const options = (JSON.parse(body) as { data: { options: { key: string; value: number }[] } }).data.options;
       // a real machine falls back on the delay it still had
@@ -55,6 +61,7 @@ async function machine() {
       return m.onStart === 'do' ? res.writeHead(204).end() : req.socket.destroy();
     }
     m.reads++; m.asked.push(path.split('/VOORBEELD-1')[1] ?? path);
+    if (path.endsWith('/status') && m.state === 'Aborting' && m.pumping-- <= 0) m.state = 'Finished';
     if (path.endsWith('/status')) return send({ data: { status: [
       { key: 'BSH.Common.Status.OperationState', value: `BSH.Common.EnumType.OperationState.${m.state}` }, { key: 'BSH.Common.Status.DoorState', value: `BSH.Common.EnumType.DoorState.${m.door}` },
       { key: 'BSH.Common.Status.RemoteControlStartAllowed', value: m.allowed }, { key: 'BSH.Common.Status.RemoteControlActive', value: true }, { key: 'BSH.Common.Status.LocalControlActive', value: m.local }
@@ -202,12 +209,57 @@ describe('starting the dishwasher', () => {
 describe('the start button on the screen', () => {
   async function button(cheaper: Cheaper = () => null, hour = 10) {
     const m = await machine(), options = { clientId: 'x', appliance: 'Dishwasher', base: m.base }, log = new CommandLog(null), clock = { now: at(hour) };
-    let done = () => undefined as void;
+    let done = () => undefined as void, stopped = 0;
     const finished = new Promise<void>((r) => { done = r; });
-    const b = new StartButton({ device: 'dishwasher', machine: homeConnectDishwasher(options, loggedIn()), log, cheaper, clock: () => clock.now, wait: async () => undefined, done });
+    const b = new StartButton({ device: 'dishwasher', machine: homeConnectDishwasher(options, loggedIn()), log, cheaper, clock: () => clock.now, wait: async () => undefined, done, stopped: () => { stopped++; } });
     const look = async () => { const seen = await b.look(); if (seen.obstacle != null) throw new Error(seen.obstacle); return { ...seen, program: seen.suggested, first: seen.programs.find((p) => p.id === seen.suggested)!, get: (name: string) => seen.programs.find((p) => p.name === name)! }; };
-    return { m, b, log, clock, finished, look, last: () => log.last('dishwasher') };
+    return { m, b, log, clock, finished, look, stopped: () => stopped, last: () => log.last('dishwasher') };
   }
+  it('stops a running program, and waits until the water is out', async () => {
+    const { m, b, finished, last, stopped } = await button();
+    Object.assign(m, { state: 'Run', pumping: 2 });
+    expect(await b.stop(true)).toMatchObject({ action: 'stop', washing: true, by: 'person', status: 'sent' });
+    await finished;
+    expect(m.writes).toEqual([{ method: 'DELETE', path: '/api/homeappliances/VOORBEELD-1/programs/active', body: null }]);
+    expect(m.state).toBe('Finished');
+    expect(last()).toMatchObject({ action: 'stop', status: 'confirmed' });
+    expect(stopped()).toBe(2);
+  });
+  it('takes back a start that still waits', async () => {
+    const { m, b, finished, last } = await button();
+    m.state = 'DelayedStart';
+    await b.stop(false);
+    await finished;
+    expect(m.state).toBe('Ready');
+    expect(last()).toMatchObject({ action: 'stop', washing: false, status: 'confirmed' });
+  });
+  it.each([
+    ['the program began in the meantime', { state: 'Run' }, false, 'net begonnen'], ['it still waits', { state: 'DelayedStart' }, true, 'loopt nog niet'],
+    ['it is done', { state: 'Finished' }, true, 'niet meer bezig'], ['it is stopping already', { state: 'Aborting', pumping: 9 }, true, 'al aan het stoppen'], ['someone stands at the machine', { state: 'Run', local: true }, true, 'Iemand bedient']
+  ])('stops nothing when %s', async (_, state, washing, reason) => {
+    const { m, b, last } = await button();
+    Object.assign(m, state);
+    await expect(b.stop(washing)).rejects.toThrow(reason);
+    expect(m.writes).toEqual([]);
+    expect(last()).toBeNull();
+  });
+  it.each([[403, 'geen recht'], [409, 'nu niet stoppen'], ['ignore', 'meldt niet']] as const)('says that a stop did not work after %s, and never repeats it', async (onStop, reason) => {
+    const { m, b, finished, last, stopped } = await button();
+    Object.assign(m, { state: 'Run', onStop });
+    await b.stop(true);
+    await finished;
+    expect(m.writes).toHaveLength(1);
+    expect(last()).toMatchObject({ status: 'failed', reason: expect.stringContaining(reason) });
+    expect(stopped()).toBe(onStop === 'ignore' ? 1 : 0);
+  });
+  it('believes the machine when the answer to a stop got lost', async () => {
+    const { m, b, finished, last } = await button();
+    Object.assign(m, { state: 'Run', onStop: 'lose answer' });
+    await b.stop(true);
+    await finished;
+    expect(m.writes).toHaveLength(1);
+    expect(last()!.status).toBe('confirmed');
+  });
   it('shows the program first and starts it only after a second tap', async () => {
     const { m, b, look, finished, last } = await button();
     m.kept = 38_695;
@@ -337,10 +389,10 @@ describe('the start button on the screen', () => {
       const res = { headersSent: false, setHeader() { return res; }, writeHead(s: number) { status = s; return res; }, end(text: string) { done({ status, body: JSON.parse(text) }); return res; } };
       createApp(running, '/').emit('request', req, res);
     });
-    return { m, cookie, send, poll: () => running.engine.hub.poll(true), device: () => running.engine.state().devices.find((d) => d.id === 'dishwasher')!, async close() { await running.stop(); await home.close(); } };
+    return { m, cookie, send, running: () => running.engine.state(), poll: () => running.engine.hub.poll(true), device: () => running.engine.state().devices.find((d) => d.id === 'dishwasher')!, async close() { await running.stop(); await home.close(); } };
   }
   it('works over the network, only for a device with the code', async () => {
-    const { m, cookie, send, device, close } = await app(true);
+    const { m, cookie, send, device, running, close } = await app(true);
     expect(m.scopes[0]).toContain('Dishwasher-Control');
     expect(device().control).toMatchObject({ start: true });
     expect((await send('POST', '/api/look', { device: 'dishwasher' }, {})).status).toBe(401);
@@ -357,14 +409,24 @@ describe('the start button on the screen', () => {
     expect(m.writes).toHaveLength(1);
     // the screen sees it running without waiting for the next turn
     await vi.waitFor(() => expect(device().report.activity).toBe('running'), 8000);
+    // and stops again, without calling the dishes clean
+    expect((await send('PUT', '/api/stop', { device: 'dishwasher', washing: true }, {})).status).toBe(401);
+    expect((await send('PUT', '/api/stop', { device: 'dishwasher', washing: true }, { cookie, origin: 'http://ergens.anders' })).status).toBe(403);
+    expect((await send('PUT', '/api/stop', { device: 'dishwasher' })).status).toBe(400);
+    expect((await send('PUT', '/api/stop', { device: 'dishwasher', washing: false })).status).toBe(409);
+    expect(m.writes).toHaveLength(1);
+    expect((await send('PUT', '/api/stop', { device: 'dishwasher', washing: true })).status).toBe(200);
+    await vi.waitFor(() => expect(device().report.activity).toBe('finished'), 8000);
+    expect(running().finish).toBeNull();
     await close();
-  }, 15_000);
+  }, 25_000);
   it('stays off unless someone turned it on', async () => {
     const { m, send, device, close } = await app(false);
     expect(m.scopes[0]).not.toContain('Control');
     expect(device().control).toBeUndefined();
     expect((await send('POST', '/api/look', { device: 'dishwasher' })).status).toBe(404);
     expect((await send('PUT', '/api/start', { device: 'dishwasher', program: 'x', at: null })).status).toBe(404);
+    expect((await send('PUT', '/api/stop', { device: 'dishwasher', washing: true })).status).toBe(404);
     expect(m.writes).toEqual([]);
     await close();
   });

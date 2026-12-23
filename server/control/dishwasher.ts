@@ -15,6 +15,9 @@ const VALID = 2 * MINUTE;
 /** Pauses between the questions whether it worked. */
 const CHECKS = [5_000, 15_000, 40_000];
 
+/** Pumping the water out takes about a minute. */
+const STOP_CHECKS = [5_000, 15_000, 40_000, 60_000];
+
 /** When to start a run of this many hours. null while WattF does not know, for example without prices or at night. */
 export type Moment = (hours: number) => number | null;
 
@@ -50,6 +53,26 @@ export async function startOnce({ device, machine, log, now, wait, sent }: Way, 
     if (await machine.started(delay).catch(() => false)) return update({ status: 'confirmed' });
   }
   return update({ status: 'failed', reason: 'De vaatwasser meldt niet dat hij op het gevraagde moment start. Kijk even op de machine.' });
+}
+
+/** Sends one stop and finds out whether it worked. Never repeats, just like a start. */
+export async function stopOnce({ device, machine, log, now, wait, sent }: Way, washing: boolean): Promise<Command> {
+  let command: Command = { ...newCommand(device, now(), now(), 'person'), action: 'stop', washing };
+  const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return command; };
+  update({});
+  try {
+    await machine.stop();
+    update({ status: 'sent' });
+  } catch (e) {
+    if (e instanceof Refused) return update({ status: 'failed', reason: e.message });
+    // no clear answer: the machine itself has to tell
+  }
+  sent?.(command);
+  for (const pause of STOP_CHECKS) {
+    await (wait ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(pause);
+    if (await machine.going().then((g) => g.what === null, () => false)) return update({ status: 'confirmed' });
+  }
+  return update({ status: 'failed', reason: 'De vaatwasser meldt niet dat hij gestopt is. Kijk even op de machine.' });
 }
 
 /**
