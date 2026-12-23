@@ -357,8 +357,10 @@ select { min-width: 13rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
 .choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
 .choice [aria-pressed='true'] { background: #16181d; color: #fff; }
-.switches { flex: 1; min-width: min(100%, 17rem); }
-.switches > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.switches { display: grid; gap: 0.5rem; flex: 1; min-width: min(100%, 17rem); }
+.switches > div { min-height: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.switches .choice { flex: 0 0 12.75rem; }
+.switches .choice button { flex: 1 1 0; padding-inline: 0; }
 .choice.several { flex-wrap: wrap; justify-content: flex-end; }
 .choice.several [aria-pressed='false'] { text-decoration: line-through; opacity: 0.6; }
 .demobar { flex: 1; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; justify-content: flex-end; }

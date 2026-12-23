@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
-import { aircoMode, chosen, type Shortcut } from '../../shared/shortcuts.ts';
+import { aircoMode, chosen, spot, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock } from '../../shared/format.ts';
 import type { Command, Report, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
@@ -49,12 +49,12 @@ function LampsCircle({ of: { device, kind, name }, state, set, open }: { of: Sho
   return <Circle kind={kind} label={name} on={wish ?? lit > 0} busy={wish != null} able={able && device.availability === 'live'} tap={() => void tap()} />;
 }
 
-function AircoCircle({ of: { device, kind, name }, state, set }: { of: Shortcut; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
+function AircoCircle({ of: { device, kind, name }, state, several, set }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
   const [tapped, setTapped] = useState<boolean | null>(null), { report: { activity, mode }, control } = device;
   const pending = asks(control!.last, state.now), wish = tapped ?? (pending && pending.action !== 'set' ? pending.action === 'on' : null), on = wish ?? activity === 'on', turns = aircoMode(state.settings, state.now), does = mode ?? (on ? turns : undefined);
   const tap = async () => { const to = !on; setTapped(to); await set(device.id, to ? { on: true, mode: turns } : { on: false }); setTapped(null); };
   const word = on && does ? MODES[does] : undefined;
-  return <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={wish != null || !!pending} able={device.availability === 'live' && (activity === 'on' || activity === 'off')} word={word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void tap()} />;
+  return <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={wish != null || !!pending} able={device.availability === 'live' && (activity === 'on' || activity === 'off')} word={several ? spot(name) : word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void tap()} />;
 }
 
 /** Two taps start Auto with extra dry. The first one asks the machine whether that is possible, and starts nothing. */
@@ -90,7 +90,7 @@ function DishwasherCircle({ of: { device, kind, name }, state, say, open, refres
 
 /** The round buttons on the first screen, for what someone does every day. */
 export function Shortcuts({ state, lamp, climate, open, refresh }: { state: State; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; open: (device: string) => void; refresh: () => void }) {
-  const [said, say] = useState<string | null>(null), [closed, close] = useState<string | null>(null), shown = chosen(state.devices, state.settings.shortcuts);
+  const [said, say] = useState<string | null>(null), [closed, close] = useState<string | null>(null), shown = chosen(state.devices, state.settings, state.now);
   useEffect(() => {
     if (!said) return;
     const forget = setTimeout(() => say(null), ARMED);
@@ -103,7 +103,7 @@ export function Shortcuts({ state, lamp, climate, open, refresh }: { state: Stat
     <div className="shortcuts" role="group" aria-label="Snel bedienen">
       {shown.map((s) => {
         const tell = { of: s, state, say, open };
-        return s.kind === 'lamps' ? <LampsCircle key={s.id} {...tell} set={lamp} /> : s.kind === 'airco' ? <AircoCircle key={s.id} {...tell} set={climate} /> : <DishwasherCircle key={s.id} {...tell} refresh={refresh} />;
+        return s.kind === 'lamps' ? <LampsCircle key={s.id} {...tell} set={lamp} /> : s.kind === 'airco' ? <AircoCircle key={s.id} {...tell} several={shown.filter((x) => x.kind === 'airco').length > 1} set={climate} /> : <DishwasherCircle key={s.id} {...tell} refresh={refresh} />;
       })}
       <div role="status">{text && <p onClick={() => { if (said) say(null); else if (failed) close(failed.id); }}>{text}</p>}</div>
     </div>

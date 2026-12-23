@@ -216,12 +216,20 @@ describe('the round buttons', () => {
   const device = (id: string, kind: Device['kind'], name: string, more: Partial<Device> = {}): Device => ({ id, kind, name, via: '', availability: 'live', simulated: false, seen: 1, problem: null, report: {}, control: { last: null }, ...more });
   const group = (id: string): LampGroup => ({ id, name: id, type: 'room', lamps: [id] });
   const all = [device('zolder', 'airco', 'Airco Zolder'), device('kamer', 'airco', 'Airco Woonkamer'), device('vaat', 'dishwasher', 'Vaatwasser', { control: { last: null, start: true } }), device('licht', 'lights', 'Verlichting', { report: { lamps: [], groups: [group('a'), group('b')] } })];
-  const ids = (devices: Device[], picked: string[] | null) => chosen(devices, picked).map((s) => s.id);
-  it('starts with what is downstairs, and shows no more than three', () => {
+  const winter = Date.parse('2026-12-23T12:00:00Z'), july = Date.parse('2027-07-01T12:00:00Z');
+  const ids = (devices: Device[], shortcuts: string[] | null, now = winter, summerShortcuts: string[] = []) => chosen(devices, { shortcuts, summerShortcuts }, now).map((s) => s.id);
+  it('starts with what is downstairs, and shows no more than four', () => {
     expect(ids(all, null)).toEqual(['downstairs', 'vaat', 'kamer']);
     expect(ids(all, ['zolder', 'vaat'])).toEqual(['vaat', 'zolder']);
-    expect(ids(all, ['downstairs', 'vaat', 'zolder', 'kamer'])).toHaveLength(3);
+    expect(ids(all, ['downstairs', 'vaat', 'zolder', 'kamer'])).toHaveLength(4);
+    expect(ids([...all, device('gang', 'airco', 'Airco Gang')], ['downstairs', 'vaat', 'zolder', 'kamer', 'gang'])).toHaveLength(4);
     expect(ids(all, [])).toEqual([]);
+  });
+  it('shows an air conditioner upstairs only in summer, unless someone chose otherwise', () => {
+    expect(ids(all, null, july)).toEqual(['downstairs', 'vaat', 'zolder', 'kamer']);
+    expect(ids(all, ['vaat', 'kamer'], july, ['kamer'])).toEqual(['vaat', 'kamer']);
+    expect(ids(all, ['vaat', 'kamer'], winter, ['kamer'])).toEqual(['vaat']);
+    expect(ids(all, ['zolder'], winter)).toEqual(['zolder']);
   });
   it('does not guess between air conditioners, and offers only what someone may operate', () => {
     expect(ids([all[0]!, device('gang', 'airco', 'Airco Gang')], null)).toEqual([]);

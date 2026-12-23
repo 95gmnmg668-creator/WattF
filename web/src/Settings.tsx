@@ -4,7 +4,7 @@ import { EXTREME } from '../../shared/plan.ts';
 import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
-import { aircoMode, chosen, MOST, possible } from '../../shared/shortcuts.ts';
+import { aircoMode, MOST, picks, possible } from '../../shared/shortcuts.ts';
 import type { AircoMode, Settings, State } from '../../shared/types.ts';
 import { CalendarRow } from './CalendarRow.tsx';
 import { Choice } from './Choice.tsx';
@@ -12,11 +12,15 @@ import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
 import { Toggle } from './Toggle.tsx';
 
+/** When a round button stands on the first screen. */
+type When = 'never' | 'summer' | 'always';
+
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
-  const { settings: s, contract, demo } = state, round = possible(state.devices), shown = chosen(state.devices, s.shortcuts).map((x) => x.id);
+  const { settings: s, contract, demo } = state, round = possible(state.devices), shown = picks(state.devices, s);
+  const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
   return (
     <div className="settings">
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
@@ -36,9 +40,17 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
         </Row>
       )}
       {round.length > 0 && (
-        <Row name="Knoppen op Nu" note={`Zet aan wat je op het eerste scherm wilt zien, hooguit ${MOST}.`}>
+        <Row name="Knoppen op Nu" note={`Zet aan wat je op het eerste scherm wilt zien, hooguit ${MOST}.${round.some((x) => x.kind === 'airco') ? ' Zomer is van mei tot en met september.' : ''}`}>
           <div className="switches" role="group" aria-label="Knoppen op Nu">
-            {round.map(({ id, name }) => <div key={id}><span>{name}</span><Toggle name={name} on={shown.includes(id)} wish={null} able={shown.includes(id) || shown.length < MOST} tap={(on) => change({ shortcuts: on ? [...shown, id] : shown.filter((x) => x !== id) })} /></div>)}
+            {round.map(({ id, kind, name }) => {
+              const on = shown.all.includes(id), full = !on && shown.all.length >= MOST;
+              return (
+                <div key={id}><span>{name}</span>{kind === 'airco'
+                  ? <Choice<When> name={name} able={!full} value={!on ? 'never' : shown.summer.includes(id) ? 'summer' : 'always'} pick={(when) => place(id, when)} options={[{ value: 'never', label: 'Uit' }, { value: 'summer', label: 'Zomer' }, { value: 'always', label: 'Altijd' }]} />
+                  : <Toggle name={name} on={on} wish={null} able={!full} tap={(to) => place(id, to ? 'always' : 'never')} />}
+                </div>
+              );
+            })}
           </div>
         </Row>
       )}

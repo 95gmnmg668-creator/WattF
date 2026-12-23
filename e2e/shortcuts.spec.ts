@@ -39,8 +39,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await go('Instellingen');
       await page.getByRole('group', { name: 'Daikin bedienen' }).getByRole('button', { name: 'Aan' }).click();
       const choice = page.getByRole('group', { name: 'Knoppen op Nu' });
-      await expect(choice.getByRole('switch', { name: 'Airco Woonkamer' })).toBeChecked();
-      await expect(choice.getByRole('switch', { name: 'Airco Zolder' })).toBeDisabled();
+      const when = (airco: string, pick: string) => choice.getByRole('group', { name: airco }).getByRole('button', { name: pick });
+      await expect(when('Airco Woonkamer', 'Altijd')).toHaveAttribute('aria-pressed', 'true');
+      await expect(when('Airco Zolder', 'Zomer')).toHaveAttribute('aria-pressed', 'true');
       await choice.scrollIntoViewIfNeeded();
       await shot('instellingen');
       const season = page.getByRole('group', { name: 'Airco aanzetten' });
@@ -83,9 +84,20 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       await go('Instellingen');
-      await choice.getByRole('switch', { name: 'Vaatwasser' }).click();
-      await expect(choice.getByRole('switch', { name: 'Airco Zolder' })).toBeEnabled();
+      await when('Airco Zolder', 'Altijd').click();
       await go('Nu');
+      await expect(row.locator('button')).toHaveCount(4);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toContainText('onder');
+      await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toContainText('boven');
+      await shot('vier');
+      await go('Instellingen');
+      await choice.getByRole('switch', { name: 'Vaatwasser' }).click();
+      await when('Airco Woonkamer', 'Uit').click();
+      await when('Airco Zolder', 'Altijd').click();
+      await go('Nu');
+      await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toBeVisible();
+      await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toHaveCount(0);
       await expect(row.getByRole('button', { name: /vaatwasser/i })).toHaveCount(0);
     } finally {
       server.closeAllConnections();

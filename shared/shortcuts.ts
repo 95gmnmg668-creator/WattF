@@ -3,7 +3,7 @@ import { localDate } from './time.ts';
 import type { AircoMode, Device, Settings } from './types.ts';
 
 /** More does not fit calmly on the first screen. */
-export const MOST = 3;
+export const MOST = 4;
 
 /** A round button on the first screen. The id is that of the device, or of the lamps downstairs together. */
 export interface Shortcut { id: string; kind: 'lamps' | 'dishwasher' | 'airco'; name: string; device: Device }
@@ -18,16 +18,33 @@ export function possible(devices: Device[]): Shortcut[] {
   ];
 }
 
-/** The buttons that someone chose. As long as nobody did: the lamps, the dishwasher and the air conditioner downstairs. */
-export function chosen(devices: Device[], picked: string[] | null): Shortcut[] {
-  const all = possible(devices), aircos = all.filter((s) => s.kind === 'airco');
-  if (picked) return all.filter((s) => picked.includes(s.id)).slice(0, MOST);
-  const below = aircos.find((s) => isDownstairs(s.name) || /woonkamer|huiskamer/i.test(s.name)) ?? (aircos.length === 1 ? aircos[0] : undefined);
-  return all.filter((s) => s.kind !== 'airco' || s === below).slice(0, MOST);
+/** Whether an air conditioner cools now, from May to September. */
+export const summer = (now: number) => { const month = Number(localDate(now).slice(5, 7)); return month >= 5 && month <= 9; };
+
+type Chosen = Pick<Settings, 'shortcuts' | 'summerShortcuts'>;
+const UPSTAIRS = /\b(boven|zolder|overloop|verdieping)|slaapkamer/i;
+const below = (name: string) => isDownstairs(name) || /woonkamer|huiskamer/i.test(name);
+/** Where an air conditioner hangs, short enough for inside a circle. */
+export const spot = (name: string) => (below(name) ? 'onder' : UPSTAIRS.test(name) ? 'boven' : name.replace(/^airco\s+/i, '').slice(0, 6));
+
+/**
+ * The buttons that someone chose, and which of those only stand there in summer. As long as nobody did: the lamps, the
+ * dishwasher, the air conditioner downstairs, and one upstairs only in summer.
+ */
+export function picks(devices: Device[], { shortcuts, summerShortcuts }: Chosen): { all: string[]; summer: string[] } {
+  const list = possible(devices), known = (ids: string[]) => list.map((s) => s.id).filter((id) => ids.includes(id));
+  if (shortcuts) { const all = known(shortcuts).slice(0, MOST); return { all, summer: all.filter((id) => summerShortcuts.includes(id)) }; }
+  const aircos = list.filter((s) => s.kind === 'airco');
+  const first = aircos.find((s) => below(s.name)) ?? (aircos.length === 1 ? aircos[0] : undefined);
+  const above = aircos.filter((s) => s !== first && UPSTAIRS.test(s.name)).map((s) => s.id), all = list.filter((s) => s.kind !== 'airco' || s === first || above.includes(s.id)).map((s) => s.id).slice(0, MOST);
+  return { all, summer: all.filter((id) => above.includes(id)) };
 }
 
-/** What an air conditioner does when someone turns it on: cooling from May to September and heating for the rest of the year, unless someone chose. */
-export function aircoMode(settings: Pick<Settings, 'aircoMode'>, now: number): AircoMode {
-  const month = Number(localDate(now).slice(5, 7));
-  return settings.aircoMode ?? (month >= 5 && month <= 9 ? 'cooling' : 'heating');
+/** The buttons that stand on the first screen now. */
+export function chosen(devices: Device[], settings: Chosen, now: number): Shortcut[] {
+  const { all, summer: only } = picks(devices, settings);
+  return possible(devices).filter((s) => all.includes(s.id) && (summer(now) || !only.includes(s.id)));
 }
+
+/** What an air conditioner does when someone turns it on: cooling in summer and heating for the rest of the year, unless someone chose. */
+export const aircoMode = (settings: Pick<Settings, 'aircoMode'>, now: number): AircoMode => settings.aircoMode ?? (summer(now) ? 'cooling' : 'heating');

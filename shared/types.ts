@@ -236,6 +236,8 @@ export interface Settings {
   downstairs: string[] | null;
   /** Which round buttons stand on the first screen, or null as long as nobody chose. */
   shortcuts: string[] | null;
+  /** Which of those only stand there from May to September. */
+  summerShortcuts: string[];
   /** What the air conditioners do when someone turns them on, or null for what suits the season. */
   aircoMode: AircoMode | null;
   /** Person per room id. */
