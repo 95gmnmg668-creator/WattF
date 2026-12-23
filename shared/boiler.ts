@@ -7,7 +7,7 @@ const PER_DAY = 6;
 export const DRAW = [0, 0, 0, 0, 0, 0, 0.1, 0.27, 0.13, 0.03, 0.02, 0.02, 0.04, 0.02, 0.01, 0.01, 0.02, 0.05, 0.08, 0.05, 0.03, 0.08, 0.04, 0];
 
 /** Assumed when nothing else is known: 200 litres. At least 60% of a full tank always stays hot. */
-const TYPICAL = { litres: 200, reserve: 0.6, power: 1.8, tau: 110 };
+export const TYPICAL = { litres: 200, reserve: 0.6, power: 1.8, tau: 110 };
 /** This many degrees below the set temperature there is something to heat. */
 export const COOLED = 5;
 
