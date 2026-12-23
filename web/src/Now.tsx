@@ -5,12 +5,13 @@ import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, 
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Outside } from '../../shared/outside.ts';
 import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
-import type { BoostTap } from './api.ts';
+import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import { Face } from './Face.tsx';
 import { praise, usePraise } from './praise.ts';
+import { Shortcuts } from './Shortcuts.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
@@ -87,7 +88,7 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 
-export function Now({ state, seen, see, answer, boost, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
+export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, open, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state);
@@ -120,6 +121,7 @@ export function Now({ state, seen, see, answer, boost, dishes, refresh }: { stat
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
+      <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
       {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <section className="advice">

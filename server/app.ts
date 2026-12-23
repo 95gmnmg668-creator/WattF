@@ -5,6 +5,7 @@ import { isIP } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
+import { DOWNSTAIRS, downstairs, lampsOf } from '../shared/lights.ts';
 import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
 import { settingsPatch } from './settings.ts';
@@ -22,7 +23,7 @@ const startBody = z.object({ device: z.string().max(100), program: z.string().ma
 const stopBody = z.object({ device: z.string().max(100), washing: z.boolean() }).strict();
 const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
-const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
+const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean(), mode: z.enum(['heating', 'cooling']).optional() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
@@ -152,8 +153,9 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           const { device, lamp, on } = wish.data, lamps = engine.lamps.get(device);
           if (!lamps) return json(404, { error: 'WattF mag hier geen lampen schakelen' });
           // only what the screen shows
-          if (!engine.hub.devices().some((d) => d.id === device && [...d.report.lamps ?? [], ...d.report.groups ?? []].some((l) => l.id === lamp))) return json(409, { error: 'Deze lamp staat niet op het scherm' });
-          if ((await lamps.set(lamp, on, 'person')).status === 'confirmed') await engine.hub.refresh(device);
+          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = lamp === DOWNSTAIRS ? downstairs(groups, engine.settings.current.downstairs) : null;
+          if (!rooms && !engine.hub.devices().some((d) => d.id === device && [...d.report.lamps ?? [], ...d.report.groups ?? []].some((l) => l.id === lamp))) return json(409, { error: 'Deze lamp staat niet op het scherm' });
+          if ((await (rooms ? lamps[on ? 'back' : 'off'](lampsOf(groups, rooms), lamp, 'person') : lamps.set(lamp, on, 'person'))).status === 'confirmed') await engine.hub.refresh(device);
         } else if (path === '/api/climate') {
           const wish = climateBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });

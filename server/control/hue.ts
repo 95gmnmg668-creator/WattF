@@ -18,6 +18,8 @@ const CHECKS = [300, 1000, 3000];
 /** Philips asks for at most ten commands a second to lamps. */
 const BETWEEN = 100;
 
+interface Ask { id: string; on: boolean; by: Command['by']; /** Exactly these lamps, instead of the one or the group that `id` names. */ only?: string[] }
+
 /** Switches lamps through a Hue bridge. Kept apart from the adapter, so that reading can never change anything. */
 export class HueLamps {
   private options: { host: string; key: string; log: CommandLog; device?: string; clock?: () => number; wait?: (ms: number) => Promise<void> };
@@ -28,26 +30,39 @@ export class HueLamps {
   read(): Promise<Lighting> { return readLighting((resource) => localJson(this.url(resource), this.request())); }
 
   /** Turns one lamp, zone or room on or off, once, and asks the bridge whether it worked. Several taps wait for each other. */
-  set(id: string, on: boolean, by: Command['by']): Promise<Command> {
-    const asked = this.now(), result = this.queue.then(() => this.send(id, on, by, asked));
+  set(id: string, on: boolean, by: Command['by']): Promise<Command> { return this.next({ id, on, by }); }
+
+  /** Turns off those of these lamps that are on, as one command with a name of its own, and remembers which they were. */
+  off(lamps: string[], id: string, by: Command['by']): Promise<Command> { return this.next({ id, on: false, by, only: lamps }); }
+
+  /** Turns on those of these lamps that the last `off` with this name turned off, or all of them when none was. */
+  back(lamps: string[], id: string, by: Command['by']): Promise<Command> {
+    const before = this.options.log.lamps(this.options.device ?? 'lights', id).filter((l) => lamps.includes(l));
+    return this.next({ id, on: true, by, only: before.length ? before : lamps });
+  }
+
+  private next(ask: Ask): Promise<Command> {
+    const asked = this.now(), result = this.queue.then(() => this.send(ask, asked));
     this.queue = result.catch(() => undefined);
     return result;
   }
 
-  private async send(id: string, on: boolean, by: Command['by'], asked: number): Promise<Command> {
+  private async send({ id, on, by, only }: Ask, asked: number): Promise<Command> {
     const { log, device = 'lights' } = this.options, begun = this.now();
     let command: Command = { id: randomUUID(), device, part: id, action: on ? 'on' : 'off', start: asked, by, at: asked, expires: asked + VALID, status: 'requested' };
     const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return command; };
     update({});
     let aim: Lamp[], paths: string[];
     try {
-      const { lamps, groups } = await this.read(), group = groups.find((g) => g.id === id);
-      const wanted = lamps.filter((l) => (group ? group.lamps.includes(l.id) : l.id === id));
-      aim = wanted.filter((l) => l.reachable);
+      const { lamps, groups } = await this.read(), group = only ? null : groups.find((g) => g.id === id), several = !!(group ?? only);
+      const wanted = lamps.filter((l) => only?.includes(l.id) ?? group?.lamps.includes(l.id) ?? l.id === id);
+      aim = wanted.filter((l) => l.reachable && (!only || l.on !== on));
+      if (only && wanted.some((l) => l.reachable) && !aim.length) return update({ status: 'confirmed' });
+      if (only && aim.length) command.lamps = aim.map((l) => l.id);
       if (!wanted.length) return update({ status: 'failed', reason: 'Deze lamp bestaat niet meer, of het is een stekker' });
-      if (!aim.length) return update({ status: 'failed', reason: `De bridge kan ${group ? 'deze lampen' : 'deze lamp'} niet bereiken. Staat de schakelaar aan?` });
+      if (!aim.length) return update({ status: 'failed', reason: `De bridge kan ${several ? 'deze lampen' : 'deze lamp'} niet bereiken. Staat de schakelaar aan?` });
       if (this.now() > command.expires) return update({ status: 'expired', reason: 'Het duurde te lang' });
-      paths = group?.together ? [`grouped_light/${encodeURIComponent(group.together)}`] : aim.filter((l) => l.on !== on || !group).map((l) => `light/${encodeURIComponent(l.id)}`);
+      paths = group?.together ? [`grouped_light/${encodeURIComponent(group.together)}`] : aim.filter((l) => l.on !== on || !several).map((l) => `light/${encodeURIComponent(l.id)}`);
     } catch {
       return update({ status: 'failed', reason: 'De bridge antwoordt niet' });
     }

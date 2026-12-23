@@ -10,6 +10,9 @@ import { HueLamps } from '../server/control/hue.ts';
 import { CommandLog } from '../server/control/log.ts';
 import { checkBridge, tryLamp } from '../server/lamps.ts';
 import { startWattf } from '../server/setup.ts';
+import { downstairs, isOutside } from '../shared/lights.ts';
+import { chosen } from '../shared/shortcuts.ts';
+import type { Device, LampGroup } from '../shared/types.ts';
 import { startBridge } from './bridge.ts';
 
 const open: { close(): void }[] = [];
@@ -101,8 +104,9 @@ describe('the try-out', () => {
 
 describe('on the screen', () => {
   const PHONE = '192.168.1.20', nothing = { market: async () => ({ slots: [], used: [], failed: [], checked: 0, differs: 0 }), weather: async () => [] };
-  async function app(control?: boolean) {
+  async function app(control?: boolean, furnish: (b: Awaited<ReturnType<typeof bridge>>) => void = () => {}) {
     const b = await bridge(), only = parseConfig({ devices: [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', host: b.host, key: 'sleutel', control } }] });
+    furnish(b);
     const running = await startWattf({ dir: mkdtempSync(join(tmpdir(), 'wattf-')), only, sources: nothing, awake: () => false });
     open.push({ close: () => void running.stop() });
     await running.engine.hub.poll(true);
@@ -113,7 +117,7 @@ describe('on the screen', () => {
       const res = { headersSent: false, setHeader() { return res; }, writeHead(status: number) { done(status); return res; }, end() { return res; } };
       createApp(running, '/').emit('request', req, res);
     });
-    return { b, tap, cookie, device: () => running.engine.state().devices[0]! };
+    return { b, tap, cookie, engine: running.engine, device: () => running.engine.state().devices[0]! };
   }
 
   it('switches the lamp that someone taps and shows what the bridge then reports', async () => {
@@ -145,7 +149,7 @@ describe('on the screen', () => {
     b.zones = [{ name: 'Beneden', lamps: ['a', 'c'] }, { name: 'Zithoek', lamps: ['b', 'a'] }];
     const adapter = hue({ host: b.host, key: 'sleutel', control: true });
     expect((await adapter.read()).groups).toEqual([
-      { id: 'k-Woonkamer', name: 'Woonkamer', type: 'room', lamps: ['b', 'a'] }, { id: 'k-Kamer A', name: 'Kamer A', type: 'room', lamps: ['c'] }, { id: 'z-Beneden', name: 'Beneden', type: 'zone', lamps: ['a', 'c'] }
+      { id: 'k-Woonkamer', name: 'Woonkamer', type: 'room', lamps: ['b', 'a'] }, { id: 'k-Kamer A', name: 'Kamer A', type: 'room', lamps: ['c'] }, { id: 'z-Beneden', name: 'Beneden', type: 'zone', lamps: ['a', 'c'], downstairs: true }
     ]);
     // lamp C has no connection, so it does not count
     expect((await lampsOf(b.host).set('z-Beneden', false, 'person')).status).toBe('confirmed');
@@ -163,6 +167,36 @@ describe('on the screen', () => {
     expect(b.writes.map((w) => w.path).sort()).toEqual(['/clip/v2/resource/light/a', '/clip/v2/resource/light/b']);
     expect(b.lamps.at(-1)!.on).toBe(true);
   });
+  it('turns off everything downstairs except what is outside, and brings back exactly those lamps', async () => {
+    const { b, tap, device, engine } = await app(true, (h) => {
+      const lamp = (id: string, room: string, on: boolean) => ({ id, name: id, on, status: 'connected', room, archetype: 'sultan_bulb' });
+      h.lamps = [lamp('k1', 'Keuken', true), lamp('k2', 'Keuken', false), lamp('h1', 'Hal', true), lamp('t1', 'Terras', true), lamp('s1', 'Slaapkamer', true)];
+      h.kinds = { Terras: 'terrace' };
+    });
+    const burning = () => b.lamps.filter((l) => l.on).map((l) => l.id), below = (on: boolean) => tap({ device: 'lights', lamp: 'downstairs', on });
+    // nobody picked the rooms yet
+    expect(await below(false)).toBe(409);
+    // the room outside does not count, not even when it is on the list
+    engine.settings.update({ downstairs: ['k-Keuken', 'k-Hal', 'k-Terras'] });
+    expect(await below(false)).toBe(200);
+    expect(burning()).toEqual(['t1', 's1']);
+    expect(b.writes.map((w) => w.path)).toEqual(['/clip/v2/resource/light/h1', '/clip/v2/resource/light/k1']);
+    expect(device().control!.last).toMatchObject({ part: 'downstairs', status: 'confirmed', by: 'person' });
+    // once more changes nothing and forgets nothing
+    expect(await below(false)).toBe(200);
+    expect(await below(true)).toBe(200);
+    expect(burning()).toEqual(['k1', 'h1', 't1', 's1']);
+  });
+  it('knows what is downstairs from a zone in the Hue app, until someone picks it', () => {
+    const groups: LampGroup[] = [{ id: 'k', name: 'Keuken', type: 'room', lamps: ['1', '2'] }, { id: 't', name: 'Trap', type: 'room', lamps: ['3', '4'] }, { id: 'b', name: 'Tuin', type: 'room', lamps: ['5'], outside: true }, { id: 'z', name: 'Beneden', type: 'zone', lamps: ['1', '2', '3', '5'], downstairs: true }];
+    expect(downstairs(groups, null)).toEqual(['k']);
+    expect(downstairs(groups, ['t', 'b'])).toEqual(['t']);
+    // another zone with that name, for a few lamps only, changes nothing
+    expect(downstairs([{ id: 'y', name: 'Beneden sfeer', type: 'zone', lamps: ['3', '4'], downstairs: true }, ...groups], null)).toEqual(['k']);
+    expect(downstairs(groups.slice(0, 3), null)).toBeNull();
+    expect(isOutside('Achtertuin')).toBe(true);
+    expect(isOutside('Keuken', 'kitchen')).toBe(false);
+  });
   it('does not offer a plug, because anything can be behind it', async () => {
     const b = await bridge();
     b.lamps[0]!.archetype = 'plug';
@@ -175,5 +209,31 @@ describe('on the screen', () => {
     const { b, tap } = await app(true);
     expect(await Promise.all([tap({ device: 'lights', lamp: 'a', on: false }), tap({ device: 'lights', lamp: 'b', on: true })])).toEqual([200, 200]);
     expect(b.lamps.slice(0, 2).map((l) => l.on)).toEqual([false, true]);
+  });
+});
+
+describe('the round buttons', () => {
+  const device = (id: string, kind: Device['kind'], name: string, more: Partial<Device> = {}): Device => ({ id, kind, name, via: '', availability: 'live', simulated: false, seen: 1, problem: null, report: {}, control: { last: null }, ...more });
+  const group = (id: string): LampGroup => ({ id, name: id, type: 'room', lamps: [id] });
+  const all = [device('zolder', 'airco', 'Airco Zolder'), device('kamer', 'airco', 'Airco Woonkamer'), device('vaat', 'dishwasher', 'Vaatwasser', { control: { last: null, start: true } }), device('licht', 'lights', 'Verlichting', { report: { lamps: [], groups: [group('a'), group('b')] } })];
+  const winter = Date.parse('2026-12-23T12:00:00Z'), july = Date.parse('2027-07-01T12:00:00Z');
+  const ids = (devices: Device[], shortcuts: string[] | null, now = winter, summerShortcuts: string[] = []) => chosen(devices, { shortcuts, summerShortcuts }, now).map((s) => s.id);
+  it('starts with what is downstairs, and shows no more than four', () => {
+    expect(ids(all, null)).toEqual(['downstairs', 'vaat', 'kamer']);
+    expect(ids(all, ['zolder', 'vaat'])).toEqual(['vaat', 'zolder']);
+    expect(ids(all, ['downstairs', 'vaat', 'zolder', 'kamer'])).toHaveLength(4);
+    expect(ids([...all, device('gang', 'airco', 'Airco Gang')], ['downstairs', 'vaat', 'zolder', 'kamer', 'gang'])).toHaveLength(4);
+    expect(ids(all, [])).toEqual([]);
+  });
+  it('shows an air conditioner upstairs only in summer, unless someone chose otherwise', () => {
+    expect(ids(all, null, july)).toEqual(['downstairs', 'vaat', 'zolder', 'kamer']);
+    expect(ids(all, ['vaat', 'kamer'], july, ['kamer'])).toEqual(['vaat', 'kamer']);
+    expect(ids(all, ['vaat', 'kamer'], winter, ['kamer'])).toEqual(['vaat']);
+    expect(ids(all, ['zolder'], winter)).toEqual(['zolder']);
+  });
+  it('does not guess between air conditioners, and offers only what someone may operate', () => {
+    expect(ids([all[0]!, device('gang', 'airco', 'Airco Gang')], null)).toEqual([]);
+    expect(ids([all[0]!], null)).toEqual(['zolder']);
+    expect(ids(all.map((d) => ({ ...d, control: undefined })), null)).toEqual([]);
   });
 });

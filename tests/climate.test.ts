@@ -12,6 +12,7 @@ import { problemIn } from '../server/problem.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { fileTokens, memoryTokens, type TokenStore } from '../server/tokens.ts';
+import { aircoMode } from '../shared/shortcuts.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import type { State } from '../shared/types.ts';
 import { startDaikin, daikinToken } from './daikin.ts';
@@ -42,6 +43,37 @@ describe('operating through Daikin', () => {
       { path: `${AIRCO}/temperatureControl`, body: { value: 22.5, path: '/operationModes/heating/setpoints/roomTemperature' } },
       { path: `${AIRCO}/onOffMode`, body: { value: 'off' } }
     ]);
+  });
+  it('chooses heating or cooling before it turns on, and only when that differs', async () => {
+    daikin.airco.mode = 'cooling';
+    expect((await ask('airco', { on: true, mode: 'heating' })).status).toBe('confirmed');
+    expect((await ask('airco', { on: false })).status).toBe('confirmed');
+    expect((await ask('airco', { on: true, mode: 'heating' })).status).toBe('confirmed');
+    expect(daikin.writes).toEqual([
+      { path: `${AIRCO}/operationMode`, body: { value: 'heating' } }, { path: `${AIRCO}/onOffMode`, body: { value: 'on' } },
+      { path: `${AIRCO}/onOffMode`, body: { value: 'off' } }, { path: `${AIRCO}/onOffMode`, body: { value: 'on' } }
+    ]);
+  });
+  it('goes from cooling to heating while it stays on', async () => {
+    Object.assign(daikin.airco, { on: true, mode: 'cooling' });
+    expect((await ask('airco', { on: true, mode: 'heating' })).status).toBe('confirmed');
+    expect(daikin.writes).toEqual([{ path: `${AIRCO}/operationMode`, body: { value: 'heating' } }]);
+  });
+  it('never turns on when heating or cooling could not be chosen', async () => {
+    daikin.airco.mode = 'cooling';
+    for (const how of [403, 500, 'lose answer', 'ignore'] as const) {
+      daikin.onCommand = how;
+      daikin.airco.mode = 'cooling';
+      const last = await ask('airco', { on: true, mode: 'heating' });
+      expect(last.status, String(how)).toBe('failed');
+      expect(daikin.airco.on).toBe(false);
+    }
+    expect(daikin.writes.map((w) => w.path.split('/').at(-1))).toEqual(['operationMode', 'operationMode', 'operationMode', 'operationMode', 'onOffMode']);
+  });
+  it('cools in summer and heats the rest of the year, unless someone chose', () => {
+    const at = (day: string) => aircoMode({ aircoMode: null }, Date.parse(`${day}T12:00:00Z`));
+    expect(['2026-12-23', '2027-04-30', '2027-05-01', '2027-09-30', '2027-10-01'].map(at)).toEqual(['heating', 'heating', 'cooling', 'cooling', 'heating']);
+    expect(aircoMode({ aircoMode: 'cooling' }, Date.parse('2026-12-23T12:00:00Z'))).toBe('cooling');
   });
   it('sets the temperature of the heating and the water, and nothing else', async () => {
     expect((await ask('home', { target: 20.5 })).status).toBe('confirmed');

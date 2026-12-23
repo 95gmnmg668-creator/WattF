@@ -114,6 +114,26 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .versus { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.375rem 0.5rem; font-size: 1.125rem; }
 .versus strong { font-size: 2rem; line-height: 1.1; }
 .versus i { grid-column: 1 / -1; height: 0.5rem; }
+/* circles of glass over the drawing, as on the lock screen of a phone. What is on is light */
+.shortcuts { position: absolute; z-index: 1; left: 0.5rem; bottom: 0.75rem; }
+.shortcuts .circles { display: flex; flex-wrap: wrap-reverse; gap: 0.625rem; }
+.shortcuts .circles:has(.more) { width: 30rem; }
+.shortcuts button { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* what a long press shows, above the circles */
+.shortcuts .more { order: 1; flex: 0 0 100%; max-height: 24rem; padding: 0.875rem; display: flex; flex-wrap: wrap; gap: 0.5rem; overflow-y: auto; border-radius: 1.25rem; background: rgb(14 17 24 / 0.9); }
+.shortcuts button { width: max(48px, 3.5rem); height: max(48px, 3.5rem); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: rgb(214 228 250 / 0.3); -webkit-backdrop-filter: blur(0.375rem); backdrop-filter: blur(0.375rem); color: #fff; }
+.shortcuts .more button { width: auto; height: max(44px, 2.75rem); min-height: 0; padding: 0 1rem; border-radius: 2rem; font-size: 1.0625rem; font-weight: 600; white-space: nowrap; }
+.shortcuts .more [aria-busy='true'] { opacity: 0.7; }
+.shortcuts svg { width: 1.625rem; height: 1.625rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shortcuts button:has(small) svg { width: 1.25rem; height: 1.25rem; }
+.shortcuts small { font-size: max(11px, 0.8125rem); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.shortcuts [data-state] { background: rgb(255 255 255 / 0.88); color: #16181d; }
+.shortcuts [data-state='warm'] { background: rgb(255 214 170 / 0.94); }
+.shortcuts [data-state='cool'] { background: rgb(186 224 255 / 0.94); }
+.shortcuts button:disabled { opacity: 0.45; cursor: default; }
+.shortcuts button[aria-busy='true'] { cursor: default; }
+.shortcuts [role='status'] { position: absolute; left: 0; bottom: calc(100% + 0.5rem); width: 22rem; }
+.shortcuts p { width: fit-content; padding: 0.5rem 0.75rem; border-radius: 0.875rem; background: rgb(14 17 24 / 0.82); color: #fff; font-size: 1rem; line-height: 1.3; }
 /* light, like the chosen screen in the menu, so that it stands out from the advice */
 .agenda { position: absolute; z-index: 1; right: 1.75rem; bottom: 0.75rem; max-width: 36rem; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; border-radius: 0.875rem; background: #fff; color: #16181d; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
 .agenda ul { padding: 0; list-style: none; display: grid; gap: 0.5rem; }
@@ -181,6 +201,8 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .enter button { height: max(44px, 3.25rem); border-radius: 0.625rem; background: #eceef2; color: #16181d; font-weight: 600; }
 .enter button:disabled { opacity: 0.4; cursor: default; }
 .source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
+/* the round buttons lie under the house, so this goes under the menu */
+.now:has(.shortcuts) .source { left: -5.875rem; width: 5.875rem; line-height: 1.2; }
 .source span { display: block; font-variant-numeric: tabular-nums; }
 
 .devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }
@@ -194,6 +216,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .item[data-dragged] > button { cursor: grabbing; }
 @media (prefers-reduced-motion: no-preference) { .list[data-sorting] .item:not([data-dragged]) { transition: transform 0.16s ease-out; } }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.list .lamps h2 { padding: 0; }
 .list strong { font-weight: 600; }
 .list [aria-pressed='true'] { background: #16181d; color: #fff; }
 .power { text-align: right; font-variant-numeric: tabular-nums; }
@@ -216,6 +239,18 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .lamps .lit button:disabled { opacity: 0.55; }
 .lamps .lit svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .lamps .lit p { font-size: 1.125rem; font-weight: 600; }
+/* the same height in every state, so the list below stays where it is */
+.lamps div.downstairs, .lamps .downstairs > div { margin-top: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+.lamps .downstairs button { width: auto; min-height: max(44px, 2.75rem); padding: 0 0.875rem; display: block; border-radius: 0.75rem; font-size: 1.0625rem; font-weight: 600; white-space: nowrap; }
+.lamps .downstairs .main { border: 1px solid #16181d; display: flex; align-items: center; gap: 0.5rem; }
+.lamps .downstairs svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lamps .downstairs .main:disabled { border-color: var(--line); color: var(--soft); cursor: default; }
+.lamps form.downstairs { margin-top: 0.75rem; padding: 0.875rem; border-radius: 0.75rem; background: #fff; }
+.lamps .downstairs fieldset { padding: 0; border: 0; }
+.lamps .downstairs legend { padding: 0 0 0.25rem; font-size: 1.0625rem; font-weight: 600; }
+.lamps .downstairs label { min-height: max(44px, 2.75rem); display: flex; align-items: center; gap: 0.75rem; font-size: 1.0625rem; }
+.lamps .downstairs input { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: #16181d; }
+.lamps .downstairs p { margin-top: 0.375rem; font-size: 0.9375rem; color: var(--soft); }
 .lamps div.open > span { grid-column: 2; }
 .list .lamps .open { row-gap: 0; }
 .lamps .open svg { width: 1.125rem; height: 1.125rem; grid-row: span 2; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -224,19 +259,19 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .lamps ul { grid-column: 1 / -1; margin: 0; padding: 0 0 0.5rem 1.625rem; list-style: none; }
 .lamps section > ul { padding-left: 0; }
 .lamps li { grid-template-columns: minmax(0, 1fr) auto auto; font-size: 1.0625rem; overflow-wrap: anywhere; }
-:is(.lamps, .climate) .toggle { width: 3rem; height: max(44px, 2.75rem); padding: 0; position: relative; }
-:is(.lamps, .climate) .toggle::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 0.875rem); height: 1.75rem; border-radius: 1rem; background: #747c8b; }
-:is(.lamps, .climate) .toggle::after { content: ''; position: absolute; top: calc(50% - 0.6875rem); left: 0.1875rem; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: #fff; }
-:is(.lamps, .climate) .toggle[aria-checked='true']::before { background: #16181d; }
-:is(.lamps, .climate) .toggle[aria-checked='true']::after { transform: translateX(1.25rem); }
-:is(.lamps, .climate) .toggle:disabled { cursor: default; opacity: 0.35; }
+:is(.lamps, .climate, .switches) .toggle { width: 3rem; height: max(44px, 2.75rem); padding: 0; position: relative; }
+:is(.lamps, .climate, .switches) .toggle::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 0.875rem); height: 1.75rem; border-radius: 1rem; background: #747c8b; }
+:is(.lamps, .climate, .switches) .toggle::after { content: ''; position: absolute; top: calc(50% - 0.6875rem); left: 0.1875rem; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: #fff; }
+:is(.lamps, .climate, .switches) .toggle[aria-checked='true']::before { background: #16181d; }
+:is(.lamps, .climate, .switches) .toggle[aria-checked='true']::after { transform: translateX(1.25rem); }
+:is(.lamps, .climate, .switches) .toggle:disabled { cursor: default; opacity: 0.35; }
 :is(.lamps, .climate, .tv-off) button[aria-busy='true'] { cursor: default; }
 /* asked, not confirmed yet: the words say so, and what was tapped moves calmly for those who like that */
 .lamps .lit button[aria-busy='true'] { border-style: dashed; }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.lamps, .climate) .toggle::before { transition: background-color 0.2s ease; }
-  :is(.lamps, .climate) .toggle::after { transition: transform 0.2s ease-out; }
-  :is(.lamps, .climate) .toggle[aria-busy='true']::after, .lamps .lit button[aria-busy='true'] svg, .tv-off button[aria-busy='true'] svg { animation: waits 1.4s ease-in-out infinite; }
+  :is(.lamps, .climate, .switches) .toggle::before { transition: background-color 0.2s ease; }
+  :is(.lamps, .climate, .switches) .toggle::after { transition: transform 0.2s ease-out; }
+  :is(.lamps, .climate, .switches) .toggle[aria-busy='true']::after, .lamps .lit button[aria-busy='true'] svg, .shortcuts [aria-busy='true'] svg, .downstairs [aria-busy='true'] svg, .tv-off button[aria-busy='true'] svg { animation: waits 1.4s ease-in-out infinite; }
 }
 @keyframes waits { 50% { opacity: 0.25; } }
 .lamps [role='alert'] { grid-column: 1 / -1; padding-bottom: 0.5rem; font-size: 1rem; line-height: 1.35; }
@@ -329,6 +364,10 @@ select { min-width: 13rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
 .choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
 .choice [aria-pressed='true'] { background: #16181d; color: #fff; }
+.switches { display: grid; gap: 0.5rem; flex: 1; min-width: min(100%, 17rem); }
+.switches > div { min-height: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.switches .choice { flex: 0 0 12.75rem; }
+.switches .choice button { flex: 1 1 0; padding-inline: 0; }
 .choice.several { flex-wrap: wrap; justify-content: flex-end; }
 .choice.several [aria-pressed='false'] { text-decoration: line-through; opacity: 0.6; }
 .demobar { flex: 1; display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; justify-content: flex-end; }
@@ -359,7 +398,16 @@ select { min-width: 13rem; }
   .advice, .source { position: relative; align-self: stretch; max-width: none; margin: 0 -1.25rem; padding: 1.25rem; background: var(--ground); }
   .advice { flex: 1 0 auto; gap: 1rem; padding-bottom: 0.875rem; }
   .gain { margin-top: -0.375rem; }
-  .source { inset: auto; padding-top: 0; }
+  /* on the ground below the drawing, so that the house stays free */
+  .shortcuts { position: relative; left: auto; bottom: auto; flex: none; align-self: stretch; margin: 0 -1.25rem; background: var(--ground); }
+  .shortcuts .circles, .shortcuts .circles:has(.more) { width: auto; flex-wrap: wrap; padding: 1rem 1.25rem 0; }
+  .shortcuts .more { max-height: none; padding: 0.25rem 0 0; border-radius: 0; background: none; }
+  .shortcuts .dots { position: absolute; right: 0.75rem; bottom: calc(100% + 0.25rem); width: max(44px, 2.75rem); height: max(44px, 2.75rem); }
+  .shortcuts .dots path { stroke-width: 3.5; }
+  .shortcuts .dots[aria-expanded='true'] { background: rgb(255 255 255 / 0.88); color: #16181d; }
+  .shortcuts [role='status'] { position: static; width: auto; }
+  .shortcuts p { margin: 0.75rem 1.25rem 0; padding: 0; border-radius: 0; background: none; }
+  .source, .now:has(.shortcuts) .source { inset: auto; width: auto; padding-top: 0; }
   /* stays in sight above the menu, also when the advice is long */
   .agenda { position: sticky; order: 1; flex: none; right: auto; bottom: 0; max-width: none; align-self: stretch; margin: 0 -0.625rem; padding: 0.75rem; box-shadow: 0 0 0 0.625rem var(--ground); font-size: 1rem; }
   .agenda li, .finish { gap: 0.5rem; }
@@ -368,7 +416,7 @@ select { min-width: 13rem; }
   .finish .taps button { flex: 1; }
   .now:has(.agenda) .advice { margin: 0 -1.25rem; }
   .dark nav { position: relative; background: var(--ground); }
-  .advice, .source, .dark nav { transition: background-color 0.9s ease; }
+  .shortcuts, .advice, .source, .dark nav { transition: background-color 0.9s ease; }
   .devices { display: block; min-height: 0; overflow-y: auto; }
   .list { padding-left: 1.25rem; overflow: visible; }
   .item > [aria-expanded='true'] { border-radius: 0.75rem 0.75rem 0 0; background: #16181d; color: #fff; }
