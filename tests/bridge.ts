@@ -7,12 +7,12 @@ export async function startBridge() {
     zones: [] as { name: string; lamps: string[] }[],
     lamps: [{ id: 'a', name: 'Lamp B', on: true, status: 'connected', room: 'Woonkamer', archetype: 'sultan_bulb' }, { id: 'b', name: 'Lamp A', on: false, status: 'connected', room: 'Woonkamer', archetype: 'sultan_bulb' }, { id: 'c', name: 'Lamp C', on: true, status: 'connectivity_issue', room: 'Kamer A', archetype: 'sultan_bulb' }],
     /** How it answers a switch: do it, do it without an answer, accept it but do nothing, or report an error. */
-    onSwitch: 'do' as 'do' | 'lose answer' | 'ignore' | 'error', model: 'BSB002', pressed: true, writes: [] as { path: string; body: unknown }[], host: '', close() { server.closeAllConnections(); server.close(); }
+    onSwitch: 'do' as 'do' | 'lose answer' | 'ignore' | 'error', model: 'BSB002', /** How long it thinks about a switch, in ms. */ slow: 0, pressed: true, writes: [] as { path: string; body: unknown }[], host: '', close() { server.closeAllConnections(); server.close(); }
   };
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; }).on('end', () => {
-      const send = (data: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data)); };
+      const send = (data: unknown, status = 200) => { setTimeout(() => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(data)), req.method === 'PUT' ? b.slow : 0); };
       if (req.url === '/api/config') return send({ name: 'Voorbeeld', bridgeid: '001788FFFE000000', modelid: b.model });
       if (req.url === '/api') return send(b.pressed ? [{ success: { username: 'sleutel' } }] : [{ error: { type: 101, description: 'link button not pressed' } }]);
       if (req.headers['hue-application-key'] !== 'sleutel') return send({ errors: [{ description: 'unauthorized' }], data: [] }, 403);

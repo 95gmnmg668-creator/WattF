@@ -73,7 +73,7 @@ export interface Device {
   problem: string | null;
   report: Report;
   /** Only for a device that WattF may operate, with the last thing it asked. */
-  control?: { last: Command | null; /** The dishwasher has a start button on the screen. */ start?: boolean };
+  control?: { last: Command | null; /** Lately gone wrong, for each lamp or group of lamps. */ failed?: Command[]; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
 }
