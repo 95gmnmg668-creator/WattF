@@ -6,7 +6,7 @@ import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
 import { HOUR, localHour } from '../shared/time.ts';
-import type { Device, Settings, State, WeatherHour } from '../shared/types.ts';
+import type { Device, Settings, StartLook, State, WeatherHour } from '../shared/types.ts';
 import type { Previous, Reply } from '../shared/voice/answer.ts';
 import recorded from './devices.json';
 
@@ -61,6 +61,10 @@ export const places = {
 };
 
 export const ask = async (text: string, previous: Previous): Promise<Reply> => (await engine).ask(text, previous);
+
+/** Nothing can be started in the preview. */
+export const look = async (): Promise<StartLook | string> => 'Kan niet in het voorbeeld.';
+export const confirmStart = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 
 export async function request(path: string, body?: unknown): Promise<State> {
   let e = await engine;

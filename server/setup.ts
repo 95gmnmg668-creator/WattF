@@ -3,6 +3,7 @@ import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
+import { StartButton } from './control/button.ts';
 import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
 import { HueLamps } from './control/hue.ts';
@@ -27,10 +28,13 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
   const allowed = config.devices.flatMap((d) => (d.kind === 'dishwasher' && d.link?.type === 'homeconnect' && d.link.control ? [{ id: d.id, link: d.link, hours: d.run?.hours }] : []));
   // nothing ever calls these by itself: only a tap on the screen does
   for (const { id, link } of config.devices) if (link?.type === 'hue' && link.control) engine.lamps.set(id, new HueLamps({ host: link.host, key: link.key, log, device: id }));
+  for (const { id, link, run } of config.devices) if (link?.type === 'homeconnect' && link.button) engine.starts.set(id, new StartButton({
+    device: id, machine: homeConnectDishwasher(link, tokens), log, hours: run?.hours, cheaper: (h) => engine.dishwasherCheaper(h), clock: () => engine.now(), done: () => void hub.refresh(id)
+  }));
   // these wait for the setting on the screen, which is off by default
   for (const { id, link } of config.devices) if (link?.type === 'onecta') engine.climate.set(id, new OnectaControl({ device: id, part: link.part, gateway: link.gateway, link, tokens, log, looked: () => hub.refresh(id) }));
   for (const { id, link } of config.devices) if (link?.type === 'webos' && link.control) engine.tvs.set(id, new Television({ ...link, device: id, tokens, log }));
-  engine.operates([...allowed.map((d) => d.id), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
+  engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {
     const starter = new DishwasherStarter({ device: id, machine: homeConnectDishwasher(link, tokens), log, hours, moment: (h) => engine.dishwasherMoment(h), clock: () => engine.now() });
     hub.onRead((d) => { starter.seen(d).catch((e: unknown) => console.warn(`Vaatwasser starten lukt niet: ${e instanceof Error ? e.message : String(e)}`)); });

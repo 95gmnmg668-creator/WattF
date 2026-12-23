@@ -70,7 +70,7 @@ export interface Device {
   problem: string | null;
   report: Report;
   /** Only for a device that WattF may operate, with the last thing it asked. */
-  control?: { last: Command | null };
+  control?: { last: Command | null; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
 }
@@ -85,6 +85,34 @@ export interface Recognition {
   /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */
   result: 'learned' | 'mixed' | 'nothing' | null;
 }
+
+/** One program that the start button can start. */
+export interface StartProgram {
+  /** Belongs to exactly this program with these extras. */
+  id: string;
+  name: string;
+  extras: string[];
+  /** Whether it runs with extra dry. */
+  dry: boolean;
+  /** null when nobody knows. */
+  hours: number | null;
+  /** The machine itself told how long it takes, otherwise it is an estimate. */
+  exact: boolean;
+  /** A cheaper moment, only as a suggestion. */
+  later: { at: number; gain: number } | null;
+}
+
+/** What the start button can start, or what someone has to do first. */
+export type StartLook = { obstacle: string } | {
+  obstacle: null;
+  programs: StartProgram[];
+  /** Id of the program that is proposed. */
+  suggested: string;
+  /** Id of the program for a cheaper moment at night, as long as nobody picked one. */
+  tonight: string | null;
+  /** Name of the program that is on the machine now. */
+  machine: string | null;
+};
 
 /** `sent` means that the device accepted it, `confirmed` that the device itself reports the new state. */
 export type CommandStatus = 'requested' | 'sent' | 'confirmed' | 'failed' | 'expired';

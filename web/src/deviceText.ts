@@ -2,6 +2,7 @@ import { COOLED } from '../../shared/boiler.ts';
 import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
 import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
+const QUARTER = 15 * 60_000;
 const ACTIVITY: Record<Activity, string> = { offline: 'Offline', on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
 const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', estimated: 'geschat' };
 
@@ -58,6 +59,8 @@ export function details(d: Device, state: State): [string, string][] {
   const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' || d.kind === 'boiler' ? d.kind : d.id));
   add('Nu', status(d));
   add('Begonnen', d.recognise?.guess && `Rond ${clock(d.recognise.guess.since)}, geschat uit de meter`);
+  // an estimate is not known to the minute
+  add('Klaar', d.recognise?.guess?.busy && d.recognise.guess.ends != null && `Rond ${clock(Math.round(d.recognise.guess.ends / QUARTER) * QUARTER)}, geschat`);
   add('Let op', d.problem ?? (report.activity === 'offline' && 'Daikin heeft geen verbinding met deze airco. Kijk of hij stroom en wifi heeft'));
   add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
@@ -70,7 +73,8 @@ export function details(d: Device, state: State): [string, string][] {
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
   if (advice && !(d.recognise?.guess?.likely && d.recognise.guess.busy)) {
     const tip = state.plan.tips.find((t) => t.id === advice.id);
-    add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
+    // the start button itself offers the cheaper moment, for the program that was chosen
+    if (!d.control?.start) add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
     add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));
   }
   add('Advies', d.kind === 'boiler' && d.availability === 'live' && report.temperature != null && report.target != null && report.target - report.temperature < COOLED && 'Water is nog warm, opwarmen hoeft niet');
@@ -81,7 +85,9 @@ export function details(d: Device, state: State): [string, string][] {
   add('Legionellacyclus', d.kind === 'boiler' && 'Regelt de warmtepomp zelf. WattF verandert daar niets aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
-  if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
+  if (d.control?.start) add('Bedienen', 'Start alleen als iemand het hier bevestigt');
+  else if (d.kind === 'dishwasher' && !d.control && d.via === 'Home Connect' && !d.simulated) add('Bedienen', 'Starten staat uit. Aanzetten kan op je Mac met npm run meter -- vaatwasser');
+  else if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
   else if (d.control && (d.kind === 'airco' || d.kind === 'heatpump' || d.kind === 'boiler')) {
     const { last } = d.control;
     if (report.adjustable === false) add('Bedienen', 'Kan nu niet, Daikin laat de temperatuur niet wijzigen');
