@@ -141,7 +141,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
       <House state={state} seen={later ? seen : null} labels={labels} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
         {weather && <g className="outside" transform={later ? 'translate(192 181) scale(0.8)' : 'translate(224 177) scale(0.92)'} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
-        <text x={!weather ? 270 : later ? 291 : 306} y="187" className={later ? 'time span' : 'time'}>{time}</text>
+        <text x={!weather ? 270 : later ? 289 : 306} y="187" className={later ? 'time span' : 'time'}>{time}</text>
         {passed.map((s) => {
           // the passed part of this hour touches the rest of it
           const start = localHour(s.start), to = start + (s.end - s.start) / HOUR - (s.start === current?.start ? 0 : GAP);
@@ -171,7 +171,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         {/* each ring with its own colour and name */}
         {rate && <text x="270" y="332" className="legend rate"><tspan fill={colorOf(tariff.buy)}>●</tspan> {tariff.known ? `Tarief ${rate}` : capital(rate)}</text>}
         <text x="280" y="357" className="legend">{usage}</text>
-        <g className="sign" transform={`translate(${268 - usage.length * 4.75} 350.5)`}><Bolt r={9} /></g>
+        <g className="sign" transform={`translate(${265 - usage.length * 4.85} 350.5)`}><Bolt r={9} /></g>
       </svg>
       {turn.length > 1 && (
         <>

@@ -93,7 +93,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .dial .hand text { fill: #14161b; font-size: 21px; font-weight: 700; }
 .dial .time { font-size: 23px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .dial .amount { font-size: 66px; font-weight: 700; letter-spacing: -0.03em; }
-.dial .span { font-size: 20px; }
+.dial .span { font-size: 19px; }
 .dial .legend { font-size: 18px; font-variant-numeric: tabular-nums; }
 .dial :is(.track, .use) { fill: none; stroke: rgb(255 255 255 / 0.12); stroke-width: 12; }
 .dial .use { stroke: #7cc8ff; stroke-linecap: round; }
