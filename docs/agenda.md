@@ -24,5 +24,5 @@ De bewoner ziet en bepaalt in de opdracht zelf wat WattF krijgt. WattF heeft gee
 ## Nog niet zeker
 
 - Niet geprobeerd op een Mac: hoe vaak Opdrachten om toestemming vraagt en of het werkt als het scherm vergrendeld is.
-- Het scherm is te zien voor iedereen in huis en op dezelfde wifi. Gevoelige afspraken horen in een andere agenda.
+- Het scherm is te zien voor iedereen in huis, en op toestellen waar de code is ingevuld. Gevoelige afspraken horen in een andere agenda.
 - Afspraken en namen blijven op de Mac, nooit in deze repository.

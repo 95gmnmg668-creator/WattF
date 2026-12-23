@@ -133,13 +133,13 @@ it('starts and stops as a program, with its data in one folder', async () => {
   expect(existsSync(join(dir, 'meter', 'meter.json'))).toBe(true);
 }, 30_000);
 
-it('answers only computers and phones on the home network', async () => {
+it('asks for a code on the home network and refuses everything outside it', async () => {
   const running = await startMeter(hostOf(home, 'p1'), { dir: folder(), sources: sources(false) });
   stop = () => running.stop();
-  const server = createApp(running.engine, folder(), running.asked);
+  const server = createApp(running, folder(), running.asked);
   const status = (remoteAddress: string) => new Promise<number>((done) => {
     const res = { headersSent: false, writeHead(code: number) { done(code); return res; }, end() { return res; } };
     server.emit('request', { method: 'GET', url: '/api/state', headers: { host: '192.168.1.5:4780' }, socket: { remoteAddress } }, res);
   });
-  expect(await Promise.all(['192.168.1.20', '::ffff:192.168.1.20', '127.0.0.1', '203.0.113.9'].map(status))).toEqual([200, 200, 200, 403]);
+  expect(await Promise.all(['192.168.1.20', '::ffff:192.168.1.20', '127.0.0.1', '203.0.113.9'].map(status))).toEqual([401, 401, 200, 403]);
 });

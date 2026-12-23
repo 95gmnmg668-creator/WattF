@@ -3,15 +3,17 @@ import http from 'node:http';
 import { isIP } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { z } from 'zod';
-import type { Engine } from './engine.ts';
+import { cookieFor, keyFrom } from './access.ts';
 import { isHome } from './adapters/http.ts';
 import { settingsPatch } from './settings.ts';
+import type { Running } from './setup.ts';
 import { EXAMPLES } from './sim/house.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
 const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...string[]]).nullable(), hour: z.number().min(0).max(23.99).nullable() }).strict();
 
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
+const codeBody = z.object({ code: z.string().max(20) }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -19,6 +21,9 @@ export function isLocalName(host: string | undefined, extra = (process.env.WATTF
   const name = (host ?? '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
   return !!name && (isIP(name) > 0 || !name.includes('.') || /\.(local|lan|home|internal|home\.arpa|fritz\.box)$/.test(name) || extra.includes(name));
 }
+
+/** A browser says which website asks. Only WattF's own screen may change something. */
+const elsewhere = ({ origin, host }: http.IncomingHttpHeaders) => !!origin && (!URL.canParse(origin) || new URL(origin).host !== host);
 
 async function readBody(req: http.IncomingMessage): Promise<unknown> {
   let text = '';
@@ -29,8 +34,11 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
   return JSON.parse(text);
 }
 
-/** `asked` is called each time a screen asks for the current state. */
-export function createApp(engine: Engine, webDir: string, asked?: () => void): http.Server {
+/**
+ * `asked` is called each time a screen asks for the current state. In your own home every other device needs a key
+ * first; the computer that runs WattF does not, and the example home has nothing to protect.
+ */
+export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>, webDir: string, asked?: () => void): http.Server {
   return http.createServer((req, res) => {
     const json = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
     void handle().catch((e: unknown) => {
@@ -41,12 +49,26 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
     async function handle() {
       const path = new URL(req.url ?? '/', 'http://wattf').pathname;
       // only from this computer and the home network, also when a router would let someone in
-      if (!isHome((req.socket.remoteAddress ?? '.').replace(/^::ffff:/, ''))) return json(403, { error: 'Alleen vanaf je eigen netwerk' });
+      const from = (req.socket.remoteAddress ?? '.').replace(/^::ffff:/, '');
+      if (!isHome(from)) return json(403, { error: 'Alleen vanaf je eigen netwerk' });
       if (!isLocalName(req.headers.host)) return json(403, { error: 'Onbekend adres' });
+      const key = keyFrom(req.headers.cookie), known = !!access?.knows(key);
+      if (path === '/api/enter' && access && req.method === 'POST') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const typed = codeBody.safeParse(body);
+        if (!typed.success) return json(400, { error: z.prettifyError(typed.error) });
+        const answer = access.enter(typed.data.code);
+        if (answer === 'wait') return json(429, { error: 'Te vaak een verkeerde code' });
+        if (answer === 'wrong') return json(403, { error: 'Verkeerde code' });
+        res.setHeader('set-cookie', cookieFor(answer.key));
+        return json(200, {});
+      }
+      if (path.startsWith('/api/') && access && !known && !/^(127\.|::1$)/.test(from)) return json(401, { error: 'Vul eerst de code in' });
       if (path === '/api/state' && req.method === 'GET') { asked?.(); return json(200, engine.state()); }
       if (path === '/api/ask' && req.method === 'POST') {
-        const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) return json(403, { error: 'Niet toegestaan' });
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
         const question = askBody.safeParse(body);
@@ -54,8 +76,7 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
         return json(200, engine.ask(question.data.text, question.data.previous));
       }
       if (['/api/settings', '/api/demo', '/api/heating'].includes(path) && req.method === 'PUT') {
-        const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) return json(403, { error: 'Niet toegestaan' });
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
         if (path === '/api/settings') {
@@ -82,6 +103,7 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
       const wanted = join(webDir, normalize(decodeURIComponent(path)));
       const file = wanted.startsWith(webDir) && existsSync(wanted) && statSync(wanted).isFile() ? wanted : join(webDir, 'index.html');
       if (!existsSync(file)) return json(404, { error: 'Het scherm is nog niet gebouwd. Gebruik npm start.' });
+      if (known && file.endsWith('index.html')) res.setHeader('set-cookie', cookieFor(key!));
       res.writeHead(200, {
         'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
         'cache-control': file.includes(join('dist', 'assets')) ? 'public, max-age=31536000, immutable' : 'no-cache',

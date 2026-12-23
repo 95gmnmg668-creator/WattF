@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { Access } from './access.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
@@ -24,7 +25,7 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
   }
 }
 
-export interface Running { engine: Engine; fake: FakeHome | null; stop(): Promise<void> }
+export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; stop(): Promise<void> }
 
 /**
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
@@ -39,5 +40,5 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
   await engine.start();
   hub.start(awake);
-  return { engine, fake, async stop() { hub.stop(); engine.stop(); await fake?.close(); } };
+  return { engine, fake, access: demo ? null : new Access(dir), async stop() { hub.stop(); engine.stop(); await fake?.close(); } };
 }

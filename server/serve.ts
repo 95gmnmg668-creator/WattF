@@ -1,8 +1,12 @@
 import type http from 'node:http';
 import { hostname, networkInterfaces } from 'node:os';
+import type { Access } from './access.ts';
 import { isHome } from './adapters/http.ts';
 
 const port = Number(process.env.PORT ?? 4780);
+
+/** What someone needs to open WattF on another device. */
+export const codeLines = (access: Access | null) => (access ? [`Code voor een nieuw toestel: ${access.code}`] : []);
 
 /** Shows the screen until someone presses Ctrl+C or closes the terminal; `stop` ends all reading. */
 export function serve(server: http.Server, host: string, lines: string[], stop: () => Promise<void>) {

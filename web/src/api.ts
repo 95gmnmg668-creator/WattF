@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Settings, State } from '../../shared/types.ts';
+import { Locked } from './access.ts';
 import { request } from './source.ts';
 
 const EVERY = 5000;
@@ -8,6 +9,7 @@ const EVERY = 5000;
 export function useWattf() {
   const [state, setState] = useState<State | null>(null);
   const [lost, setLost] = useState(false);
+  const [locked, setLocked] = useState(false);
   // an answer to an older question must not overwrite a newer one
   const turn = useRef(0);
 
@@ -17,8 +19,13 @@ export function useWattf() {
       const next = await request(path, body);
       if (mine === turn.current) setState(next);
       setLost(false);
-    } catch {
-      setLost(true);
+      setLocked(false);
+    } catch (e) {
+      const shut = e instanceof Locked;
+      // what was on the screen is no longer for this device
+      if (shut) setState(null);
+      setLocked(shut);
+      setLost(!shut);
     }
   }, []);
 
@@ -36,7 +43,7 @@ export function useWattf() {
   }, [run]);
 
   return {
-    state, lost,
+    state, lost, locked,
     change: (patch: Partial<Settings>) => void run('/api/settings', patch),
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
     refresh: () => void run('/api/state'),

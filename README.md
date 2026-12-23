@@ -19,7 +19,7 @@ npm start
 
 Open daarna http://localhost:4780. Zonder instellingen start WattF met een **voorbeeldwoning**: de stroomprijzen en het weer zijn echt, de apparaten zijn nagebootst op je eigen computer. WattF maakt dan geen verbinding met apparaten in je huis.
 
-Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je op de tablet opent. Iedereen op je thuisnetwerk kan het scherm dan zien en de instellingen wijzigen, dus zet het niet open naar internet. Op een iPhone kan WattF als icoon op het beginscherm: [zo doe je dat](docs/mac.md#als-app-op-je-iphone).
+Op een tablet: start met `HOST=0.0.0.0 npm start`. WattF laat zien welk adres je op de tablet opent. In je eigen huis vult elk toestel daar één keer een code in, die in Terminal staat. De voorbeeldwoning vraagt geen code. De verbinding is niet versleuteld, dus zet WattF niet open naar internet. Op een iPhone kan WattF als icoon op het beginscherm: [zo doe je dat](docs/mac.md#als-app-op-je-iphone).
 
 Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
 

@@ -22,13 +22,14 @@ De volgende keer doe je stap 4 en 5 opnieuw en daarna `npm start`.
 
 ## Ook op je tablet
 
-Start met `HOST=0.0.0.0 npm start`. Vraagt je Mac of Node verbindingen mag ontvangen, kies dan **Sta toe**. In Terminal staat het adres dat je op de tablet opent. De tablet moet op hetzelfde netwerk zitten en je Mac moet aan blijven.
+Start met `HOST=0.0.0.0 npm start`. Vraagt je Mac of Node verbindingen mag ontvangen, kies dan **Sta toe**. In Terminal staat het adres dat je op de tablet opent. De tablet moet op hetzelfde netwerk zitten en je Mac moet aan blijven. Heb je je eigen apparaten verbonden, dan vraagt WattF op de tablet één keer om de code uit Terminal.
 
 ## Als app op je iPhone
 
 1. Start WattF met `HOST=0.0.0.0 npm start`, of met `npm run meter` als je de [P1-meter](meter.md) leest.
 2. Open in Safari op je iPhone het adres dat in Terminal staat. Staat er een adres dat eindigt op `.local:4780`, neem dan dat: het blijft gelijk. Een adres met cijfers kan veranderen als je router opnieuw start, en dan werkt het icoon niet meer. Staat er geen `.local`-adres, geef je Mac dan een vast adres in je router.
 3. Tik op de deelknop en dan op **Zet op beginscherm**. Laat **Open als webapp** aan staan.
+4. Vraagt WattF om een code, vul dan de code uit Terminal in. Het icoon kan er nog een keer om vragen, ook als je hem al in Safari invulde.
 
 WattF opent dan schermvullend. Het werkt alleen op je eigen wifi en zolang je Mac aan staat. Anders blijft het scherm leeg.
 
