@@ -5,7 +5,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 ## Wat WattF wel en niet doet
 
 - WattF leest alleen de P1-meter, en de vaatwasser, de boiler, je lampen en je LG-tv's als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, kan de vaatwasser in deze stand niet starten en laat de boiler, verwarming en airco's met rust, tot je [bedienen](#daikin-bedienen) zelf aanzet. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt. Een [LG-tv](#je-lg-tvs-erbij) gaat alleen uit na een tik, en alleen als je dat bij het koppelen toestaat.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, start de vaatwasser alleen als jij dat aanzet en op het scherm bevestigt, en laat de boiler, verwarming en airco's met rust, tot je [bedienen](#daikin-bedienen) zelf aanzet. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt. Een [LG-tv](#je-lg-tvs-erbij) gaat alleen uit na een tik, en alleen als je dat bij het koppelen toestaat.
 - De meter en wat je via Daikin koppelt, leest WattF ook als er geen scherm openstaat. Dat staat bij Instellingen onder **Blijven lezen** en is daar uit te zetten. Dan stopt het lezen twee minuten nadat het laatste scherm dicht is. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt dan nog door tot hij klaar is.
 - De vaatwasser, de lampen en de tv's leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
@@ -36,14 +36,25 @@ WattF begint met het weer in het midden van het land. Kies bij Instellingen, **W
 
 ## Je vaatwasser erbij
 
-Voor een Bosch-vaatwasser die al in de Home Connect-app staat. WattF kijkt alleen mee.
+Voor een Bosch-vaatwasser die al in de Home Connect-app staat. WattF kijkt mee, en als jij dat wilt kun je hem ook starten vanaf het scherm.
 
 1. Heb je nog geen *Client ID*, doe dan stap 1 tot en met 3 van [Bosch-vaatwasser koppelen](aansluiten.md#bosch-vaatwasser-koppelen).
 2. Draait WattF nog, druk dan in Terminal op Control en C.
-3. Typ `npm run meter -- vaatwasser` en druk op Enter. Vul de *Client ID* in.
-4. Open de link die WattF toont, vul de code in en log in met het account van je Home Connect-app.
+3. Typ `npm run meter -- vaatwasser` en druk op Enter. Vul de *Client ID* in, of druk op Enter als hij al eerder gekoppeld was.
+4. WattF vraagt of je de vaatwasser ook wilt kunnen starten. Typ `ja`, of druk op Enter voor alleen meekijken.
+5. Open de link die WattF toont, vul de code in en log in met het account van je Home Connect-app.
 
 Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende keer is `npm run meter` genoeg. De gegevens van de vaatwasser komen via internet, van Bosch. WattF kijkt hooguit elke vier minuten.
+
+**Starten vanaf het scherm**
+
+1. Zet de vaatwasser aan, druk op *Start op afstand* en doe de deur dicht.
+2. Open in WattF **Apparaten**, dan **Vaatwasser**, en tik op *Start*. WattF stelt Auto voor, en tussen 23:00 en 07:00 Eco. Met een tik kies je een ander programma. Staat er op de vaatwasser zelf iets anders, dan zie je dat erbij. Er gebeurt nog niets.
+3. Tik op *Start nu*. Is er een moment dat duidelijk goedkoper is, dan kun je ook dat kiezen. De vaatwasser telt dan zelf af. Valt dat moment in de nacht en koos je zelf geen programma, dan is het met Eco.
+
+*Extra droog* gaat altijd mee. Heeft een programma dat niet, dan zegt WattF dat en start het zonder. Andere opties die op de vaatwasser aanstaan blijven aan als het programma ze heeft. De vaatwasser vertelt alleen hoe lang zijn eigen gekozen programma duurt, bij de andere rekent WattF met een schatting.
+
+Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Stoppen kan alleen op de vaatwasser zelf. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
 
 Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. De balk verdwijnt als je op *Oké* tikt, als de deur daarna dichtgaat of als er een nieuw programma begint. Goed om te weten:
 
@@ -52,7 +63,7 @@ Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. De bal
 - Sommige Bosch-vaatwassers zetten zelf de deur open om te drogen. Een deur die binnen een kwartier na het einde opengaat, haalt de melding daarom niet weg. Gaat hij later open, dan wel.
 - Geeft de vaatwasser geen antwoord meer, dan staat er dat hij klaar *hoort* te zijn.
 
-Het koppelen in deze stand en de melding zijn alleen met een nagebootste vaatwasser getest.
+Het koppelen in deze stand, de startknop en de melding zijn alleen met een nagebootste vaatwasser getest.
 
 ## Je boiler erbij
 
