@@ -18,7 +18,7 @@ const codeBody = z.object({ code: z.string().max(20) }).strict();
 const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'cancel', 'forget']) }).strict();
 const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
-const finishBody = z.object({ at: z.number() }).strict();
+const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
@@ -133,9 +133,9 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
           if (!await engine.turnOff(wish.data.device)) return json(404, { error: 'WattF mag deze tv niet uitzetten' });
         } else if (path === '/api/finish') {
-          const seen = finishBody.safeParse(body);
-          if (!seen.success) return json(400, { error: z.prettifyError(seen.error) });
-          engine.finish?.dismiss(seen.data.at);
+          const tap = finishBody.safeParse(body);
+          if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });
+          engine.dishes(tap.data);
         } else if (path === '/api/heating') {
           const answer = heatingAnswer.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });
