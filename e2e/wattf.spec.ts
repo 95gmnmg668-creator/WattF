@@ -313,7 +313,8 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
     await expect(page.getByRole('status')).toContainText('Schone vaat voor Robin');
     await expect(page.getByRole('status')).toContainText('Al 4 uur');
     await page.getByRole('button', { name: 'Uitgeruimd' }).click();
-    await expect(page.getByRole('status')).toHaveCount(0);
+    await expect(page.getByRole('status')).toContainText('Lekker bezig, Robin.');
+    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 9000 });
   }
   expect(taps.map((t) => t.action)).toEqual(['seen', 'emptied', 'seen', 'emptied']);
 });

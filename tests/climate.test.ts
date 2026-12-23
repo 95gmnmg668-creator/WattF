@@ -76,6 +76,14 @@ describe('operating through Daikin', () => {
     expect((await ask('home', { target: 21 })).reason).toContain('niet bereiken');
     expect(daikin.writes).toEqual([]);
   });
+  it('asks again for every command, even within the same millisecond', async () => {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    await onecta(daikin.options, tokens).read();
+    daikin.water.settable = false;
+    expect((await ask('tank', { target: 55 })).reason).toContain('niet wijzigen');
+    expect(daikin.writes).toEqual([]);
+  });
   it('leaves the boiler alone while the water is as hot as during the cycle against legionella', async () => {
     daikin.water.now = 61;
     expect((await ask('tank', { target: 50 })).reason).toContain('legionellacyclus');
