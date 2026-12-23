@@ -26,7 +26,7 @@ const link = z.discriminatedUnion('type', [
 ]);
 export type Link = z.infer<typeof link>;
 
-const kind = z.enum(['grid', 'solar', 'heatpump', 'boiler', 'airco', 'dishwasher', 'washer', 'dryer', 'lights', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'console', 'computer', 'laptop', 'airfryer', 'other']);
+const kind = z.enum(['grid', 'solar', 'heatpump', 'boiler', 'airco', 'dishwasher', 'washer', 'dryer', 'lights', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'console', 'computer', 'laptop', 'airfryer', 'oven', 'other']);
 
 const device = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/), kind, name: z.string(),

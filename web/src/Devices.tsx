@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
-import { clock, watts } from '../../shared/format.ts';
-import type { Device, Dishes, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
+import { watts } from '../../shared/format.ts';
+import type { Command, Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
 import type { Learn, Wish } from './api.ts';
 import { Climate } from './Climate.tsx';
+import { Learning } from './Learning.tsx';
 import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
 import { details, power, status } from './deviceText.ts';
+import { going, Toggle } from './Toggle.tsx';
 
 const upright = matchMedia('(max-aspect-ratio: 1/1)');
 const onTurn = (changed: () => void) => { upright.addEventListener('change', changed); return () => upright.removeEventListener('change', changed); };
@@ -15,8 +17,7 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
-  const [id, setId] = useState<string | null>(null);
+export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
   const rename = (roomNames: Record<string, string>) => change({ roomNames: { ...state.settings.roomNames, ...roomNames } });
@@ -25,7 +26,7 @@ export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, re
       <div className="list">
         {state.devices.map((d) => (
           <Fragment key={d.id}>
-            <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => setId(phone && d === selected ? null : d.id)}>
+            <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => open(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
             {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
@@ -45,10 +46,12 @@ export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, re
 
 function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
-  const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} known={device.recognise} act={(action) => learn(device.id, action)} />, now = !!device.recognise?.recording;
+  const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} now={state.now} known={device.recognise} act={(action) => learn(device.id, action)} />, first = !!device.recognise?.result;
+  // nothing else matters then
+  if (device.recognise?.recording) return learning;
   return (
     <>
-      {now && learning}
+      {first && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
       {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
@@ -56,7 +59,7 @@ function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, r
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
-      {!now && learning}
+      {!first && learning}
     </>
   );
 }
@@ -72,14 +75,14 @@ function Unload({ device, state: { finish, settings }, tap }: { device: Device; 
 
 /** Only a way to switch it off. The button leaves once the television itself is off. */
 function TvOff({ device, now, off }: { device: Device; now: number; off: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false), last = device.control?.last;
+  const [tapped, setTapped] = useState(false), last = device.control?.last, busy = tapped || waits(last, now);
   const wrong = !busy && last && (last.status === 'failed' || last.status === 'expired') && now - last.at < 60_000;
-  const tap = async () => { setBusy(true); await off(); setBusy(false); };
+  const tap = async () => { if (busy) return; setTapped(true); await off(); setTapped(false); };
   if (!busy && !wrong && device.report.activity !== 'on') return null;
   return (
     <div className="tv-off">
       {(busy || device.report.activity === 'on') && (
-        <button type="button" disabled={busy || device.availability !== 'live'} onClick={() => void tap()}>
+        <button type="button" aria-busy={busy} aria-disabled={busy || undefined} disabled={!busy && device.availability !== 'live'} onClick={() => void tap()}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{busy ? 'Gaat uit' : 'Zet uit'}
         </button>
       )}
@@ -90,32 +93,39 @@ function TvOff({ device, now, off }: { device: Device; now: number; off: () => P
 
 /** How long a lamp that was just switched off stays under "Nu aan", to undo a wrong tap. */
 const HOLD = 5000;
+/** Longer than a bridge or a television takes. After that nothing follows any more, for example because WattF restarted. */
+const PENDING = 20_000;
+const waits = (last: Command | null | undefined, now: number) => !!last && (last.status === 'requested' || last.status === 'sent') && now - last.at < PENDING;
 
 /** What is on now, then the rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
 function Lamps({ device, now, set }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void> }) {
-  const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState<string[]>([]);
-  const last = device.control?.last, wrong = last && (last.status === 'failed' || last.status === 'expired') && now - last.at < 60_000 ? last : null;
+  const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [tapped, setTapped] = useState<Record<string, boolean>>({});
+  const last = device.control?.last;
+  const wishes = last?.part && waits(last, now) ? { [last.part]: last.action === 'on', ...tapped } : tapped, wish = (id: string) => wishes[id] ?? null;
   const tap = async (id: string, on: boolean) => {
-    setBusy((b) => [...b, id]);
+    if (wish(id) != null) return;
+    setTapped((t) => ({ ...t, [id]: on }));
     await set(id, on);
-    setBusy((b) => b.filter((x) => x !== id));
+    setTapped((t) => Object.fromEntries(Object.entries(t).filter(([x]) => x !== id)));
   };
   // what was just switched off above keeps its place for a while, so nothing moves under a finger
   const [held, setHeld] = useState<string[]>([]);
   useEffect(() => {
-    if (!held.length || busy.length) return;
+    if (!held.length || Object.keys(tapped).length) return;
     const release = setTimeout(() => setHeld([]), HOLD);
     return () => clearTimeout(release);
-  }, [held, busy]);
+  }, [held, tapped]);
   const tapAbove = (id: string, on: boolean) => { setHeld((h) => [...h, id]); void tap(id, on); };
-  // the switch only turns over once the bridge says that the lamps did
   const toggle = (id: string, name: string, on: boolean, able: boolean) => (
-    <button type="button" className="toggle" role="switch" aria-label={name} aria-checked={on} disabled={!able || device.availability !== 'live' || busy.includes(id)} onClick={() => void tap(id, !on)} />
+    <Toggle name={name} on={on} wish={wish(id)} able={able && device.availability === 'live'} tap={(to) => void tap(id, to)} />
   );
-  const trouble = (id: string) => wrong?.part === id && !busy.includes(id) && <p role="alert">Niet gelukt. {wrong.reason}</p>;
+  const trouble = (id: string) => {
+    const wrong = wish(id) == null && device.control?.failed?.find((c) => c.part === id && now - c.at < 60_000);
+    return wrong && <p role="alert">Niet gelukt. {wrong.reason}</p>;
+  };
   const single = (l: Lamp) => (
     <li key={l.id}>
-      <span>{l.name}</span><span className="state">{busy.includes(l.id) ? 'Bezig' : !l.reachable ? 'Niet bereikbaar' : ''}</span>
+      <span>{l.name}</span><span className="state">{wish(l.id) != null ? going(wish(l.id)!) : !l.reachable ? 'Niet bereikbaar' : ''}</span>
       {toggle(l.id, l.name, l.on && l.reachable, l.reachable)}{trouble(l.id)}
     </li>
   );
@@ -130,7 +140,7 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
     const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length, away = own.length - able.length;
     // a room with one lamp has nothing to open: its switch is that lamp
     const only = own.length === 1 ? own[0]! : null, id = only?.id ?? g.id;
-    const state = busy.includes(id) ? 'Bezig' : [only?.name ?? `${own.length} lampen`, able.length > 0 && (!lit ? 'uit' : only ? 'aan' : `${lit} aan`), away > 0 && (only || !able.length ? 'niet bereikbaar' : `${away} niet bereikbaar`)].filter(Boolean).join(', ');
+    const state = wish(id) != null ? going(wish(id)!) : [only?.name ?? `${own.length} lampen`, able.length > 0 && (!lit ? 'uit' : only ? 'aan' : `${lit} aan`), away > 0 && (only || !able.length ? 'niet bereikbaar' : `${away} niet bereikbaar`)].filter(Boolean).join(', ');
     const text = <><span>{g.name}</span><span className="state">{state}</span></>;
     return (
       <div className="group" key={g.id}>
@@ -150,41 +160,19 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
       <section>
         <h2>Nu aan</h2>
         <div className="lit">
-          {above.length ? above.map((a) => (
-            <button type="button" key={a.id} data-on={a.on} aria-label={`Zet ${a.name} ${a.on ? 'uit' : 'aan'}`} disabled={device.availability !== 'live' || busy.includes(a.id)} onClick={() => tapAbove(a.id, !a.on)}>
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{a.name}
-            </button>
-          )) : <p>{lamps.some((l) => l.reachable) ? 'Alles is uit' : 'Geen lamp bereikbaar'}</p>}
+          {above.length ? above.map((a) => {
+            const to = wish(a.id), on = to ?? a.on;
+            return (
+              <button type="button" key={a.id} data-on={on} aria-label={to != null ? `${a.name} ${going(to).toLowerCase()}` : `Zet ${a.name} ${on ? 'uit' : 'aan'}`} aria-busy={to != null} aria-disabled={to != null || undefined} disabled={to == null && device.availability !== 'live'} onClick={() => { if (to == null) tapAbove(a.id, !on); }}>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{a.name}
+              </button>
+            );
+          }) : <p>{lamps.some((l) => l.reachable) ? 'Alles is uit' : 'Geen lamp bereikbaar'}</p>}
         </div>
       </section>
       <section>{rooms.map(row)}</section>
       {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder kamer</h2>}<ul>{loose.map(single)}</ul></section>}
       {zones.length > 0 && <section><h2>Zones</h2>{zones.map(row)}</section>}
-    </div>
-  );
-}
-
-const RESULT = {
-  learned: 'Opgenomen. Vanaf nu probeert WattF hem te herkennen.',
-  mixed: 'Opgenomen, maar er ging tegelijk nog iets groots aan. Nog een keer opnemen maakt het zekerder.',
-  nothing: 'Er was te weinig te zien op de meter. Er is niets bewaard.'
-};
-
-/** WattF sees by itself when the appliance goes on, so starting the recording is all someone has to do. */
-function Learning({ name, known, act }: { name: string; known: Recognition; act: (action: Learn) => void }) {
-  const { recording, recordings, result } = known;
-  if (recording) return (
-    <div className="learning" role="status">
-      <p>{recording.begun == null ? `Zet de ${name} aan zoals je altijd doet. WattF ziet zelf wanneer hij begint.` : `WattF kijkt mee sinds ${clock(recording.begun)}. Tik als hij klaar is, of laat het zo. Dan stopt het vanzelf.`}</p>
-      {recording.begun != null && <button type="button" onClick={() => act('finish')}>Hij is klaar</button>}
-      <button type="button" className="second" onClick={() => act('cancel')}>Stop zonder bewaren</button>
-    </div>
-  );
-  return (
-    <div className="learning">
-      <p role="status">{result ? RESULT[result] : recordings ? `WattF herkent de ${name} aan ${recordings === 1 ? 'één opname' : `${recordings} opnames`}. Het blijft een schatting.` : `WattF kan de ${name} leren herkennen aan het verbruik op de meter.`}</p>
-      <button type="button" onClick={() => act('start')}>{recordings ? 'Neem nog een beurt op' : 'Neem een beurt op'}</button>
-      {recordings > 0 && <button type="button" className="second" onClick={() => act('forget')}>Vergeet de opnames</button>}
     </div>
   );
 }

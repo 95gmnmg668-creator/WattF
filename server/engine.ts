@@ -4,6 +4,9 @@ import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketS
 import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { showerTip } from '../shared/shower.ts';
+import { weatherNotes } from '../shared/outside.ts';
+import { remarkOf } from '../shared/remarks.ts';
+import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
@@ -20,7 +23,7 @@ import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
-import { LEARNABLE, type Recogniser } from './recogniser.ts';
+import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
@@ -31,6 +34,8 @@ const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
   washer: { kwh: 0.9, hours: 2 }, dishwasher: { kwh: 1, hours: 2 }, dryer: { kwh: 1.8, hours: 2 }
 };
 const LIGHTS_TOO_LONG = 6;
+/** Someone has hung out the laundry, or done something else with it, this long after the washing machine was done. */
+const LAUNDRY_WAITS = 3 * HOUR;
 /** Assumed for a room that is switched on in the imagined household. */
 const LAMP_WATTS = 36;
 /** The imagined household loads its dishwasher after dinner and waits for the tip on two days out of three. */
@@ -55,6 +60,8 @@ export class Engine {
   };
   private timer: NodeJS.Timeout | undefined;
   private tried = { prices: 0, weather: 0 };
+  /** The last run of the washing machine. `end` is an estimate unless `sure`. */
+  private washed: { since: number; end: number; sure: boolean } | null = null;
   /** The town the last weather was asked for. */
   private weatherFrom: string | null | undefined;
   private clock: () => number;
@@ -365,6 +372,7 @@ export class Engine {
     const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null || water.heats === 'schedule' ? null
       : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
     this.follow(now, devices, plan);
+    const agenda = this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [];
     const forDishwasher = (hours: number, night = settings.dishwasherNight) => {
       const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
       return makePlan(now, prices, forecast, [{ id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true }], { ...settings, dishwasherNight: night });
@@ -377,13 +385,15 @@ export class Engine {
       // without a price nobody knows, and at night it only starts for someone who wants that
       return !advice.length || (!settings.dishwasherNight && (hour < 7 || hour >= 23)) ? null : now;
     };
+    const outlook = this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR);
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
-      prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
+      prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
-      agenda: this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [],
+      agenda, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
@@ -395,9 +405,48 @@ export class Engine {
     };
   }
 
+  /** The tips about the weather that someone has not switched off, what cannot wait first. */
+  private skyTips(now: number, devices: Device[], prices: PriceSlot[], forecast: Forecast, plan: Plan, panels: boolean, appointment: number | undefined): SkyTip[] {
+    const weather = this.weatherNow(), off = this.settings.current.tipsOff, wash = this.wash(now, devices), known = prices.filter((p) => p.known);
+    const run = (kind: 'washer' | 'dryer') => { const d = devices.find((x) => x.kind === kind); return d && (this.config.devices.find((c) => c.id === d.id)?.run ?? RUNS[kind]); };
+    const busy = (kind: Kind) => devices.some((d) => d.kind === kind && (d.report.activity === 'running' || (d.recognise?.guess?.likely && d.recognise.guess.busy)));
+    const washer = run('washer'), dryer = run('dryer');
+    // how much panels give is unknown here, so by day the dryer may well run on them: rather too low a saving than too high
+    const plenty: Forecast = (ms) => ({ ...forecast(ms), sun: (weather.find((w) => ms >= w.start && ms < w.start + HOUR)?.radiation ?? 0) > 50 ? 99 : 0 });
+    const tips = [
+      windowsTip(now, weather),
+      frostTip(now, weather),
+      leaveTip(appointment, now, weather),
+      wash && dryer && !busy('dryer') ? laundryTip(wash, dryer, now, weather, known, panels && !this.config.solarKwp ? plenty : forecast) : null,
+      // with sun to spare now there is no reason to wait for tomorrow
+      washer && !wash && plan.mood !== 'use' ? sunTip(dryer ? [washer, dryer] : [washer], now, weather, prices, forecast) : null,
+      devices.some((d) => d.kind === 'heatpump') ? coldTip(heating, now, weather, prices) : null
+    ];
+    return tips.filter((t) => t != null && !off.includes(t.id)).sort((a, b) => Number(b!.urgent) - Number(a!.urgent)) as SkyTip[];
+  }
+
+  /** The laundry in the machine, or that has just come out of it. Only when it is likely enough that it ran. */
+  private wash(now: number, devices: Device[]) {
+    const usual = RUNS.washer!.hours * HOUR, day = this.example();
+    if (day) {
+      const [from, to] = day.wash ?? [], midnight = exampleMidnight();
+      return from != null && to != null && now >= midnight + from * HOUR && now < midnight + to * HOUR + LAUNDRY_WAITS ? { since: midnight + from * HOUR, end: midnight + to * HOUR, sure: false } : null;
+    }
+    const washer = devices.find((d) => d.kind === 'washer'), guess = washer?.recognise?.guess, last = this.washed;
+    if (washer?.availability === 'live' && washer.report.activity != null) {
+      const running = washer.report.activity === 'running';
+      if (running) this.washed = last && !last.sure ? { ...last, end: Math.max(last.end, now) } : { since: now, end: now + usual, sure: false };
+      else if (last && !last.sure) this.washed = { ...last, end: now, sure: true };
+    } else if (guess?.likely) this.washed = { since: guess.since, end: guess.ends ?? guess.since + usual, sure: false };
+    // doubt is no reason to say anything; without any guess the run may simply be too long ago to see
+    else if (guess || (last && now < last.end)) this.washed = null;
+    if (this.washed && now >= this.washed.end + LAUNDRY_WAITS) this.washed = null;
+    return this.washed;
+  }
+
   private devices(now: number): Device[] {
     const devices = this.hub.devices();
-    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id), ...(this.starts.has(d.id) && { start: true }) } } : d));
+    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id), ...(d.report.lamps && { failed: this.commands.failed(d.id, now - 60_000) }), ...(this.starts.has(d.id) && { start: true }) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));
@@ -407,17 +456,16 @@ export class Engine {
     }) } }, now));
   }
 
-  /** Adds what the meter tells about appliances without a link. An appliance that reports its own state is always believed over an estimate. */
+  /** Adds what the meter tells about appliances without a link. A linked appliance tells for itself whether it is on. */
   private recognised(devices: Device[], now: number): Device[] {
     const { recogniser } = this;
     if (!recogniser || !devices.some((d) => d.kind === 'grid' && d.availability !== 'unlinked')) return devices;
-    const speaks = (d: Device) => d.availability === 'live' && d.report.activity != null;
     const fresh = devices.some((d) => d.kind === 'grid' && d.availability === 'live');
-    const matches = fresh ? recogniser.matches(now, devices.filter((d) => speaks(d) && d.report.activity !== 'running').map((d) => d.id)) : [];
+    const matches = fresh ? recogniser.matches(now) : [];
     return devices.map((d) => {
-      if (!LEARNABLE.has(d.kind)) return d;
-      const match = speaks(d) ? undefined : matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
-      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy } : null };
+      if (!recogniser.learns(d.id)) return d;
+      const match = matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
+      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy, ends: match.ends } : null };
       return { ...d, recognise, report: likely && match.heating ? { ...d.report, power: { value: match.watts, quality: 'estimated' as const } } : d.report };
     });
   }

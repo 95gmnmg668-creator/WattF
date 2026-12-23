@@ -3,6 +3,7 @@ import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, euro, lasting, list, moment, period } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
+import type { Outside } from '../../shared/outside.ts';
 import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
 import { Ask } from './Ask.tsx';
 import { Dial, type Seen } from './Dial.tsx';
@@ -10,6 +11,12 @@ import { Face } from './Face.tsx';
 import { praise, usePraise } from './praise.ts';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
+
+const CLOUD = 'M7 15a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 6.5 4.3 4.3 0 0 1 17.5 15z';
+const OUTSIDE: Record<Outside, string> = {
+  rain: `${CLOUD}M8 18.5l-1 3M12.5 18.5l-1 3M17 18.5l-1 3`, drizzle: `${CLOUD}M8 19h.01M12.5 19h.01M17 19h.01`, snow: `${CLOUD}M8 19h.01M12 21.5h.01M16 19h.01`, thunder: `${CLOUD}M13 11.5l-3 5h4l-3 5`,
+  wind: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2.5 2.5 0 1 1-2.5 2.5', fog: 'M4 7h16M6 12h12M4 17h16', ice: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9'
+};
 
 /** As shown, so that the saving is exactly the difference between the two amounts on the screen. */
 const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
@@ -49,8 +56,8 @@ function source(state: State): string {
 
 /** A browser may refuse storage; the note then simply comes back after a reload. */
 const storage = {
-  read: () => { try { return localStorage.getItem('wattf-licht'); } catch { return null; } },
-  write: (day: string) => { try { localStorage.setItem('wattf-licht', day); } catch { /* not kept */ } }
+  read: (what: string) => { try { return localStorage.getItem(`wattf-${what}`); } catch { return null; } },
+  write: (what: string, day: string) => { try { localStorage.setItem(`wattf-${what}`, day); } catch { /* not kept */ } }
 };
 
 /** The question about the heating, or what was agreed. `then` is about the cooler hours after the warmer ones. */
@@ -64,20 +71,26 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
 
 export function Now({ state, seen, see, answer, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
-  const { plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
-  const [closed, setClosed] = useState<string | null>(storage.read);
-  const close = () => { storage.write(today); setClosed(today); };
+  const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
+  const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
+  const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
   const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
-  const note = lights && calm && closed !== today ? lights : null;
+  // the joke about the lamps is the first to go when there is something to know about outside
+  const note = lights && !outside.length && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
   const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
   const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating ? ['heating' as const] : [])];
-  const tips = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
+  const usual = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
+  // what cannot wait goes first
+  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...usual, ...sky.filter((t) => !first.includes(t))];
   const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
-  const tip = shown === 'heating' || shown === 'shower' ? null : shown, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now);
+  // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
+  const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || praised || state.agenda.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
+  const wink = !busy && enjoyed !== today ? remark : null;
+  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now);
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
-  const rows = warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+  const rows = cloud ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
     : fresh && price != null ? [{ label: 'Nu', cost: fresh.now, price }, { label: capital(moment(fresh.at, now)), cost: fresh.later, price: plan.ring.find((s) => s.start <= fresh.at && s.end > fresh.at)?.price ?? price }]
     : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
@@ -89,11 +102,13 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
       {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <section className="advice">
+        {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>
-        <h1>{words ? words.title : fresh ? 'Dit is een goed moment om te douchen.' : !tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
+        <h1>{cloud ? cloud.title : words ? words.title : fresh ? 'Dit is een goed moment om te douchen.' : !tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
         {tip && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. {tip.id === 'boiler' ? 'Tot dan heb je naar schatting genoeg warm water.' : 'Nu mag ook.'}</p>}
+        {cloud && <p className="gain">{cloud.text}</p>}
         {fresh && <p className="gain">{capital(at(fresh.at, now))} kost dat ongeveer {euro(cents(fresh.later) - cents(fresh.now))} meer.</p>}
         {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.answer ? 'Je hebt ja gezegd.' : warmth.asks && 'Zonder ja verandert er niets.'}</p>}
         {warmth?.asks && (
@@ -109,6 +124,7 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
             <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
+        {wink && <p className="wink">{wink.title}{wink.text && ` ${wink.text}`} <button type="button" onClick={enjoy}>{wink.button}</button></p>}
         {note && !shown && (
           <div className="note">
             <strong>{list(note.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>

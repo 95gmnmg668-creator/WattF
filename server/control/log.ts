@@ -26,5 +26,11 @@ export class CommandLog {
     if (this.path) writeSafely(this.path, JSON.stringify(this.commands, null, 2));
   }
 
+  /** What went wrong since then, for each lamp or group that was not asked anything after it. */
+  failed(device: string, since: number): Command[] {
+    const latest = new Map(this.commands.filter((c) => c.device === device && c.at >= since).map((c) => [c.part, c]));
+    return [...latest.values()].filter((c) => c.status === 'failed' || c.status === 'expired');
+  }
+
   last(device: string): Command | null { return this.commands.findLast((c) => c.device === device) ?? null; }
 }

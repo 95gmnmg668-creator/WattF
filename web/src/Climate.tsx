@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { degrees } from '../../shared/format.ts';
 import type { Device } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
+import { going, Toggle } from './Toggle.tsx';
 
 const KINDS: Partial<Record<Device['kind'], string>> = { airco: 'Temperatuur', heatpump: 'In huis', boiler: 'Water' };
 const RESUMES = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen', auto: 'Gaat automatisch', dry: 'Gaat ontvochtigen', fanOnly: 'Gaat ventileren' };
@@ -9,16 +10,17 @@ const RESUMES = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen', auto: 'Gaat
 const PENDING = 3 * 60_000;
 const FAILED = 5 * 60_000;
 
-/** Operates an air conditioner, the heating or the boiler. What stands here is what Daikin reports, never what was only asked. */
+/** Operates an air conditioner, the heating or the boiler. Until Daikin confirms it, what was asked stands here as something that is still going on. */
 export function Climate({ device, now, set }: { device: Device; now: number; set: (wish: Wish) => Promise<void> }) {
   const { report } = device, { range, target } = report, last = device.control?.last;
-  const [draft, setDraft] = useState<number | null>(null), [sending, setSending] = useState(false);
+  const [draft, setDraft] = useState<number | null>(null), [sending, setSending] = useState<Wish | null>(null);
   const label = KINDS[device.kind], switches = device.kind === 'airco' && (report.activity === 'on' || report.activity === 'off');
-  const pending = last && last.status === 'sent' && now - last.at < PENDING, busy = sending || !!pending;
+  const pending = last && (last.status === 'requested' || last.status === 'sent') && now - last.at < PENDING, busy = !!sending || !!pending;
+  const wish = sending ? ('on' in sending ? sending.on : null) : pending && last.action !== 'set' ? last.action === 'on' : null;
   const wrong = !busy && last && (last.status === 'failed' || last.status === 'expired') && now - last.at < FAILED ? last : null;
   if (!label || device.availability !== 'live' || (!switches && !wrong && (!range || target == null))) return null;
 
-  const ask = async (wish: Wish) => { setSending(true); await set(wish); setDraft(null); setSending(false); };
+  const ask = async (wish: Wish) => { setSending(wish); await set(wish); setDraft(null); setSending(null); };
   const wanted = pending && last.action === 'set' ? last.value! : draft ?? target;
   const move = (by: number) => {
     const next = Math.min(range!.max, Math.max(range!.min, wanted! + by));
@@ -28,8 +30,8 @@ export function Climate({ device, now, set }: { device: Device; now: number; set
     <div className="climate">
       {switches && (
         <div className="line">
-          <div><strong>{report.activity === 'on' ? 'Aan' : 'Uit'}</strong>{report.resumes && <span>{RESUMES[report.resumes]} als je hem aanzet</span>}</div>
-          <button type="button" className="toggle" role="switch" aria-label={device.name} aria-checked={report.activity === 'on'} disabled={busy} onClick={() => void ask({ on: report.activity !== 'on' })} />
+          <div><strong>{wish != null ? going(wish) : report.activity === 'on' ? 'Aan' : 'Uit'}</strong>{report.resumes && <span>{RESUMES[report.resumes]}{wish == null && ' als je hem aanzet'}</span>}</div>
+          <Toggle name={device.name} on={report.activity === 'on'} wish={wish} able={!busy} tap={(on) => void ask({ on })} />
         </div>
       )}
       {range && target != null && wanted != null && (

@@ -1,4 +1,5 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { isIP } from 'node:net';
 import { extname, join, normalize } from 'node:path';
@@ -15,7 +16,7 @@ const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...st
 
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
 const codeBody = z.object({ code: z.string().max(20) }).strict();
-const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'cancel', 'forget']) }).strict();
+const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget']) }).strict();
 const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);
@@ -47,6 +48,9 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
  * first; the computer that runs WattF does not, and the example home has nothing to protect.
  */
 export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>, webDir: string, asked?: () => void): http.Server {
+  const page = join(webDir, 'index.html');
+  // names the files of this build, so it changes with every new version of the screen
+  const version = existsSync(page) ? createHash('sha256').update(readFileSync(page)).digest('hex').slice(0, 16) : '';
   return http.createServer((req, res) => {
     const json = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
     void handle().catch((e: unknown) => {
@@ -74,7 +78,7 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         return json(200, {});
       }
       if (path.startsWith('/api/') && access && !known && !/^(127\.|::1$)/.test(from)) return json(401, { error: 'Vul eerst de code in' });
-      if (path === '/api/state' && req.method === 'GET') { asked?.(); return json(200, engine.state()); }
+      if (path === '/api/state' && req.method === 'GET') { asked?.(); if (version) res.setHeader('x-wattf-version', version); return json(200, engine.state()); }
       if (path === '/api/ask' && req.method === 'POST') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;

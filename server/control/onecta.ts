@@ -115,8 +115,9 @@ export class OnectaControl {
       if (this.closed) return;
       try { last = await this.look(); } catch { continue; }
       const done = !!last?.up && reached(last, wish);
-      if (done) log.save({ ...command, status: 'confirmed' });
+      // first the new state, so that nobody sees a confirmed command with the old one
       await this.options.looked?.();
+      if (done) log.save({ ...command, status: 'confirmed' });
       if (done) return;
     }
     const now = !last ? 'Daikin antwoordt niet meer' : !last.up ? 'Daikin heeft geen verbinding meer met het apparaat' : 'on' in wish ? `Daikin meldt nog steeds ${last.on?.value ? 'aan' : 'uit'}` : last.set ? `Daikin meldt nog steeds ${String(last.set.value).replace('.', ',')} graden` : 'Daikin meldt geen temperatuur meer';

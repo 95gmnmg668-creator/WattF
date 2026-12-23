@@ -1,3 +1,6 @@
+import type { WeatherNote } from './outside.ts';
+import type { Remark } from './remarks.ts';
+import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
@@ -7,7 +10,7 @@ export type Activity = 'offline' | 'on' | 'off' | 'standby' | 'running' | 'ready
 
 export type Kind =
   | 'grid' | 'solar' | 'heatpump' | 'boiler' | 'airco' | 'dishwasher' | 'washer' | 'dryer' | 'lights'
-  | 'tv' | 'oldtv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
+  | 'oven' | 'tv' | 'oldtv' | 'mediaplayer' | 'syncbox' | 'console' | 'computer' | 'laptop' | 'airfryer' | 'other';
 
 export interface Reading { value: number; quality: Quality }
 
@@ -70,7 +73,7 @@ export interface Device {
   problem: string | null;
   report: Report;
   /** Only for a device that WattF may operate, with the last thing it asked. */
-  control?: { last: Command | null; /** The dishwasher has a start button on the screen. */ start?: boolean };
+  control?: { last: Command | null; /** Lately gone wrong, for each lamp or group of lamps. */ failed?: Command[]; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
 }
@@ -79,11 +82,35 @@ export interface Recognition {
   /** Number of recorded runs. */
   recordings: number;
   /** Always an estimate. `likely` is false when another appliance or something unknown fits almost as well. */
-  guess: { since: number; likely: boolean; busy: boolean } | null;
-  /** A recording that is going on. `begun` is null until the meter shows that the appliance is on. */
-  recording: { begun: number | null } | null;
-  /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */
+  guess: { since: number; likely: boolean; busy: boolean; /** Expected end, only when a recording was ended by hand. */ ends: number | null } | null;
+  recording: Recording | null;
+  /** How the last recording ended: `mixed` when something else big came on at the start as well, `nothing` when there was too little to see. */
   result: 'learned' | 'mixed' | 'nothing' | null;
+  /** What the meter showed during the last recording. Forgotten when WattF restarts. */
+  last: Trace | null;
+}
+
+/** The meter during a recording. */
+export interface Trace {
+  /** Watts of the whole house, a limited number of points in which every peak is kept. */
+  line: { at: number; watts: number }[];
+  /** When the appliance itself was heating, as far as WattF can tell. */
+  heats: { from: number; to: number }[];
+  /** What the appliance adds while it heats, an estimate. null as long as WattF has not seen it. */
+  watts: number | null;
+}
+
+/** A recording that is going on. */
+export interface Recording extends Trace {
+  /** null until the meter shows that the appliance is on. */
+  begun: number | null;
+  /** `waiting` for the appliance, `alone`: nothing else big should come on yet, `free`: anything may, `enough`: it can be stopped and kept. */
+  stage: 'waiting' | 'alone' | 'free' | 'enough';
+  /** From when anything may come on. */
+  freeAt: number | null;
+  heating: boolean;
+  /** Something else big came on at the start as well. */
+  doubt: boolean;
 }
 
 /** One program that the start button can start. */
@@ -160,6 +187,14 @@ export interface WeatherHour {
   code: number;
   /** Part of the sky that is covered, from 0 to 1. High, thin cloud counts for less. Unknown when left out. */
   cover?: number;
+  /** Millimetres of rain, showers and melted snow in this hour. Unknown when left out, like the next two. */
+  rain?: number;
+  /** Strongest gust in this hour in km/h. */
+  gusts?: number;
+  /** How far someone can see, in metres. */
+  sight?: number;
+  /** Relative humidity in percent. */
+  humidity?: number;
   isDay: boolean;
 }
 
@@ -184,6 +219,8 @@ export interface Settings {
   keepAwake: boolean;
   /** Someone may operate what is linked through Daikin. */
   operateDaikin: boolean;
+  /** Tips about the weather that someone does not want to see. */
+  tipsOff: SkyKind[];
   /** Who empties the dishwasher, or nothing. */
   unloader: string;
   /** Person per room id. */
@@ -318,6 +355,12 @@ export interface State {
   weather: WeatherHour | null;
   /** The weather for the next 24 hours. */
   outlook: WeatherHour[];
+  /** Rain and bad weather ahead, the most important first. */
+  outside: WeatherNote[];
+  /** What to do because of the weather, the most urgent first. */
+  sky: SkyTip[];
+  /** A wink about the day outside. */
+  remark: Remark | null;
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;

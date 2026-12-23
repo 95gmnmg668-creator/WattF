@@ -37,6 +37,9 @@ export function startOfDay(ms: number, days = 0): number {
   return wall - offset(guess);
 }
 
+/** Another one every day, and the same one all day. */
+export const ofTheDay = <T>(list: readonly T[], ms: number): T => list[Math.round(startOfDay(ms) / (24 * HOUR)) % list.length]!;
+
 /** The next time after `ms` that the local clock shows `hour` o'clock. */
 export function nextLocalHour(ms: number, hour: number): number {
   for (let t = Math.floor(ms / HOUR) * HOUR + HOUR; ; t += HOUR) if (Math.floor(localHour(t)) === hour) return t;

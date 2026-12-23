@@ -2,6 +2,7 @@ import { COOLED } from '../../shared/boiler.ts';
 import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
 import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
+const QUARTER = 15 * 60_000;
 const ACTIVITY: Record<Activity, string> = { offline: 'Offline', on: 'Aan', off: 'Uit', standby: 'Stand-by', running: 'Bezig', ready: 'Start later', finished: 'Klaar', unknown: 'Onbekend' };
 const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', estimated: 'geschat' };
 
@@ -9,11 +10,13 @@ const QUALITY = { measured: 'gemeten', reported: 'opgegeven door het apparaat', 
 const LINK: Partial<Record<Kind, string>> = {
   tv: 'Via het thuisnetwerk, na toestemming op de tv', laptop: 'Niet nodig, het verbruik is klein', airfryer: 'Via een meetstekker die 16 A aankan',
   oldtv: 'Via een meetstekker, de tv zelf blijft van het netwerk',
+  oven: 'Hangt af van het merk', other: 'Nog niet uitgezocht',
   washer: 'Via een meetstekker', dryer: 'Met een meter, kijk eerst in de handleiding of een stekker mag', computer: 'Via een meetstekker', mediaplayer: 'Via Home Assistant', heatpump: 'Via Home Assistant', boiler: 'Via Home Assistant'
 };
 const CONTROL: Partial<Record<Kind, string>> = {
   grid: 'Niet van toepassing, meet alleen', solar: 'Begrenzen is technisch mogelijk, eerst uitzoeken of het mag',
   heatpump: 'Temperatuur, via Daikin Onecta', boiler: 'Temperatuur, via Daikin Onecta', airco: 'Aan, uit en temperatuur', dishwasher: 'Starten en later starten, via Home Connect',
+  oven: 'Beter niet op afstand', other: 'Nog niet uitgezocht',
   washer: 'Kan niet, geen slim apparaat', dryer: 'Kan niet, geen slim apparaat', lights: 'Aan, uit en dimmen', tv: 'Uitzetten', oldtv: 'Nee, blijft van het netwerk', mediaplayer: 'Slaapstand, via Home Assistant',
   syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
 };
@@ -25,11 +28,11 @@ const MODES = { heating: 'Verwarmt', cooling: 'Koelt', auto: 'Aan, automatisch',
 const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd', sent: 'verstuurd, nog niet bevestigd', confirmed: 'bevestigd door het apparaat', failed: 'niet gelukt', expired: 'verlopen' };
 
 /** Used now and then: no answer is normal for these and does not mean that something is broken. */
-const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer']);
+const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer', 'oven', 'other']);
 
 export function status(d: Device): string {
   const guess = d.recognise?.guess;
-  if (d.recognise?.recording) return 'Wordt opgenomen';
+  if (d.recognise?.recording) return 'Neemt op';
   if (guess) return `${guess.likely ? 'Waarschijnlijk' : 'Misschien'} ${guess.busy ? 'bezig' : 'gedraaid'}`;
   if (d.availability === 'unlinked') return 'Niet gekoppeld';
   if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
@@ -56,6 +59,8 @@ export function details(d: Device, state: State): [string, string][] {
   const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' || d.kind === 'boiler' ? d.kind : d.id));
   add('Nu', status(d));
   add('Begonnen', d.recognise?.guess && `Rond ${clock(d.recognise.guess.since)}, geschat uit de meter`);
+  // an estimate is not known to the minute
+  add('Klaar', d.recognise?.guess?.busy && d.recognise.guess.ends != null && `Rond ${clock(Math.round(d.recognise.guess.ends / QUARTER) * QUARTER)}, geschat`);
   add('Let op', d.problem ?? (report.activity === 'offline' && 'Daikin heeft geen verbinding met deze airco. Kijk of hij stroom en wifi heeft'));
   add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
