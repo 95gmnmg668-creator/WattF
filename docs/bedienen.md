@@ -86,7 +86,7 @@ De HomeHub vraagt op het bedienpaneel firmware 7.8.0 of hoger. Voor de slimme co
 ### Wat jij moet doen
 
 1. Een account maken op `developer.cloud.daikineurope.com`, met dezelfde aanmelding als in de Onecta-app.
-2. Daar een app registreren en twee sleutels aan WattF geven. Het terugkeeradres moet met `https` beginnen en mag niet `localhost` zijn.
+2. Daar een app registreren en twee sleutels aan WattF geven. Het terugkeeradres moet met `https` beginnen en mag niet `localhost` zijn. De stappen staan in [Je boiler erbij](meter.md#je-boiler-erbij).
 3. De modelnaam van binnen- en buitenunit opzoeken, op het typeplaatje of de offerte. Daarmee is duidelijk welke andere wegen openstaan.
 4. Aan de installateur vragen om de boiler op *alleen nawarmen* te zetten. Bij een schema kan WattF hem waarschijnlijk niet bijsturen.
 

@@ -1,11 +1,14 @@
-// Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home unless someone links the dishwasher.
+// Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home unless someone links the dishwasher or the boiler.
 //   npm run meter
 //   npm run meter -- vaatwasser   also look at the Bosch dishwasher
+//   npm run meter -- boiler       also look at the hot water tank of a Daikin heat pump
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { baseUrl, isHome, localJson } from './adapters/http.ts';
+import { onecta, pairOnecta } from './adapters/onecta.ts';
 import { createAdapter } from './adapters/index.ts';
 import { createApp } from './app.ts';
 import { DATA_DIR, parseConfig } from './config.ts';
@@ -30,7 +33,7 @@ export async function checkMeter(host: string) {
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }];
 
 /** What data/meter/meter.json holds. The login itself is in data/meter/tokens.json. */
-const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional() });
+const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional(), boiler: z.object({ clientId: z.string(), clientSecret: z.string(), litres: z.number().positive().optional() }).optional() });
 
 /** Logs in at Home Connect and reads the dishwasher once. Asks only the right to look, so WattF cannot start it with this login. */
 export async function linkDishwasher(clientId: string, dir: string, base?: string) {
@@ -41,24 +44,45 @@ export async function linkDishwasher(clientId: string, dir: string, base?: strin
 
 const dishwasherLink = (clientId: string, base = 'https://api.home-connect.com') => ({ type: 'homeconnect' as const, clientId, appliance: 'Dishwasher', base, control: false });
 
-interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string } }
+const DAIKIN = { base: 'https://api.onecta.daikineurope.com', login: 'https://idp.onecta.daikineurope.com/v1/oidc' };
+type Boiler = { clientId: string; clientSecret: string; litres?: number } & Partial<typeof DAIKIN>;
 
-/** WattF with the P1 meter, and the dishwasher if someone linked it. A data/config.json with other devices is not used. */
-export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher }: MeterOptions = {}) {
+/** Logs in at Daikin and reads the boiler once. */
+export async function linkBoiler(boiler: Boiler, dir: string, ask: (question: string) => Promise<string>) {
+  const tokens = fileTokens(join(dir, 'tokens.json')), options = { ...DAIKIN, ...boiler };
+  await pairOnecta(options, tokens, ask);
+  return onecta(options, tokens).read();
+}
+
+interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string }; /** The same for the boiler. */ boiler?: Boiler }
+
+/** WattF with the P1 meter, and the dishwasher and the boiler if someone linked them. A data/config.json with other devices is not used. */
+export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler }: MeterOptions = {}) {
   let seen = -Infinity;
   const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base) } : d));
-  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household] });
+  const { litres, ...login } = boiler ?? {}, tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { type: 'onecta', ...login } }] : [];
+  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...tank] });
   const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = join(DATA_DIR, 'meter'), file = join(dir, 'meter.json'), found = savedSchema.safeParse(readJson(file)), saved = found.success ? found.data : null;
-  const [given] = process.argv.slice(2), linking = given === 'vaatwasser';
+  const [given] = process.argv.slice(2), linking = given === 'vaatwasser' || given === 'boiler';
   const ask = async (question: string) => {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
     const answer = (await terminal.question(question)).trim();
     terminal.close();
+    return answer;
+  };
+  /** Does not show what someone types or pastes, so a secret never ends up in a screenshot. */
+  const askHidden = async (question: string) => {
+    process.stdout.write(question);
+    const terminal = createInterface({ input: process.stdin, output: new Writable({ write: (_chunk, _encoding, done) => done() }), terminal: process.stdin.isTTY });
+    terminal.once('SIGINT', () => process.exit(1));
+    const answer = (await terminal.question('')).trim();
+    terminal.close();
+    console.log();
     return answer;
   };
   const host = (!linking && given) || saved?.host || await ask('IP-adres van je P1-meter: ');
@@ -70,8 +94,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('Ander adres proberen? Typ npm run meter -- en daarachter het adres.');
     process.exit(1);
   }
-  let dishwasher = saved?.dishwasher;
-  if (linking) {
+  let dishwasher = saved?.dishwasher, boiler = saved?.boiler;
+  if (given === 'vaatwasser') {
     try {
       const clientId = await ask('Client ID van developer.home-connect.com: ');
       await linkDishwasher(clientId, dir);
@@ -83,10 +107,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
   }
-  writeSafely(file, JSON.stringify({ host, dishwasher }));
-  const running = await startMeter(host, { dishwasher });
+  if (given === 'boiler') {
+    try {
+      const clientId = await ask('Client ID van developer.cloud.daikineurope.com: ');
+      const clientSecret = await askHidden('Client Secret, je ziet niet wat je plakt: ');
+      const litres = Number((await ask('Hoeveel liter is je boiler? Weet je het niet, druk dan op Enter: ')).replace(/[^0-9]/g, ''));
+      boiler = { clientId, clientSecret, ...(litres > 0 ? { litres } : {}) };
+      const { temperature } = await linkBoiler(boiler, dir, ask);
+      console.log(`Gelukt. ${temperature == null ? '' : `Het water is ${temperature} graden. `}WattF kijkt mee met de boiler en verandert er niets aan.`);
+    } catch (e) {
+      console.error(`De boiler koppelen lukt niet, er is niets aan veranderd: ${e instanceof z.ZodError ? 'Daikin gaf een onverwacht antwoord' : e instanceof Error ? e.message : String(e)}`);
+      console.error('Nog eens proberen? Typ npm run meter -- boiler. Zonder boiler verder? Typ npm run meter.');
+      process.exit(1);
+    }
+  }
+  writeSafely(file, JSON.stringify({ host, dishwasher, boiler }));
+  const running = await startMeter(host, { dishwasher, boiler });
+  const others = [dishwasher && 'je vaatwasser via Home Connect', boiler && 'je boiler via Daikin'].filter((s) => !!s);
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
-    dishwasher ? 'WattF leest alleen je P1-meter en, via Home Connect op internet, je vaatwasser. Het start niets en leest alleen zolang het scherm ergens open is of je een apparaat opneemt.'
+    others.length ? `WattF leest alleen je P1-meter en, via internet, ${others.join(' en ')}. Het verandert niets en leest alleen zolang het scherm ergens open is of je een apparaat opneemt.`
       : 'WattF leest alleen je P1-meter, en alleen zolang het scherm ergens open is of je een apparaat opneemt. Prijzen en weer komen van internet.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'
