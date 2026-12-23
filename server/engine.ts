@@ -15,6 +15,7 @@ import { QUARTER, type History } from './history.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { HueLamps } from './control/hue.ts';
 import type { CommandLog } from './control/log.ts';
+import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
 import { LEARNABLE, type Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
@@ -69,6 +70,8 @@ export class Engine {
   private imagined: { key: string; month: number; since: number } | null = null;
   /** Learns and recognises appliances in the readings of the meter. Not in the imagined household. */
   recogniser: Recogniser | null = null;
+  /** Remembers that the dishwasher is done. Not in the imagined household. */
+  finish: FinishWatch | null = null;
   private momentFor: Moment = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
@@ -340,7 +343,7 @@ export class Engine {
       saved: this.saved(now, devices),
       agenda: this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [],
       // with sun to spare there is something better to say
-      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,
+      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),

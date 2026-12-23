@@ -37,7 +37,7 @@ export interface HouseState {
   rooms: { name: string; lamps: number; on: boolean; since: number | null }[];
   tv: boolean;
   ps5: boolean;
-  dishwasher: 'Ready' | 'Run';
+  dishwasher: 'Ready' | 'Run' | 'Finished' | 'Inactive';
 }
 
 export function houseAt(hour: number, sky: { temperature: number; sun: number }): HouseState {

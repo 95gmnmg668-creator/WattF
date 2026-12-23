@@ -109,8 +109,13 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .versus strong { font-size: 2rem; line-height: 1.1; }
 .versus i { grid-column: 1 / -1; height: 0.5rem; }
 /* light, like the chosen screen in the menu, so that it stands out from the advice */
-.agenda { position: absolute; z-index: 1; right: 1.75rem; bottom: 0.75rem; max-width: 30rem; margin: 0; padding: 0.75rem 1rem; list-style: none; display: grid; gap: 0.5rem; border-radius: 0.875rem; background: #fff; color: #16181d; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
+.agenda { position: absolute; z-index: 1; right: 1.75rem; bottom: 0.75rem; max-width: 30rem; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; border-radius: 0.875rem; background: #fff; color: #16181d; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
+.agenda ul { padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .agenda li { display: flex; gap: 0.75rem; }
+.finish { display: flex; align-items: center; gap: 0.75rem; }
+.finish p { flex: 1; }
+.finish span { display: block; font-size: 1rem; font-weight: 400; color: var(--soft); }
+.finish button { flex: none; height: max(44px, 2.75rem); margin-left: 0.5rem; padding: 0 1rem; border-radius: 0.625rem; background: #16181d; color: #fff; }
 .agenda svg { flex: none; width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .now:has(.agenda) .advice { margin: 1.5rem 0 3.25rem; gap: 1rem; }
 .note { padding: 0.875rem 1rem; border-radius: 0.875rem; background: rgb(255 255 255 / 0.09); }
@@ -249,7 +254,7 @@ select { min-width: 13rem; }
   .source { inset: auto; padding-top: 0; }
   /* stays in sight above the menu, also when the advice is long */
   .agenda { position: sticky; order: 1; flex: none; right: auto; bottom: 0; max-width: none; align-self: stretch; margin: 0 -0.625rem; padding: 0.75rem; box-shadow: 0 0 0 0.625rem var(--ground); font-size: 1rem; }
-  .agenda li { gap: 0.5rem; }
+  .agenda li, .finish { gap: 0.5rem; }
   .now:has(.agenda) .advice { margin: 0 -1.25rem; }
   .dark nav { position: relative; background: var(--ground); }
   .advice, .source, .dark nav { transition: background-color 0.9s ease; }

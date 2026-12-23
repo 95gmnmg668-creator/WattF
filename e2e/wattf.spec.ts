@@ -286,3 +286,23 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
     }
   });
 }
+
+test('says that the dishwasher is done until someone taps it away', async ({ page }) => {
+  let done = true;
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch(), state = await response.json() as { now: number };
+    await route.fulfill({ response, json: { ...state, finish: done ? { name: 'Vaatwasser', at: state.now - 60_000, sure: true } : null } });
+  });
+  await page.route('**/api/finish', async (route) => {
+    done = false;
+    await route.fulfill({ response: await page.request.get('/api/state') });
+  });
+  for (const size of [{ width: 960, height: 600 }, { width: 390, height: 844 }]) {
+    done = true;
+    await page.setViewportSize(size);
+    await page.reload();
+    await expect(page.getByRole('status')).toContainText('Je vaatwasser is klaar.');
+    await page.getByRole('button', { name: 'Oké' }).click();
+    await expect(page.getByRole('status')).toHaveCount(0);
+  }
+});
