@@ -33,7 +33,7 @@ export interface Lighting { lamps: Lamp[]; groups: (LampGroup & { /** The servic
 const groups = z.object({ data: z.array(z.object({ id: z.string(), metadata: z.object({ name: z.string() }), children: z.array(reference), services: z.array(reference).default([]) })) });
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'nl', { numeric: true });
 
-/** Everything that can be switched: lamps, zones and rooms, in alphabetical order. */
+/** Everything that can be switched: lamps by name, and the rooms and zones in the order of the bridge. */
 export async function readLighting(get: (resource: string) => Promise<unknown>): Promise<Lighting> {
   // one after the other: a bridge refuses more than three questions at once
   const all = lights.parse(await get('light')).data, links = radio.parse(await get('zigbee_connectivity')).data;
@@ -45,8 +45,11 @@ export async function readLighting(get: (resource: string) => Promise<unknown>):
     const own = all.filter((l) => g.children.some((c) => c.rid === l.owner.rid || c.rid === l.id));
     const service = g.services.find((s) => s.rtype === 'grouped_light')?.rid ?? null;
     return { id: g.id, name: g.metadata.name, type, lamps: lamps.filter((l) => own.some((o) => o.id === l.id)).map((l) => l.id), together: own.some((l) => plugs.has(l.id)) ? null : service };
-  }).filter((g) => g.lamps.length).sort(byName);
-  return { lamps, groups: [...await read('zone'), ...await read('room')] };
+  }).filter((g) => g.lamps.length);
+  const rooms = await read('room');
+  // a zone with exactly the lamps of a room would only show them twice
+  const zones = (await read('zone')).filter((z) => !rooms.some((r) => r.lamps.join() === z.lamps.join()));
+  return { lamps, groups: [...rooms, ...zones] };
 }
 
 export function parseHue(lightBody: unknown, roomBody: unknown, only?: string[]): Report {

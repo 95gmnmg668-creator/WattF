@@ -157,6 +157,8 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .lamps .group, .lamps li { min-height: max(44px, 3.25rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; }
 .lamps .group { border-bottom: 1px solid var(--line); }
 .lamps .open { min-height: max(44px, 3.25rem); padding: 0.375rem 0; display: grid; grid-template-columns: 1.125rem minmax(0, 1fr); align-items: center; column-gap: 0.5rem; text-align: left; font-size: 1.125rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.lamps div.open > span { grid-column: 2; }
+.list .lamps .open { row-gap: 0; }
 .lamps .open svg { width: 1.125rem; height: 1.125rem; grid-row: span 2; fill: none; stroke: currentColor; stroke-width: 2; }
 .lamps [aria-expanded='true'] svg { transform: rotate(90deg); }
 .lamps .state { font-size: 0.9375rem; font-weight: 400; color: var(--soft); }

@@ -141,10 +141,11 @@ describe('on the screen', () => {
   });
   it('shows the zones and rooms of the bridge and switches one as a whole', async () => {
     const b = await bridge();
-    b.zones = [{ name: 'Beneden', lamps: ['a', 'c'] }];
+    // the second zone holds the same lamps as a room, so it is left out
+    b.zones = [{ name: 'Beneden', lamps: ['a', 'c'] }, { name: 'Zithoek', lamps: ['b', 'a'] }];
     const adapter = hue({ host: b.host, key: 'sleutel', control: true });
     expect((await adapter.read()).groups).toEqual([
-      { id: 'z-Beneden', name: 'Beneden', type: 'zone', lamps: ['a', 'c'] }, { id: 'k-Kamer A', name: 'Kamer A', type: 'room', lamps: ['c'] }, { id: 'k-Woonkamer', name: 'Woonkamer', type: 'room', lamps: ['b', 'a'] }
+      { id: 'k-Woonkamer', name: 'Woonkamer', type: 'room', lamps: ['b', 'a'] }, { id: 'k-Kamer A', name: 'Kamer A', type: 'room', lamps: ['c'] }, { id: 'z-Beneden', name: 'Beneden', type: 'zone', lamps: ['a', 'c'] }
     ]);
     // lamp C has no connection, so it does not count
     expect((await lampsOf(b.host).set('z-Beneden', false, 'person')).status).toBe('confirmed');

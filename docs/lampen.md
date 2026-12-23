@@ -8,7 +8,9 @@ Voor lampen van Philips Hue, met een Hue Bridge.
 2. Typ `npm run meter -- lampen` en druk op Enter. Heb je de proef hieronder al gedaan, dan kent WattF de bridge en hoef je niets in te vullen. Anders vraagt WattF het adres en druk je één keer op de ronde knop.
 3. Open op het scherm **Apparaten** en dan **Verlichting**.
 
-Je ziet eerst de zones en daarna de kamers, zoals je ze in de Hue-app hebt gemaakt. De knop ernaast schakelt alles in die zone. Brandt er iets, dan gaat alles uit. Anders gaat alles aan. Tik op de naam voor de losse lampen.
+Je ziet dezelfde kamers als in de Hue-app, met het aantal lampen en één knop per kamer. Brandt er iets, dan gaat alles uit. Anders gaat alles aan. Tik op de naam voor de losse lampen. Heeft een kamer één lamp, dan is de knop die lamp.
+
+Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan die eronder.
 
 WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
 

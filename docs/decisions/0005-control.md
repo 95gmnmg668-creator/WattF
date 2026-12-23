@@ -28,7 +28,7 @@ Er is voor de vaatwasser nog geen startknop op het scherm.
 
 - Alleen als iemand het aanzet, met `npm run meter -- lampen` of `control` bij de lampen in `data/config.json`.
 - WattF schakelt nooit vanzelf een lamp. Er is altijd iemand die tikt, op een toestel dat de toegangscode heeft gehad. Op de computer waarop WattF draait is die code niet nodig, net als bij de rest van WattF.
-- Het scherm toont de zones en kamers uit de Hue-app, met per zone en kamer één knop en daarin de losse lampen. Brandt er in een groep iets, dan zet de knop alles uit. Anders zet hij alles aan.
+- Het scherm toont de kamers uit de Hue-app, met per kamer één knop en daarin de losse lampen. Zones staan eronder, maar alleen als ze lampen anders combineren dan een kamer. Brandt er in een groep iets, dan zet de knop alles uit. Anders zet hij alles aan.
 - Stekkers schakelt WattF niet, want daar kan van alles achter zitten. Zit er een stekker in een zone, dan schakelt WattF de lampen eromheen los.
 - Elke opdracht gaat één keer weg. De knop gaat pas om als de bridge de nieuwe stand meldt.
 

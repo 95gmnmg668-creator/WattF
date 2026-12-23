@@ -1,6 +1,6 @@
 import { Fragment, useState, useSyncExternalStore } from 'react';
 import { clock, watts } from '../../shared/format.ts';
-import type { Device, Lamp, Recognition, Settings, State } from '../../shared/types.ts';
+import type { Device, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
 import type { Learn } from './api.ts';
 import { details, power, status } from './deviceText.ts';
 
@@ -52,9 +52,7 @@ function Details({ device, state, rename, learn, lamp }: { device: Device; state
   );
 }
 
-const GROUPS = { zone: 'Zones', room: 'Kamers' };
-
-/** First the zones and rooms of the Hue app, and inside each of them its own lamps. */
+/** The rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
 function Lamps({ device, now, set }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void> }) {
   const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState<string[]>([]);
   const last = device.control?.last, wrong = last && (last.status === 'failed' || last.status === 'expired') && now - last.at < 60_000 ? last : null;
@@ -70,32 +68,35 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
   const trouble = (id: string) => wrong?.part === id && !busy.includes(id) && <p role="alert">Niet gelukt. {wrong.reason}</p>;
   const single = (l: Lamp) => (
     <li key={l.id}>
-      <span>{l.name}</span><span className="state">{busy.includes(l.id) ? 'Bezig' : !l.reachable ? 'Geen verbinding' : ''}</span>
+      <span>{l.name}</span><span className="state">{busy.includes(l.id) ? 'Bezig' : !l.reachable ? 'Niet bereikbaar' : ''}</span>
       {toggle(l.id, l.name, l.on && l.reachable, l.reachable)}{trouble(l.id)}
     </li>
   );
-  const loose = lamps.filter((l) => !groups.some((g) => g.lamps.includes(l.id)));
+  const loose = lamps.filter((l) => !groups.some((g) => g.type === 'room' && g.lamps.includes(l.id)));
+  const row = (g: LampGroup) => {
+    const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length, away = own.length - able.length;
+    // a room with one lamp has nothing to open: its switch is that lamp
+    const only = own.length === 1 ? own[0]! : null, id = only?.id ?? g.id;
+    const state = busy.includes(id) ? 'Bezig' : [only?.name ?? `${own.length} lampen`, able.length > 0 && (!lit ? 'uit' : only ? 'aan' : `${lit} aan`), away > 0 && (only || !able.length ? 'niet bereikbaar' : `${away} niet bereikbaar`)].filter(Boolean).join(', ');
+    const text = <><span>{g.name}</span><span className="state">{state}</span></>;
+    return (
+      <div className="group" key={g.id}>
+        {only ? <div className="open">{text}</div> : (
+          <button type="button" className="open" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>{text}
+          </button>
+        )}
+        {toggle(id, only ? `${only.name} in ${g.name}` : `Alles in ${g.name}`, lit > 0, able.length > 0)}{trouble(id)}
+        {!only && open === g.id && <ul>{own.map(single)}</ul>}
+      </div>
+    );
+  };
+  const zones = groups.filter((g) => g.type === 'zone');
   return (
     <div className="lamps">
-      {(['zone', 'room'] as const).map((type) => groups.some((g) => g.type === type) && (
-        <section key={type}>
-          <h2>{GROUPS[type]}</h2>
-          {groups.filter((g) => g.type === type).map((g) => {
-            const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length;
-            return (
-              <div className="group" key={g.id}>
-                <button type="button" className="open" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
-                  <span>{g.name}</span><span className="state">{busy.includes(g.id) ? 'Bezig' : lit ? `${lit} van ${own.length} aan` : able.length ? 'Uit' : 'Geen verbinding'}</span>
-                </button>
-                {toggle(g.id, `Alles in ${g.name}`, lit > 0, able.length > 0)}{trouble(g.id)}
-                {open === g.id && <ul>{own.map(single)}</ul>}
-              </div>
-            );
-          })}
-        </section>
-      ))}
-      {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder zone of kamer</h2>}<ul>{loose.map(single)}</ul></section>}
+      <section>{groups.filter((g) => g.type === 'room').map(row)}</section>
+      {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder kamer</h2>}<ul>{loose.map(single)}</ul></section>}
+      {zones.length > 0 && <section><h2>Zones</h2>{zones.map(row)}</section>}
     </div>
   );
 }
