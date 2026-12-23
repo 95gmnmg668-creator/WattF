@@ -22,8 +22,8 @@ const RESERVE = 40;
 export interface OnectaSession {
   /** Everything in the account, in one request. Devices that ask within a minute of each other share the answer, also when it is an error. */
   ask(): Promise<unknown>;
-  /** An answer that is not older than this moment. Also when reading goes slower to save requests. */
-  since(at: number): Promise<unknown>;
+  /** Always a new answer, for a command: an earlier one is never good enough. Also when reading goes slower to save requests. */
+  fresh(): Promise<unknown>;
   token(): Promise<string>;
   /** Has to see every answer from Daikin: it keeps count, and stops asking when Daikin says so. */
   noted(res: Response): void;
@@ -100,13 +100,12 @@ function open(options: OnectaOptions, tokens: TokenStore): OnectaSession {
 
   const fresh = () => (shared = { at: Date.now(), answer: fetchAll() }).answer;
   return {
-    token, noted, left,
+    token, noted, left, fresh,
     ask() {
       const age = shared ? Date.now() - shared.at : NaN;
       if (shared && age >= 0 && age < 60_000) return shared.answer;
       if (shared && age >= 0 && age < 3_600_000 && left() > 0 && left() <= RESERVE) return Promise.reject(new Error('Daikin-verzoeken gespaard'));
       return fresh();
     },
-    since: (at) => (shared && shared.at >= at && shared.at <= Date.now() ? shared.answer : fresh())
   };
 }
