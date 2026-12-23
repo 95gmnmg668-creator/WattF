@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
-import { ago, at, capital, clock, euro, list, moment, period } from '../../shared/format.ts';
+import { moodOf } from '../../shared/dishes.ts';
+import { ago, at, capital, clock, euro, lasting, list, moment, period } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Outside } from '../../shared/outside.ts';
-import type { HeatingTip, Plan, State } from '../../shared/types.ts';
+import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
 import { Ask } from './Ask.tsx';
 import { Dial, type Seen } from './Dial.tsx';
+import { Face } from './Face.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
 
@@ -53,8 +55,8 @@ function source(state: State): string {
 
 /** A browser may refuse storage; the note then simply comes back after a reload. */
 const storage = {
-  read: () => { try { return localStorage.getItem('wattf-licht'); } catch { return null; } },
-  write: (day: string) => { try { localStorage.setItem('wattf-licht', day); } catch { /* not kept */ } }
+  read: (what: string) => { try { return localStorage.getItem(`wattf-${what}`); } catch { return null; } },
+  write: (what: string, day: string) => { try { localStorage.setItem(`wattf-${what}`, day); } catch { /* not kept */ } }
 };
 
 /** The question about the heating, or what was agreed. `then` is about the cooler hours after the warmer ones. */
@@ -66,17 +68,18 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
   };
 }
 
-export function Now({ state, seen, see, answer, dismiss, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dismiss: (at: number) => void; refresh: () => void } & Seen) {
+export function Now({ state, seen, see, answer, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false);
-  const { outside, sky, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
-  const [closed, setClosed] = useState<string | null>(storage.read);
-  const close = () => { storage.write(today); setClosed(today); };
+  const { outside, sky, nice, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
+  const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
+  const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
   const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
   // the joke about the lamps is the first to go when there is something to know about outside
-  const note = lights && !outside.length && calm && closed !== today ? lights : null;
+  const lovely = !outside.length && enjoyed !== today ? nice : null;
+  const note = lights && !lovely && !outside.length && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
-  const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
+  const general = !plan.tips.length || plan.mood !== 'fine' || !!note || !!lovely ? [null] : [];
   const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating ? ['heating' as const] : [])];
   const usual = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
   // what cannot wait goes first
@@ -84,7 +87,8 @@ export function Now({ state, seen, see, answer, dismiss, refresh }: { state: Sta
   const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
   const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now);
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
-  const rows = cloud ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+  // on a phone there is no room for both, and now that everything is cheap the amounts can wait
+  const rows = cloud || (lovely && !shown && calm) ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
     : fresh && price != null ? [{ label: 'Nu', cost: fresh.now, price }, { label: capital(moment(fresh.at, now)), cost: fresh.later, price: plan.ring.find((s) => s.start <= fresh.at && s.end > fresh.at)?.price ?? price }]
     : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
@@ -118,6 +122,13 @@ export function Now({ state, seen, see, answer, dismiss, refresh }: { state: Sta
             <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
+        {lovely && !shown && (
+          <div className="note">
+            <strong>{lovely.title}</strong>
+            <p>{lovely.text}</p>
+            <button type="button" onClick={enjoy}>{lovely.button}</button>
+          </div>
+        )}
         {note && !shown && (
           <div className="note">
             <strong>{list(note.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>
@@ -127,16 +138,31 @@ export function Now({ state, seen, see, answer, dismiss, refresh }: { state: Sta
         )}
       </section></>}
       {(finish || state.agenda.length > 0) && <div className="agenda">
-        {finish && (
-          <div className="finish" role="status">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7" /></svg>
-            <p>Je {finish.name.toLowerCase()} {finish.sure ? 'is' : 'hoort'} klaar{!finish.sure && ' te zijn'}.<span>Sinds {ago(finish.at, now)}</span></p>
-            <button type="button" onClick={() => dismiss(finish.at)}>Oké</button>
-          </div>
-        )}
+        {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={dishes} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
       </div>}
       <p className="source">{source(state)}</p>
+    </div>
+  );
+}
+
+/** Large until someone has seen it, then a quiet line until the dishes are out. */
+function CleanDishes({ finish: { name, at: since, sure, seen, told }, who, now, tap }: { finish: Finish; who: string; now: number; tap: (tap: Dishes) => void }) {
+  const age = Math.max(0, now - since), face = <Face mood={moodOf(since, now)} />, out = <button type="button" onClick={() => tap({ at: since, action: 'emptied' })}>Uitgeruimd</button>;
+  if (seen) return (
+    <div className="finish" role="status">
+      {face}
+      <p>{who ? `Schone vaat voor ${who}` : 'Schone vaat, nog uitruimen'}
+        {!told && age >= 60_000 && <span>Al {lasting(age)}</span>}
+      </p>
+      {out}
+    </div>
+  );
+  return (
+    <div className="finish" role="status">
+      {face}
+      <p>Je {name.toLowerCase()} {sure ? 'is' : 'hoort'} klaar{!sure && ' te zijn'}.<span>{age < 24 * HOUR ? `Sinds ${ago(since, now)}` : `Al ${lasting(age)}`}{who && `. ${who} ruimt uit`}</span></p>
+      <div className="taps">{out}<button type="button" className="second" onClick={() => tap({ at: since, action: 'seen' })}>Oké</button></div>
     </div>
   );
 }

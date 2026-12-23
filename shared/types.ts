@@ -1,4 +1,5 @@
 import type { WeatherNote } from './outside.ts';
+import type { NiceDay } from './nice.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
@@ -196,6 +197,8 @@ export interface Settings {
   operateDaikin: boolean;
   /** Tips about the weather that someone does not want to see. */
   tipsOff: SkyKind[];
+  /** Who empties the dishwasher, or nothing. */
+  unloader: string;
   /** Person per room id. */
   roomNames: Record<string, string>;
 }
@@ -295,8 +298,20 @@ export interface Money {
 /** Euros saved by following tips, always an estimate. `since` is where counting starts: the first of the month, or later. */
 export interface Saved { today: number; month: number; since: number }
 
-/** The dishwasher is done and nobody has reacted yet. `sure` is false when it stopped answering and only the expected end is known. */
-export interface Finish { name: string; at: number; sure: boolean }
+/** The dishwasher is done and still full of clean dishes, as far as anyone told. `sure` is false when it stopped answering and only the expected end is known. */
+export interface Finish {
+  name: string;
+  /** When it was done, or when someone said that it is still full. Says which message a tap is about. */
+  at: number;
+  sure: boolean;
+  /** Someone knows that it is done, so a small reminder is enough. */
+  seen: boolean;
+  /** Someone said that it is still full, so nobody knows since when. */
+  told: boolean;
+}
+
+/** What someone taps about the dishes: I know, they are out, or they are still in. */
+export type Dishes = { at: number; action: 'seen' | 'emptied' } | { action: 'full' };
 
 export interface LightNote { roomIds: string[]; names: string[]; hours: number; cost: number }
 
@@ -320,6 +335,7 @@ export interface State {
   outside: WeatherNote[];
   /** What to do because of the weather, the most urgent first. */
   sky: SkyTip[];
+  nice: NiceDay | null;
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;

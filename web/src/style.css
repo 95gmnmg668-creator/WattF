@@ -115,14 +115,21 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .versus strong { font-size: 2rem; line-height: 1.1; }
 .versus i { grid-column: 1 / -1; height: 0.5rem; }
 /* light, like the chosen screen in the menu, so that it stands out from the advice */
-.agenda { position: absolute; z-index: 1; right: 1.75rem; bottom: 0.75rem; max-width: 30rem; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; border-radius: 0.875rem; background: #fff; color: #16181d; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
+.agenda { position: absolute; z-index: 1; right: 1.75rem; bottom: 0.75rem; max-width: 36rem; padding: 0.75rem 1rem; display: grid; gap: 0.5rem; border-radius: 0.875rem; background: #fff; color: #16181d; font-size: 1.125rem; font-weight: 600; line-height: 1.25; }
 .agenda ul { padding: 0; list-style: none; display: grid; gap: 0.5rem; }
 .agenda li { display: flex; gap: 0.75rem; }
 .finish { display: flex; align-items: center; gap: 0.75rem; }
 .finish p { flex: 1; }
 .finish span { display: block; font-size: 1rem; font-weight: 400; color: var(--soft); }
-.finish button { flex: none; height: max(44px, 2.75rem); margin-left: 0.5rem; padding: 0 1rem; border-radius: 0.625rem; background: #16181d; color: #fff; }
-.agenda svg { flex: none; width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.finish .taps { flex: none; display: flex; gap: 0.5rem; margin-left: 0.5rem; }
+.finish button { flex: none; height: max(44px, 2.75rem); padding: 0 1rem; border-radius: 0.625rem; background: #16181d; color: #fff; }
+.finish button.second { background: rgb(22 24 29 / 0.08); color: inherit; }
+.agenda li svg { flex: none; width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.finish .face { flex: none; width: 3rem; height: 3rem; fill: none; stroke: #16181d; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.face .skin { stroke: none; }
+.face .eye { fill: #16181d; stroke: none; }
+.face .jaw { fill: #fff; stroke-width: 2.5; }
+.face .teeth { stroke-width: 1.75; }
 .now:has(.agenda) .advice { margin: 1.5rem 0 3.25rem; gap: 1rem; }
 .note { padding: 0.875rem 1rem; border-radius: 0.875rem; background: rgb(255 255 255 / 0.09); }
 .note button { height: max(44px, 2.75rem); margin-top: 0.5rem; padding: 0 0.875rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-size: 0.9375rem; font-weight: 600; }
@@ -190,6 +197,8 @@ nav [aria-current] { background: #16181d; color: #fff; }
 :is(.lamps, .climate) .toggle[aria-checked='true']::after { transform: translateX(1.25rem); }
 :is(.lamps, .climate) .toggle:disabled { cursor: default; opacity: 0.35; }
 .lamps [role='alert'] { grid-column: 1 / -1; padding-bottom: 0.5rem; font-size: 1rem; line-height: 1.35; }
+.unload { margin-bottom: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.unload button { width: auto; min-height: max(44px, 2.75rem); padding: 0 0.875rem; display: block; border-radius: 0.625rem; background: rgb(22 24 29 / 0.08); font-size: 1rem; font-weight: 600; }
 .start { margin-bottom: 1.5rem; display: grid; gap: 0.625rem; }
 .start p { line-height: 1.4; }
 .start strong { font-size: 1.1875rem; line-height: 1.25; }
@@ -220,7 +229,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .learning p { line-height: 1.4; }
 .learning button { display: block; width: auto; min-height: max(44px, 2.75rem); padding: 0 0.875rem; border-radius: 0.625rem; background: #16181d; color: #fff; font-size: 1rem; font-weight: 600; }
 .learning button.second { background: rgb(22 24 29 / 0.08); color: inherit; }
-.field input, select { height: max(44px, 3rem); width: 100%; padding: 0 0.875rem; border: 1px solid #747c8b; border-radius: 0.625rem; background: #fff; color: #16181d; font-size: max(16px, 1.125rem); font-weight: 500; }
+.field input, .controls .name, select { height: max(44px, 3rem); width: 100%; padding: 0 0.875rem; border: 1px solid #747c8b; border-radius: 0.625rem; background: #fff; color: #16181d; font-size: max(16px, 1.125rem); font-weight: 500; }
 
 .prices { flex: 1; min-width: 0; padding: 1.625rem 2rem 1.5rem 1.25rem; display: flex; flex-direction: column; justify-content: space-between; }
 .money { display: grid; align-items: end; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; font-size: 0.9375rem; }
@@ -251,6 +260,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .only-small .controls { max-width: none; }
 .only-small .demobar { justify-content: flex-start; }
 .controls .field { width: 8rem; }
+.controls .name { width: 11rem; }
 select { min-width: 13rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
 .choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
@@ -289,6 +299,9 @@ select { min-width: 13rem; }
   /* stays in sight above the menu, also when the advice is long */
   .agenda { position: sticky; order: 1; flex: none; right: auto; bottom: 0; max-width: none; align-self: stretch; margin: 0 -0.625rem; padding: 0.75rem; box-shadow: 0 0 0 0.625rem var(--ground); font-size: 1rem; }
   .agenda li, .finish { gap: 0.5rem; }
+  .finish:has(.taps) { flex-wrap: wrap; }
+  .finish .taps { flex: 1 0 100%; margin: 0; }
+  .finish .taps button { flex: 1; }
   .now:has(.agenda) .advice { margin: 0 -1.25rem; }
   .dark nav { position: relative; background: var(--ground); }
   .advice, .source, .dark nav { transition: background-color 0.9s ease; }

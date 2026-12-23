@@ -61,7 +61,7 @@ const NORMAL = [0.27, 0.26, 0.25, 0.25, 0.26, 0.28, 0.33, 0.38, 0.37, 0.32, 0.27
 const DEAR = [0.38, 0.37, 0.36, 0.36, 0.38, 0.46, 0.62, 0.84, 0.88, 0.76, 0.68, 0.64, 0.62, 0.63, 0.69, 0.82, 1.02, 1.18, 1.15, 0.94, 0.72, 0.58, 0.49, 0.43];
 const SUNPRICE = [0.24, 0.23, 0.23, 0.23, 0.24, 0.26, 0.29, 0.28, 0.22, 0.16, 0.11, 0.09, 0.07, 0.06, 0.08, 0.12, 0.19, 0.27, 0.34, 0.36, 0.33, 0.29, 0.26, 0.25];
 
-const SUNNY_DAY: ExampleDay = { label: 'Veel zon', hour: 13, temperature: 17, code: 0, sun: 1, wind: 8, humidity: 50, prices: SUNPRICE, turns: [[15, 2], [17, 0]], next: { sun: 0.3, temperature: 11, code: 3, prices: NORMAL } };
+const SUNNY_DAY: ExampleDay = { label: 'Veel zon', hour: 13, temperature: 24, code: 0, sun: 1, wind: 8, humidity: 50, prices: SUNPRICE, turns: [[15, 2], [17, 0]], next: { sun: 0.3, temperature: 11, code: 3, prices: NORMAL } };
 
 export const EXAMPLES: Record<string, ExampleDay> = {
   gewoon: { label: 'Gewone dag', hour: 8.5, temperature: 8, code: 3, sun: 0.25, wind: 18, humidity: 50, wash: [8.75, 10.75], prices: NORMAL, turns: [[11, 2], [14, 3]], next: { sun: 0.9, temperature: 13, code: 0, prices: SUNPRICE } },

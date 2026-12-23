@@ -5,12 +5,13 @@ import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { showerTip } from '../shared/shower.ts';
 import { weatherNotes } from '../shared/outside.ts';
+import { niceDay } from '../shared/nice.ts';
 import { coldTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, Device, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
+import type { Background, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, WeatherHour } from '../shared/types.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
@@ -272,6 +273,13 @@ export class Engine {
     return this.momentFor(hours);
   }
 
+  /** Someone says something about the clean dishes. The machine itself hears nothing of it. */
+  dishes(tap: Dishes) {
+    if (tap.action === 'seen') this.finish?.know(tap.at);
+    else if (tap.action === 'emptied') this.finish?.emptied(tap.at);
+    else this.finish?.full(this.config.devices.find((d) => d.kind === 'dishwasher')?.name ?? 'Vaatwasser', this.clock());
+  }
+
   /** A cheaper moment for a dishwasher run of this many hours, when that saves enough to mention. */
   dishwasherCheaper(hours: number): ReturnType<Cheaper> {
     this.state();
@@ -385,6 +393,7 @@ export class Engine {
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
       agenda, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      nice: settings.tipsOff.includes('nice') ? null : niceDay(now, this.weatherNow()),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { clock, watts } from '../../shared/format.ts';
-import type { Device, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
+import type { Device, Dishes, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
 import type { Learn, Wish } from './api.ts';
 import { Climate } from './Climate.tsx';
 import { Start } from './Start.tsx';
@@ -14,7 +14,7 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, change, learn, lamp, climate, tvOff, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; refresh: () => void }) {
+export function Devices({ state, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const [id, setId] = useState<string | null>(null);
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
@@ -27,7 +27,7 @@ export function Devices({ state, change, learn, lamp, climate, tvOff, refresh }:
             <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => setId(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
-            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} refresh={refresh} /></section>}
+            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
           </Fragment>
         ))}
         <p className="rest"><strong>Overig</strong><span>Niet herkend</span><span className="power">{state.rest == null ? 'onbekend' : `± ${watts(state.rest)}`}</span></p>
@@ -35,21 +35,22 @@ export function Devices({ state, change, learn, lamp, climate, tvOff, refresh }:
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} refresh={refresh} />
+          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, rename, learn, lamp, climate, tvOff, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; refresh: () => void }) {
+function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} known={device.recognise} act={(action) => learn(device.id, action)} />, now = !!device.recognise?.recording;
   return (
     <>
       {now && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
-      {device.control?.start && <Start device={device} now={state.now} refresh={refresh} />}
+      {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
+      {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
       {device.control && <Climate key={device.id} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -57,6 +58,14 @@ function Details({ device, state, rename, learn, lamp, climate, tvOff, refresh }
       {!now && learning}
     </>
   );
+}
+
+/** Whether clean dishes are still in it, which only people know. */
+function Unload({ device, state: { finish }, tap }: { device: Device; state: State; tap: (tap: Dishes) => void }) {
+  const { activity } = device.report;
+  if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => tap({ at: finish.at, action: 'emptied' })}>Uitgeruimd</button></div>;
+  if (activity === 'running' || activity === 'ready') return null;
+  return <div className="unload"><button type="button" onClick={() => tap({ action: 'full' })}>Er zit schone vaat in</button></div>;
 }
 
 /** Only a way to switch it off. The button leaves once the television itself is off. */

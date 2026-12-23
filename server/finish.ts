@@ -6,29 +6,27 @@ import { readJson, writeSafely } from './tokens.ts';
 const MINUTE = 60_000;
 /** Drying takes a little shorter or longer than the machine said. Ending much earlier means that someone stopped it. */
 const EARLY = 15 * MINUTE;
-/** Many Bosch dishwashers open their own door to dry, so a door that opens this soon after the end says nothing about people. */
-const OWN_DOOR = 15 * MINUTE;
 /** How long after the expected end a silent machine counts as done. */
 const SILENT = 10 * MINUTE;
-/** Older news is of no use to anyone. */
+/** Nobody looked for this long, so the dishes may well be out already. */
 const OLD = 24 * 60 * MINUTE;
 
 const file = z.object({
   /** The run that was going on at the last look, and when it should end. */
   run: z.object({ seen: z.number(), end: z.number().nullable() }).nullable(),
-  done: z.object({ name: z.string(), at: z.number(), sure: z.boolean() }).nullable(),
+  done: z.object({ name: z.string(), at: z.number(), sure: z.boolean(), seen: z.boolean().default(false), told: z.boolean().default(false) }).nullable(),
   /** The machine said at the last look that it was finished, so that is not news any more. */
-  told: z.boolean(),
-  door: z.enum(['open', 'closed']).nullable()
+  told: z.boolean()
 });
 
 /**
- * Notices that the dishwasher is done and remembers it until someone has seen it, also when WattF restarts. The machine
+ * Notices that the dishwasher is done and remembers it until someone says that the dishes are out or a new run
+ * begins, also when WattF restarts. The machine
  * itself says "finished" only briefly before it switches off, and WattF does not look while no screen is open. That is why
- * the expected end is remembered too.
+ * the expected end is remembered too. The door says nothing: it opens by itself to dry, and people leave it open with the dishes in it.
  */
 export class FinishWatch {
-  private state: z.infer<typeof file> = { run: null, done: null, told: false, door: null };
+  private state: z.infer<typeof file> = { run: null, done: null, told: false };
   private path: string;
 
   constructor(dir: string) {
@@ -41,34 +39,44 @@ export class FinishWatch {
 
   /** A fresh answer from the machine. */
   seen({ name, report }: Pick<Device, 'name' | 'report'>, now: number) {
-    const before = this.state, { activity } = report, door = report.door ?? before.door, left = (report.minutesLeft ?? NaN) * MINUTE;
+    const before = this.state, { activity } = report, left = (report.minutesLeft ?? NaN) * MINUTE;
     // an error or an unknown state tells nothing about the end
     if (!activity || activity === 'unknown') return;
-    if (activity === 'running') return this.keep({ run: { seen: now, end: Number.isNaN(left) ? null : now + left }, done: null, told: false, door });
+    if (activity === 'running') return this.keep({ run: { seen: now, end: Number.isNaN(left) ? null : now + left }, done: null, told: false });
     if (activity === 'ready') {
       const end = (report.startsAt ?? NaN) + left;
-      return this.keep({ run: Number.isNaN(end) ? null : { seen: now, end }, done: null, told: false, door });
+      return this.keep({ run: Number.isNaN(end) ? null : { seen: now, end }, done: null, told: false });
     }
     const { run } = before, told = activity === 'finished', stopped = !told && run?.end != null && run.end - now > EARLY;
     const news = run ? !stopped : told && !before.told;
     if (news) {
       const at = run ? Math.min(now, Math.max(run.end ?? now, run.seen)) : now;
-      return this.keep({ run: null, done: now - at < OLD ? { name, at, sure: true } : null, told, door });
+      return this.keep({ run: null, done: now - at < OLD ? { name, at, sure: true, seen: false, told: false } : null, told });
     }
-    const touched = before.done && door !== before.door && before.door && (door === 'closed' || now - before.done.at > OWN_DOOR);
-    this.keep({ run: null, done: touched ? null : before.done, told, door });
+    this.keep({ ...before, run: null, told });
   }
 
   /** The machine did not answer. Some switch their connection off after the program. */
   silent({ name }: Pick<Device, 'name'>, now: number) {
     const { run, done } = this.state;
     if (done || run?.end == null || now < run.end + SILENT || now - run.end >= OLD) return;
-    this.keep({ ...this.state, done: { name, at: run.end, sure: false } });
+    this.keep({ ...this.state, done: { name, at: run.end, sure: false, seen: false, told: false } });
   }
 
-  /** Someone tapped the message away. `at` says which one, so an old screen never hides a newer message. */
-  dismiss(at: number) {
+  /** Someone knows that it is done. `at` says which message, so an old screen never changes a newer one. */
+  know(at: number) {
+    const { done } = this.state;
+    if (done?.at === at) this.keep({ ...this.state, run: null, done: { ...done, seen: true } });
+  }
+
+  /** Someone took the dishes out. */
+  emptied(at: number) {
     if (this.state.done?.at === at) this.keep({ ...this.state, run: null, done: null });
+  }
+
+  /** Someone says that clean dishes are still in it, for example because WattF did not see the end. */
+  full(name: string, now: number) {
+    if (!this.state.done && !this.state.run) this.keep({ ...this.state, done: { name, at: now, sure: true, seen: true, told: true } });
   }
 
   private keep(next: z.infer<typeof file>) {

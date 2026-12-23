@@ -9,7 +9,7 @@ import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
 
-const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', leave: 'Vertrek' };
+const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', leave: 'Vertrek', nice: 'Mooi weer' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example }: { state: State; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
@@ -63,6 +63,11 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
           {SKY_TIPS.map((id) => <button key={id} type="button" aria-pressed={!s.tipsOff.includes(id)} onClick={() => change({ tipsOff: s.tipsOff.includes(id) ? s.tipsOff.filter((x) => x !== id) : [...s.tipsOff, id] })}>{TIPS[id]}</button>)}
         </div>
       </Row>
+      {state.devices.some((d) => d.kind === 'dishwasher' && !d.simulated && d.availability !== 'unlinked') && (
+        <Row name="Wie ruimt de vaatwasser uit?" note="Staat bij de melding op Nu. De naam blijft op je eigen computer. Leeg laten mag.">
+          <Name label="Wie ruimt de vaatwasser uit?" value={s.unloader} save={(unloader) => change({ unloader })} />
+        </Row>
+      )}
       {state.climate && (
         <Row name="Daikin bedienen" note="Airco’s aan en uit, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt bij Apparaten.">
           <Choice name="Daikin bedienen" value={s.operateDaikin} pick={(operateDaikin) => change({ operateDaikin })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
@@ -92,6 +97,11 @@ function missed(minutes: number): string {
 
 function Row({ name, note, children }: { name: string; note: string; children: React.ReactNode }) {
   return <div className="row"><div><strong>{name}</strong><p>{note}</p></div><div className="controls">{children}</div></div>;
+}
+
+function Name({ label, value, save }: { label: string; value: string; save: (value: string) => void }) {
+  const [text, setText] = useState(value);
+  return <input className="name" type="text" maxLength={14} autoComplete="off" placeholder="Naam" aria-label={label} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value && save(text.trim())} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />;
 }
 
 function Amount({ label, value, save }: { label: string; value: number; save: (value: number) => void }) {

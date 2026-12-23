@@ -33,6 +33,8 @@ Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. R
 | Ramen dicht | Drie uur voor stormachtige wind, zware windstoten, onweer of harde regen |
 | Vertrek | Bij een afspraak binnen twee uur, als het onderweg regent of glad of mistig is. De agenda is nog verzonnen |
 
+**Mooi weer.** Een knipoog zonder bedrag, één keer per dag weg te tikken. Hij komt tussen 8 en 21 uur, als het van 11 tot 17 uur steeds 23 tot 33 graden is, droog, zonnig en met minder dan windkracht 5. Op donderdag en vrijdag gaat hij over het hele weekend, in het weekend over het strand en doordeweeks over werken. De grenzen zijn een eigen keuze. WattF kent geen vrije dagen of roosters.
+
 **De was.** Hoe snel water verdampt, volgt uit temperatuur, luchtvochtigheid, wind en zon, met de formule van Penman zoals Shuttleworth die in 1993 opschreef voor open water. De wind in een tuin telt voor de helft van de verwachting. Dat een volle waslijn droog is na 1 mm verdamping is een eigen schatting, niet gemeten. De besparing is wat de droger op dat moment zou kosten. Met zonnepanelen is dat op een zonnige dag vaak bijna niets, en dan verschijnt de tip niet.
 
 Of de wasmachine klaar is, komt uit het [herkennen](herkennen.md) via de meter, dus alleen als hij is opgenomen en de herkenning zeker genoeg is. Zonder bekende eindtijd rekent WattF met twee uur.

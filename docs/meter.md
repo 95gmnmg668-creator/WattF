@@ -56,11 +56,13 @@ Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende
 
 Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Stoppen kan alleen op de vaatwasser zelf. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
 
-Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. De balk verdwijnt als je op *Oké* tikt, als de deur daarna dichtgaat of als er een nieuw programma begint. Goed om te weten:
+Is de vaatwasser klaar, dan staat dat in een witte balk op het scherm Nu. Tik je op *Oké*, dan blijft er een kleine regel staan: schone vaat, nog uitruimen. Het gezicht erbij kijkt eerst blij, na 1 uur neutraal, na 2 uur boos en na 4 uur woest. De nacht, van 23:00 tot 07:00, telt niet mee. De regel verdwijnt als iemand op *Uitgeruimd* tikt of als er een nieuw programma begint. Bij Instellingen kun je invullen wie uitruimt. Die naam blijft in de map `data` op je Mac. Goed om te weten:
 
 - De melding komt hooguit vier minuten na het einde. Is er dan nergens een scherm open, dan staat hij er kort nadat je WattF weer opent. Je iPhone geeft zelf geen seintje.
 - WattF onthoudt wanneer het programma klaar hoort te zijn. Heeft WattF het programma niet zien draaien en staat de vaatwasser alweer uit, dan komt er geen melding.
-- Sommige Bosch-vaatwassers zetten zelf de deur open om te drogen. Een deur die binnen een kwartier na het einde opengaat, haalt de melding daarom niet weg. Gaat hij later open, dan wel.
+- De deur haalt de melding niet weg, want een open deur zegt niet dat de vaat eruit is.
+- Zit er schone vaat in en weet WattF dat niet, tik dan bij Apparaten, Vaatwasser op *Er zit schone vaat in*.
+- Tik je op *Start* terwijl er volgens WattF nog schone vaat in zit, dan krijg je een waarschuwing. Starten kan gewoon.
 - Geeft de vaatwasser geen antwoord meer, dan staat er dat hij klaar *hoort* te zijn.
 
 Het koppelen in deze stand, de startknop en de melding zijn alleen met een nagebootste vaatwasser getest.

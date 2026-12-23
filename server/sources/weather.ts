@@ -58,7 +58,7 @@ export function codeOf(atStart: number, atEnd: number | null | undefined): numbe
 export async function fetchWeather(place: Place): Promise<WeatherHour[]> {
   const query = new URLSearchParams({
     latitude: String(place.lat), longitude: String(place.lon), hourly: 'temperature_2m,shortwave_radiation,wind_speed_10m,weather_code,is_day,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation,wind_gusts_10m,visibility,relative_humidity_2m',
-    past_days: '14', forecast_days: '3', timeformat: 'unixtime', timezone: 'UTC'
+    past_days: '14', forecast_days: '4', timeformat: 'unixtime', timezone: 'UTC'
   });
   const { hourly } = schema.parse(await getJson(`https://api.open-meteo.com/v1/forecast?${query}`));
   const weather = hourly.time.flatMap((t, i): WeatherHour[] => {

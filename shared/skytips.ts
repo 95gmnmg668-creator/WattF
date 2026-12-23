@@ -5,7 +5,7 @@ import { HOUR, localHour, startOfDay } from './time.ts';
 import type { Load, PriceSlot, WeatherHour } from './types.ts';
 
 /** Every tip about the weather, each of which can be switched off. */
-export const SKY_TIPS = ['laundry', 'sun', 'cold', 'windows', 'leave'] as const;
+export const SKY_TIPS = ['laundry', 'sun', 'cold', 'windows', 'leave', 'nice'] as const;
 export type SkyKind = (typeof SKY_TIPS)[number];
 /** `urgent`: goes before every tip that saves money. */
 export interface SkyTip { id: SkyKind; urgent: boolean; title: string; text: string }

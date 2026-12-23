@@ -12,7 +12,7 @@ const QUARTER = HOUR / 4;
 const RECENT = 10 * 60_000;
 
 /** The start button of the dishwasher: first shows what would start, and only a second tap starts it. */
-export function Start({ device, now, refresh }: { device: Device; now: number; refresh: () => void }) {
+export function Start({ device, now, full, refresh }: { device: Device; now: number; /** Clean dishes are still in it. That is only a warning: starting is always possible. */ full: boolean; refresh: () => void }) {
   const [shown, setShown] = useState<StartLook | null>(null), [picked, setPicked] = useState<string | null>(null), [busy, setBusy] = useState<'look' | 'start' | null>(null), [wrong, setWrong] = useState<string | null>(null);
   const { activity } = device.report, last = device.control?.last, recent = last?.action === 'start' && now - last.at < RECENT ? last : null;
   useEffect(() => {
@@ -43,6 +43,7 @@ export function Start({ device, now, refresh }: { device: Device; now: number; r
     return (
       <div className="start" role="group" aria-label="Bevestig de start">
         <strong>{name}{extras.length > 0 && ` met ${list(extras)}`} starten?</strong>
+        {full && <p role="alert">Let op: volgens WattF zit er nog schone vaat in.</p>}
         {machine && machine !== name && <p>Op de vaatwasser staat nu {machine}. WattF maakt er {name} van.</p>}
         {!dry && <p>Extra droog kan niet bij {name}.</p>}
         {hours != null && <p>Klaar rond {clock(exact ? now + hours * HOUR : Math.round((now + hours * HOUR) / QUARTER) * QUARTER)}{!exact && ', naar schatting'}.</p>}
