@@ -4,6 +4,7 @@ import type { Command, Device, Dishes, Lamp, LampGroup, Recognition, Settings, S
 import type { Learn, Wish } from './api.ts';
 import { Climate } from './Climate.tsx';
 import { Start } from './Start.tsx';
+import { praise, usePraise } from './praise.ts';
 import { details, power, status } from './deviceText.ts';
 import { going, Toggle } from './Toggle.tsx';
 
@@ -62,9 +63,10 @@ function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, r
 }
 
 /** Whether clean dishes are still in it, which only people know. */
-function Unload({ device, state: { finish }, tap }: { device: Device; state: State; tap: (tap: Dishes) => void }) {
-  const { activity } = device.report;
-  if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => tap({ at: finish.at, action: 'emptied' })}>Uitgeruimd</button></div>;
+function Unload({ device, state: { finish, settings }, tap }: { device: Device; state: State; tap: (tap: Dishes) => void }) {
+  const { activity } = device.report, [praised, thank] = usePraise();
+  if (!finish && praised) return <div className="unload" role="status"><p>{praise(settings.unloader)}</p></div>;
+  if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => { thank(); tap({ at: finish.at, action: 'emptied' }); }}>Uitgeruimd</button></div>;
   if (activity === 'running' || activity === 'ready') return null;
   return <div className="unload"><button type="button" onClick={() => tap({ action: 'full' })}>Er zit schone vaat in</button></div>;
 }
