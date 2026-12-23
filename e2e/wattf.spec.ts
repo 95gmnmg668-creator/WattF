@@ -287,24 +287,34 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
   });
 }
 
-test('says that the dishwasher is done until someone taps it away', async ({ page }) => {
-  let done = true;
-  await page.route('**/api/state', async (route) => {
-    const response = await route.fetch(), state = await response.json() as { now: number };
-    await route.fulfill({ response, json: { ...state, finish: done ? { name: 'Vaatwasser', at: state.now - 60_000, sure: true } : null } });
-  });
+test('keeps saying that the dishwasher is full until someone empties it', async ({ page }) => {
+  let finish: object | null = null, hours = 0;
+  const taps: { action: string }[] = [];
+  const full = () => { finish = { name: 'Vaatwasser', sure: true, seen: false, told: false }; hours = 0; };
+  const answer = async () => {
+    const state = await (await page.request.get('/api/state')).json() as { now: number; settings: object };
+    return { ...state, settings: { ...state.settings, unloader: 'Robin' }, finish: finish && { ...finish, at: state.now - hours * 3_600_000 - 60_000 } };
+  };
+  await page.route('**/api/state', async (route) => route.fulfill({ json: await answer() }));
   await page.route('**/api/finish', async (route) => {
-    done = false;
-    await route.fulfill({ response: await page.request.get('/api/state') });
+    const tap = route.request().postDataJSON() as { action: string };
+    taps.push(tap);
+    if (tap.action === 'seen') { finish = { ...finish, seen: true }; hours = 4; } else finish = null;
+    await route.fulfill({ json: await answer() });
   });
   for (const size of [{ width: 960, height: 600 }, { width: 390, height: 844 }]) {
-    done = true;
+    full();
     await page.setViewportSize(size);
     await page.reload();
     await expect(page.getByRole('status')).toContainText('Je vaatwasser is klaar.');
+    await expect(page.getByRole('img', { name: 'Kijkt blij' })).toBeVisible();
     await page.getByRole('button', { name: 'Oké' }).click();
+    await expect(page.getByRole('status')).toContainText('Schone vaat voor Robin');
+    await expect(page.getByRole('status')).toContainText('Al 4 uur');
+    await page.getByRole('button', { name: 'Uitgeruimd' }).click();
     await expect(page.getByRole('status')).toHaveCount(0);
   }
+  expect(taps.map((t) => t.action)).toEqual(['seen', 'emptied', 'seen', 'emptied']);
 });
 
 test('starts the dishwasher only after a second tap', async ({ page }) => {
