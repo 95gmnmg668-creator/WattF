@@ -9,7 +9,7 @@ import type { BoostTap } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
-import { heavensNow, HeavenLine, HeavenPanel } from './Heavens.tsx';
+import { heavensNow, HeavenScreen, HeavenSign } from './Heavens.tsx';
 import { Face } from './Face.tsx';
 import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
@@ -120,14 +120,15 @@ export function Now({ state, seen, see, answer, boost, dishes, refresh }: { stat
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
+  if (gazing && heavens) return <HeavenScreen heavens={heavens} date={momentAt(state, null).date} close={closeSky} />;
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
-      {asking ? <Ask open={setAsking} refresh={refresh} /> : gazing && heavens ? <HeavenPanel heavens={heavens} date={momentAt(state, null).date} close={closeSky} /> : <>
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
+      {heavens && <HeavenSign heavens={heavens} open={() => setGazing(true)} />}
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
-        {heavens && <HeavenLine heavens={heavens} open={() => setGazing(true)} />}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>

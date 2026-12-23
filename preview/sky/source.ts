@@ -9,6 +9,8 @@ export const NIGHTS = [
   { label: 'Vannacht', date: '2026-12-23', hour: 23.5, day: 'nacht' },
   { label: 'Maan bij Jupiter', date: '2026-12-27', hour: 23, day: 'nacht' },
   { label: 'Vallende sterren', date: '2027-01-04', hour: 1, day: 'nacht' },
+  { label: 'Mars', date: '2027-02-26', hour: 21, day: 'nacht' },
+  { label: 'Zonsverduistering', date: '2027-08-02', hour: 11, day: 'zon' },
   { label: 'Gewone avond', date: '2027-01-08', hour: 22.5, day: 'nacht' },
   { label: 'Bewolkt', date: '2027-01-08', hour: 22.5, day: 'gewoon' }
 ];
