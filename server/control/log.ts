@@ -32,5 +32,7 @@ export class CommandLog {
     return [...latest.values()].filter((c) => c.status === 'failed' || c.status === 'expired');
   }
 
+  find(id: string): Command | null { return this.commands.find((c) => c.id === id) ?? null; }
+
   last(device: string): Command | null { return this.commands.findLast((c) => c.device === device) ?? null; }
 }

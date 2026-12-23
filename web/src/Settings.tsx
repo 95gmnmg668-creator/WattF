@@ -69,7 +69,7 @@ export function SettingsScreen({ state, change, example }: { state: State; chang
         </Row>
       )}
       {state.climate && (
-        <Row name="Daikin bedienen" note="Airco’s aan en uit, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt bij Apparaten.">
+        <Row name="Daikin bedienen" note="Airco’s aan en uit, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt. De boiler kan ook later extra verwarmen, als iemand dat inplant of er ja op zegt.">
           <Choice name="Daikin bedienen" value={s.operateDaikin} pick={(operateDaikin) => change({ operateDaikin })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
         </Row>
       )}

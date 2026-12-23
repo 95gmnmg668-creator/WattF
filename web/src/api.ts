@@ -4,6 +4,7 @@ import { Locked } from './access.ts';
 import { request } from './source.ts';
 
 export type Wish = { on: boolean } | { target: number };
+export type BoostTap = { at: number } | { stop: string } | { id: string; yes: boolean };
 export type Learn = 'start' | 'finish' | 'stop' | 'cancel' | 'forget';
 
 const EVERY = 5000;
@@ -58,6 +59,8 @@ export function useWattf() {
     lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
     /** Resolves once it is sent. Whether it worked shows in the state later. */
     climate: (device: string, wish: Wish) => run('/api/climate', { device, ...wish }),
+    /** Plans heating the water once more, stops it, or answers the question about it. */
+    boost: (tap: BoostTap) => run('/api/boost', tap),
     /** The same for a television. */
     tvOff: (device: string) => run('/api/tv', { device }),
     dishes: (tap: Dishes) => void run('/api/finish', tap),

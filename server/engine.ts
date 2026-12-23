@@ -3,6 +3,7 @@ import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
+import { boostOptions, boostQuestion, RAISE } from '../shared/boost.ts';
 import { showerTip } from '../shared/shower.ts';
 import { weatherNotes } from '../shared/outside.ts';
 import { remarkOf } from '../shared/remarks.ts';
@@ -11,10 +12,11 @@ import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
+import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
+import type { BoostRunner } from './control/boost.ts';
 import type { Cheaper, StartButton } from './control/button.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { HueLamps } from './control/hue.ts';
@@ -38,6 +40,8 @@ const LIGHTS_TOO_LONG = 6;
 const LAUNDRY_WAITS = 3 * HOUR;
 /** Assumed for a room that is switched on in the imagined household. */
 const LAMP_WATTS = 36;
+/** How long the outcome of a boost stays on the screen. */
+const OVER = 12 * HOUR;
 /** The imagined household loads its dishwasher after dinner and waits for the tip on two days out of three. */
 const AFTER_DINNER = 18, EARLIER_DAYS = ['gewoon', 'zon', 'regen', 'gewoon', 'mist', 'gewoon', 'zon'];
 /** Hours that stay visible after they have passed. */
@@ -86,6 +90,9 @@ export class Engine {
   private imagined: { key: string; month: number; since: number } | null = null;
   /** Learns and recognises appliances in the readings of the meter. Not in the imagined household. */
   recogniser: Recogniser | null = null;
+  /** Heats the water once at a moment that someone chose. Not in the imagined household. */
+  boost: BoostRunner | null = null;
+  private boosts: { key: string; options: BoostOption[] } | null = null;
   /** Remembers that the dishwasher is done. Not in the imagined household. */
   finish: FinishWatch | null = null;
   /** Reading on while no screen is open, when that is a choice. */
@@ -118,7 +125,7 @@ export class Engine {
   }
 
   start() {
-    this.timer = setInterval(() => { void this.refresh(); this.saveHistory(); this.watch(); }, 60_000);
+    this.timer = setInterval(() => { void this.refresh(); this.saveHistory(); this.watch(); void this.boost?.tick(); }, 60_000);
     return this.refresh();
   }
 
@@ -200,6 +207,41 @@ export class Engine {
     if (!tip?.asks || tip.id !== id) return false;
     this.answer = { tip: { ...tip, answer: yes ? 'yes' : null }, yes, from: now, until: yes ? endOf(tip) : Math.max(endOf(tip), nextLocalHour(now, 7)) };
     return true;
+  }
+
+  /** Plans heating the water once more, at one of the moments on the screen. false when that is not possible, or no longer. */
+  planBoost(at: number): boolean {
+    const option = this.state().boost?.options.find((o) => o.at === at || (at <= this.now() && o.at <= this.now()));
+    if (!option || !this.boost?.plan({ at: option.at, aim: option.aim, gain: option.gain, asked: false })) return false;
+    void this.boost.tick();
+    return true;
+  }
+
+  /** The answer to the question of this evening. Without a yes nothing happens. */
+  answerBoost(id: string, yes: boolean): boolean {
+    const question = this.state().boost?.question;
+    if (!question || question.id !== id || !this.boost) return false;
+    if (!yes) this.boost.decline(nextLocalHour(this.now(), 12));
+    return !yes || this.boost.plan({ at: question.at, aim: question.aim, gain: question.gain, asked: true });
+  }
+
+  /** A tip that was followed. */
+  earned(id: string, amount: number) { this.savings.add({ at: this.now(), id, amount }); }
+
+  stopBoost(id: string) { this.boost?.cancel(id); void this.boost?.tick(); }
+
+  /** Heating the water once more: what is planned, what can be chosen and what WattF would like to ask. */
+  private boostState(now: number, devices: Device[], prices: PriceSlot[], forecast: Forecast, sky: Map<number, WeatherHour>): BoostState | null {
+    const { boost } = this, boiler = devices.find((d) => d.kind === 'boiler');
+    // what already runs stays visible, also when someone turns operating off
+    const last = boost?.current ?? null, current = last?.state === 'ended' && now - last.ended! > OVER ? null : last;
+    if (!boost || !boiler || (!boiler.control && (!current || current.state === 'ended'))) return null;
+    const { temperature, target, range } = boiler.report, going = current && current.state !== 'ended', sleeps = !!this.background && this.background(now).mac && !this.background(now).awake;
+    if (!boiler.control || boiler.availability !== 'live' || temperature == null || target == null || !range || range.max < RAISE || (going && current.state !== 'planned')) return { current, question: null, options: [], sleeps };
+    const key = JSON.stringify([Math.floor(now / 300_000), temperature, target, prices.length, prices.at(-1)?.known]);
+    if (this.boosts?.key !== key) this.boosts = { key, options: boostOptions({ water: { temperature, target, litres: this.config.devices.find((d) => d.id === boiler.id)?.litres }, now, prices, forecast, outside: (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7 }) };
+    const { options } = this.boosts, question = going || now < boost.quiet || (last?.asked && last.ended != null && now - last.ended < OVER) ? null : boostQuestion(options, now, this.weatherNow());
+    return { current, question, options, sleeps };
   }
 
   /** Answers a question in ordinary words. Orders reach the imagined household only, never a real device. */
@@ -373,6 +415,9 @@ export class Engine {
     // someone who lets the water warm up at another hour pays that hour's price, whenever they shower
     const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null || water.heats === 'schedule' ? null
       : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
+    const boost = this.boostState(now, devices, prices, forecast, sky);
+    // one voice about the boiler: someone who agreed to a moment needs no other advice
+    if (boost?.question || (boost?.current && boost.current.state !== 'ended')) plan.tips = plan.tips.filter((t) => t.id !== 'boiler');
     this.follow(now, devices, plan);
     const agenda = this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [];
     const forDishwasher = (hours: number, night = settings.dishwasherNight) => {
@@ -397,7 +442,7 @@ export class Engine {
       agenda, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
-      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, finish: this.finish?.done ?? null, devices,
+      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, boost, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),

@@ -14,7 +14,7 @@ const COST = 2 + CHECKS.length;
 /** During the weekly heating against legionella the water gets this warm, and warmer than it is set to. */
 const CLEANING = { from: 58, above: 3 };
 
-export type Wish = { on: boolean } | { target: number };
+export type Wish = { on: boolean } | { target: number; /** Undoes what WattF itself changed, so it may be a temperature that nobody can choose here. */ back?: true };
 
 interface Options { device: string; part: Part; gateway?: string; link: OnectaOptions; tokens: TokenStore; log: CommandLog; clock?: () => number; wait?: (ms: number) => Promise<void>; /** After every answer from Daikin that follows a command. */ looked?: () => Promise<void> }
 
@@ -51,6 +51,9 @@ export class OnectaControl {
       throw e;
     }
   }
+
+  /** How many requests Daikin still allows today. */
+  left() { return this.session.left(); }
 
   close() { this.closed = true; }
 
@@ -100,7 +103,7 @@ export class OnectaControl {
     if (!set) return part === 'airco' ? 'De airco staat uit, of deze stand heeft geen temperatuur' : 'Er is nu geen temperatuur in te stellen';
     const range = rangeOf(set, part);
     if (!range) return 'Daikin laat de temperatuur nu niet wijzigen';
-    const steps = (wish.target - range.min) / range.step, fits = wish.target >= range.min && wish.target <= range.max && Math.abs(steps - Math.round(steps)) < 1e-6;
+    const steps = (wish.target - range.min) / range.step, fits = wish.back ? wish.target >= (set.minValue ?? range.min) && wish.target <= range.max : wish.target >= range.min && wish.target <= range.max && Math.abs(steps - Math.round(steps)) < 1e-6;
     if (!fits) return `Dit kan alleen van ${range.min} tot ${range.max} graden`;
     if (water != null && water >= CLEANING.from && water > set.value + CLEANING.above) return 'Het water is heter dan ingesteld. Misschien loopt de legionellacyclus. Probeer het later opnieuw';
     return null;
@@ -124,7 +127,8 @@ export class OnectaControl {
     log.save({ ...command, status: 'failed', reason: `${now}. Kijk in de Onecta-app of het toch is aangekomen` });
   }
 
-  private async look() { return targetIn(await this.session.fresh(), this.options.part, this.options.gateway); }
+  /** What Daikin says about this device right now. */
+  async look(): Promise<Target | null> { return targetIn(await this.session.fresh(), this.options.part, this.options.gateway); }
   private wait(ms: number): Promise<void> { return this.options.wait?.(ms) ?? new Promise((r) => { setTimeout(r, ms).unref(); }); }
   private now() { return (this.options.clock ?? Date.now)(); }
 }

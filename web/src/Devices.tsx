@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { watts } from '../../shared/format.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
 import type { Command, Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
-import type { Learn, Wish } from './api.ts';
+import type { BoostTap, Learn, Wish } from './api.ts';
+import { BoostPlan } from './Boost.tsx';
 import { Climate } from './Climate.tsx';
 import { Learning } from './Learning.tsx';
 import { Start } from './Start.tsx';
@@ -19,7 +20,7 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+export function Devices({ state, id, open, change, learn, lamp, climate, boost, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   // the new order shows at once, also while WattF is still saving it
   const [placed, setPlaced] = useState<string[] | null>(null), saving = useRef(0), list = useRef<HTMLDivElement>(null);
@@ -41,7 +42,7 @@ export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, 
       <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" {...sort.row(d.id, d.name)} onClick={() => open(phone && d === selected ? null : d.id)}>
         <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
       </button>
-      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
+      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
     </div>
   );
   return (
@@ -58,25 +59,28 @@ export function Devices({ state, id, open, change, learn, lamp, climate, tvOff, 
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, rename, learn, lamp, climate, tvOff, dishes, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+function Details({ device, state, rename, learn, lamp, climate, boost, tvOff, dishes, refresh }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} now={state.now} known={device.recognise} act={(action) => learn(device.id, action)} />, first = !!device.recognise?.result;
   // nothing else matters then
   if (device.recognise?.recording) return learning;
+  // while the water heats up the old temperature is only waiting to come back
+  const heats = state.boost?.current?.state === 'heating' || state.boost?.current?.state === 'ending';
   return (
     <>
       {first && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
       {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
-      {device.control && <Climate key={device.id} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
+      {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
+      {device.kind === 'boiler' && state.boost && <BoostPlan boost={state.boost} allowed={!!device.control} now={state.now} target={device.report.target} act={boost} />}
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}

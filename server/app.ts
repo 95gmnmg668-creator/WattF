@@ -23,6 +23,7 @@ const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', '
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
+const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -105,7 +106,7 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/climate', '/api/tv', '/api/finish'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/climate', '/api/tv', '/api/finish', '/api/boost'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -136,6 +137,14 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           const wish = tvBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
           if (!await engine.turnOff(wish.data.device)) return json(404, { error: 'WattF mag deze tv niet uitzetten' });
+        } else if (path === '/api/boost') {
+          const wish = boostBody.safeParse(body);
+          if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+          if (!engine.boost) return json(404, { error: 'WattF mag de boiler niet bedienen' });
+          // an answer to an older question, or a moment that has passed, changes nothing: the screen then shows what is true now
+          if ('at' in wish.data) engine.planBoost(wish.data.at);
+          else if ('stop' in wish.data) engine.stopBoost(wish.data.stop);
+          else engine.answerBoost(wish.data.id, wish.data.yes);
         } else if (path === '/api/finish') {
           const tap = finishBody.safeParse(body);
           if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });

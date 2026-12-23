@@ -3,7 +3,7 @@ import { HOUR, localHour } from './time.ts';
 import type { Load } from './types.ts';
 
 /** Heat a household takes from the tank per day in kWh, and how that is spread over the hours. Typical amounts, not measured. */
-const PER_DAY = 6;
+export const PER_DAY = 6;
 export const DRAW = [0, 0, 0, 0, 0, 0, 0.1, 0.27, 0.13, 0.03, 0.02, 0.02, 0.04, 0.02, 0.01, 0.01, 0.02, 0.05, 0.08, 0.05, 0.03, 0.08, 0.04, 0];
 
 /** Assumed when nothing else is known: 200 litres. At least 60% of a full tank always stays hot. */
