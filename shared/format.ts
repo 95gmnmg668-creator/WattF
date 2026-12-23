@@ -1,3 +1,4 @@
+import type { Version } from './types.ts';
 import { HOUR, ZONE, localHour, startOfDay } from './time.ts';
 
 export const euro = (n: number) => `${n < -0.004 ? '−' : ''}€${Math.abs(n).toFixed(2).replace('.', ',')}`;
@@ -43,3 +44,7 @@ export function list(names: string[]): string {
 
 export const watts = (w: number) => Math.abs(w) >= 1000 ? `${(w / 1000).toFixed(1).replace('.', ',')} kW` : `${Math.round(w)} W`;
 export const degrees = (c: number) => `${c.toFixed(1).replace('.', ',').replace(',0', '')} °C`;
+
+const short = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, day: 'numeric', month: 'short' });
+/** The moment a version was made is its number: that also says how old it is. */
+export const versionText = ({ at, newest }: Version) => `Versie ${short.format(at).replace('.', '')} ${clock(Math.floor(at / 60_000) * 60_000)}${newest == null ? '' : newest ? ', de nieuwste' : ', er is een nieuwere'}`;

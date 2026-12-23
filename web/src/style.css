@@ -180,6 +180,7 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .enter button { height: max(44px, 3.25rem); border-radius: 0.625rem; background: #eceef2; color: #16181d; font-weight: 600; }
 .enter button:disabled { opacity: 0.4; cursor: default; }
 .source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
+.source span { display: block; font-variant-numeric: tabular-nums; }
 
 .devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }
 .list { padding: 1.125rem 1.25rem 0.875rem 0.75rem; overflow-y: auto; }
