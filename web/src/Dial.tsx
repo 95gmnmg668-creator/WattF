@@ -2,8 +2,8 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { bandOf, colorOf, sizeOf } from '../../shared/bands.ts';
 import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
-import { clock, euro, watts } from '../../shared/format.ts';
-import { House } from './House.tsx';
+import { capital, clock, euro, watts } from '../../shared/format.ts';
+import { House, lightsAt, type Bubble } from './House.tsx';
 import { Moon } from './Moon.tsx';
 import { coverOf, isWet, momentAt } from './Sky.tsx';
 
@@ -12,9 +12,13 @@ const INNER = 172, C = 270, HOURS = 12;
 const FULL = 5000;
 
 /** The same places as on an ordinary clock: 12 at the top, 3 on the right. */
-const point = (hour: number, radius: number) => {
+const spot = (hour: number, radius: number) => {
   const a = (hour * Math.PI) / 6;
-  return `${(C + radius * Math.sin(a)).toFixed(2)} ${(C - radius * Math.cos(a)).toFixed(2)}`;
+  return { x: C + radius * Math.sin(a), y: C - radius * Math.cos(a) };
+};
+const point = (hour: number, radius: number) => {
+  const { x, y } = spot(hour, radius);
+  return `${x.toFixed(2)} ${y.toFixed(2)}`;
 };
 
 /** Space on both sides of an hour. */
@@ -44,9 +48,10 @@ function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
 }
 
 /** Sits on the tariff ring, so the ring says itself what it is about. */
-function Label({ at, text }: { at: number; text: string }) {
-  const width = Math.max(46, text.length * 12 + 20);
-  return <g transform={`translate(${point(at, 246)})`}><rect x={-width / 2} y="-21" width={width} height="42" rx="21" fill="#fff" /><text y="7">{text}</text></g>;
+const bubble = (at: number, text: string): Bubble & { text: string } => ({ ...spot(at, 246), width: Math.max(46, text.length * 12 + 20), text });
+
+function Label({ x, y, width, text }: ReturnType<typeof bubble>) {
+  return <g className="label" transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}><rect x={-width / 2} y="-21" width={width} height="42" rx="21" fill="#fff" /><text y="7">{text}</text></g>;
 }
 
 /** The same sign at the end of the inner ring and next to the amount of power. */
@@ -123,17 +128,20 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   const at = later ? later.start : now, tariff = state.prices.find((p) => at >= p.start && at < p.end);
   const rate = tariff && `${tariff.known ? '' : 'rond '}${euro(tariff.buy)} per kWh`;
+  const labels = [bubble(hour, rate && !later ? `nu ${euro(tariff.buy)}` : 'nu'), ...(rate && later ? [bubble(localHour(later.start) + 0.5, euro(tariff.buy))] : [])];
+  const lights = Object.values(lightsAt(momentAt(state, later ? seen : null), labels)).filter((l) => l.glow > 0);
   // unknown use stays unknown: an empty ring and the word, not zero
   // without a reading of the panels only what passes the meter is certain
   const inside = state.use != null || state.net == null, use = later ? later.use * 1000 : state.use ?? state.net;
   const filled = Math.min(100, Math.max(0.1, (Math.abs(use ?? 0) / FULL) * 100));
   const usage = use == null ? 'Verbruik onbekend' : `${inside ? 'Verbruik' : use < 0 ? 'Naar het net' : 'Van het net'} ${watts(Math.abs(use))}`;
+  // the text stays inside the sign that travels along the inner ring, whatever it stands for
   return (
     <div className="dial">
-      <House state={state} seen={later ? seen : null} />
+      <House state={state} seen={later ? seen : null} labels={labels} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
-        {weather && <g transform={`translate(${later ? 186 : 222} 186)`} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
-        <text x={!weather ? 270 : later ? 297 : 306} y="195" className={later ? 'time span' : 'time'}>{time}</text>
+        {weather && <g className="outside" transform={later ? 'translate(192 181) scale(0.8)' : 'translate(224 177) scale(0.92)'} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
+        <text x={!weather ? 270 : later ? 291 : 306} y="187" className={later ? 'time span' : 'time'}>{time}</text>
         {passed.map((s) => {
           // the passed part of this hour touches the rest of it
           const start = localHour(s.start), to = start + (s.end - s.start) / HOUR - (s.start === current?.start ? 0 : GAP);
@@ -145,24 +153,25 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         })}
         <circle className="track" cx={C} cy={C} r="154" />
         {use != null && <circle className="use" cx={C} cy={C} r="154" transform={`rotate(-90 ${C} ${C})`} pathLength={100} strokeDasharray={`${filled.toFixed(1)} 200`} />}
-        {use != null && <g className="bolt" style={{ transform: `translate(${C}px, ${C}px) rotate(${filled * 3.6}deg) translate(0px, -154px) rotate(${-filled * 3.6}deg)` }}><Bolt r={16} /></g>}
+        {use != null && <g className="bolt" style={{ transform: `translate(${C}px, ${C}px) rotate(${filled * 3.6}deg) translate(0px, -154px) rotate(${-filled * 3.6}deg)` }}><Bolt r={14} /></g>}
         <g className="hours">{Array.from({ length: HOURS }, (_, i) => {
-          const mark = i + 1, [x, y] = point(mark, 246).split(' '), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
+          const mark = i + 1, { x, y } = spot(mark, 246), away = Math.abs(((hour - mark + 18) % HOURS) - 6);
           if (away < 0.8 || (later && Math.abs(((localHour(later.start) + 0.5 - mark + 30) % HOURS) - 6) < 0.8)) return null;
-          return mark % 3 ? <path key={mark} d={`M${point(mark, 240)}L${point(mark, 252)}`} /> : <text key={mark} x={x} y={Number(y) + 6}>{mark}</text>;
+          // the sun or the moon stands in front of it
+          if (lights.some((l) => Math.hypot(l.x - x, l.y - y) < 42)) return null;
+          return mark % 3 ? <path key={mark} d={`M${point(mark, 240)}L${point(mark, 252)}`} /> : <text key={mark} x={x.toFixed(2)} y={(y + 6).toFixed(2)}>{mark}</text>;
         })}</g>
         <g className="hand">
-          <path d={`M${point(hour, INNER - 5)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
-          <Label at={hour} text={rate && !later ? `nu ${euro(tariff.buy)}` : 'nu'} />
-          {rate && later && <Label at={localHour(later.start) + 0.5} text={euro(tariff.buy)} />}
+          <path d={`M${point(hour, INNER - 1)}L${point(hour, 246)}`} stroke="#fff" strokeWidth="6" />
+          {labels.map((l) => <Label key={l.text} {...l} />)}
         </g>
-        <text x="270" y="230">{label}</text>
-        <text x="270" y={cost == null ? 278 : 288} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
-        {cost != null && <text x="270" y="314">{later ? 'per uur, geschat' : 'per uur'}</text>}
+        <text x="270" y="221">{label}</text>
+        <text x="270" y={cost == null ? 268 : 278} className={cost == null ? 'amount unknown' : 'amount'}>{amount}</text>
+        {cost != null && <text x="270" y="303">{later ? 'per uur, geschat' : 'per uur'}</text>}
         {/* each ring with its own colour and name */}
-        {rate && <text x="270" y="351" className="legend rate"><tspan fill={colorOf(tariff.buy)}>●</tspan> Tarief {rate}</text>}
-        <text x="280" y="381" className="legend">{usage}</text>
-        <g transform={`translate(${268 - usage.length * 5} 374)`}><Bolt r={9} /></g>
+        {rate && <text x="270" y="332" className="legend rate"><tspan fill={colorOf(tariff.buy)}>●</tspan> {tariff.known ? `Tarief ${rate}` : capital(rate)}</text>}
+        <text x="280" y="357" className="legend">{usage}</text>
+        <g className="sign" transform={`translate(${268 - usage.length * 4.75} 350.5)`}><Bolt r={9} /></g>
       </svg>
       {turn.length > 1 && (
         <>

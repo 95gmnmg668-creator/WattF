@@ -2,7 +2,7 @@ import { moonPhase } from '../../shared/moon.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 import { Moon } from './Moon.tsx';
-import { lookOutside, momentAt, starlight, sunlight } from './Sky.tsx';
+import { lookOutside, momentAt, moonlight, starlight, sunlight, type Moment } from './Sky.tsx';
 import { Specks } from './Specks.tsx';
 
 const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
@@ -19,30 +19,49 @@ const PANELS = [0, 1, 2, 3].flatMap((column) => [0, 1].map((row) => {
 const PLACE = 'translate(-12 611) scale(0.66) translate(0 -656)';
 
 /** Goes around the clock instead of behind it: up on the left, over the 12, and down on the right behind the hills. */
-function arc(height: number): string {
+function arc(height: number) {
   const a = (Math.min(1, Math.max(-1, height)) * Math.PI) / 2;
-  return `translate(${270 + 285 * Math.sign(a) * Math.sqrt(Math.abs(Math.sin(a)))}px, ${650 - 654 * Math.sqrt(Math.max(0, Math.cos(a)))}px)`;
+  return { x: 270 + 285 * Math.sign(a) * Math.sqrt(Math.abs(Math.sin(a))), y: 650 - 646 * Math.sqrt(Math.max(0, Math.cos(a))) };
 }
+
+/** A label on the clock, by its middle. All are equally high. */
+export interface Bubble { x: number; y: number; width: number }
+
+/** The nearest place on the way around the clock where a disc of this size, with its glow, is not behind a label. */
+function besideLabels(height: number, size: number, labels: Bubble[]) {
+  const free = ({ x, y }: { x: number; y: number }) => labels.every((l) => Math.hypot(Math.max(0, Math.abs(x - l.x) - l.width / 2 + 21), y - l.y) >= size + 21);
+  const own = arc(height);
+  if (Math.abs(height) >= 1) return own;
+  for (let step = 0; step < 1; step += 0.004) for (const h of [height - step, height + step]) if (Math.abs(h) <= 1 && free(arc(h))) return arc(h);
+  return own;
+}
+
+/** Where the sun and the moon stand, and how well each can be seen. */
+export function lightsAt(moment: Moment, labels: Bubble[]) {
+  return { sun: { ...besideLabels(moment.sun, 58, labels), ...sunlight(moment) }, moon: { ...besideLabels(moment.moon, 42, labels), ...moonlight(moment) } };
+}
+
+const move = ({ x, y }: { x: number; y: number }) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
 
 /** In the order in which they light up. */
 const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30 }, { x: -32, y: 598, w: 40, h: 34 }, { x: -2, y: 530, w: 24, h: 26 }];
 
 /** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
-export function House({ state, seen }: { state: State; seen: number | null }) {
+export function House({ state, seen, labels }: { state: State; seen: number | null; labels: Bubble[] }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
   const code = moment.weather?.code ?? 0, light = (code >= 51 && code <= 61) || code === 80;
-  const sun = sunlight(moment), night = starlight(moment);
+  const { sun, moon } = lightsAt(moment, labels), night = starlight(moment);
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
   return (
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
       <svg className="scene" aria-hidden="true" viewBox="0 0 540 540">
-        <g className="sun" style={{ transform: arc(moment.sun), opacity: sun.glow }}>
-          <circle r="78" opacity="0.1" /><circle r="50" opacity="0.18" /><circle r="26" opacity={sun.disc} />
+        <g className="sun" style={{ transform: move(sun), opacity: sun.glow }}>
+          <circle r="56" opacity="0.12" /><circle r="40" opacity="0.2" /><circle r="26" opacity={sun.disc} />
         </g>
-        <g className="moon" style={{ transform: arc(moment.moon), opacity: night }}>
-          <circle r="46" opacity={0.03 + 0.07 * moonPhase(moment.date).lit} /><Moon date={moment.date} r={26} />
+        <g className="moon" style={{ transform: move(moon), opacity: moon.glow }}>
+          <circle r="40" opacity={0.03 + 0.1 * moonPhase(moment.date).lit} /><circle r="33" opacity={0.03 + 0.12 * moonPhase(moment.date).lit} /><g opacity={moon.disc}><Moon date={moment.date} r={26} /></g>
         </g>
         <Specks name="drizzle" opacity={look === 'rain' ? 1 : 0} />
         <Specks name="rain" opacity={look === 'rain' && !light ? 1 : 0} />
