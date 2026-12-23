@@ -1,5 +1,5 @@
 import { Locked } from './access.ts';
-import type { State } from '../../shared/types.ts';
+import type { StartLook, State } from '../../shared/types.ts';
 import type { Previous, Reply } from '../../shared/voice/answer.ts';
 
 /** Talks to the WattF server. The preview without a server uses preview/source.ts instead. */
@@ -17,6 +17,21 @@ export async function ask(text: string, previous: Previous): Promise<Reply> {
   if (!res.ok) throw new Error(`status ${res.status}`);
   return res.json() as Promise<Reply>;
 }
+
+/** What the dishwasher would start, or why it cannot. A string says what went wrong. */
+export async function look(device: string): Promise<StartLook | string> {
+  const res = await fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device }), signal: AbortSignal.timeout(50_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? res.json() as Promise<StartLook> : reason(res);
+}
+
+/** Starts the program that someone confirmed. null when it was sent, otherwise what went wrong. */
+export async function confirmStart(device: string, program: string, at: number | null): Promise<string | null> {
+  const res = await fetch('/api/start', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device, program, at }), signal: AbortSignal.timeout(80_000) }).catch(() => null);
+  // it may have arrived after all
+  return !res ? 'WattF antwoordt niet. Kijk op de vaatwasser of hij gestart is.' : res.ok ? null : reason(res);
+}
+
+const reason = async (res: Response) => ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `WattF gaf status ${res.status}.`;
 
 /** The preview chooses from the weather it carries along. WattF itself fetches the weather of the town in its settings. */
 export const places = { names: (): string[] => [], current: () => '', made: (): number | null => null, pick: (name: string) => { void name; } };

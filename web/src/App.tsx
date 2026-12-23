@@ -38,7 +38,7 @@ export function App() {
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} dismiss={dismiss} refresh={refresh} />
-          : screen === 'apparaten' ? <Devices state={state} change={change} learn={learn} lamp={lamp} />
+          : screen === 'apparaten' ? <Devices state={state} change={change} learn={learn} lamp={lamp} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} />}
       </main>

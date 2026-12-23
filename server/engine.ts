@@ -12,6 +12,7 @@ import type { Background, Device, HeatingTip, Kind, LightNote, Load, Money, Plan
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
+import type { Cheaper, StartButton } from './control/button.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { HueLamps } from './control/hue.ts';
 import type { CommandLog } from './control/log.ts';
@@ -63,6 +64,8 @@ export class Engine {
   private savings: Savings;
   /** Lamps that someone may switch on the screen, by device. Empty unless someone turned that on. */
   readonly lamps = new Map<string, HueLamps>();
+  /** Start buttons on the screen, by device. Empty unless someone turned that on. */
+  readonly starts = new Map<string, StartButton>();
   private operated = new Set<string>();
   private commands: CommandLog | null = null;
   /** The dishwasher tip that is on the screen: what starting would have cost when it first appeared, and what it costs now. */
@@ -75,6 +78,7 @@ export class Engine {
   /** Reading on while no screen is open, when that is a choice. */
   background: ((now: number) => Background) | null = null;
   private momentFor: Moment = () => null;
+  private cheaperFor: Cheaper = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
   constructor(options: { demo: boolean; settings: SettingsStore; history: History | null; savings: Savings; sources: Sources; clock?: () => number }) {
@@ -243,6 +247,12 @@ export class Engine {
     return this.momentFor(hours);
   }
 
+  /** A cheaper moment for a dishwasher run of this many hours, when that saves enough to mention. */
+  dishwasherCheaper(hours: number): ReturnType<Cheaper> {
+    this.state();
+    return this.cheaperFor(hours);
+  }
+
   now(): number {
     const day = this.example();
     if (!day) return this.clock();
@@ -329,10 +339,13 @@ export class Engine {
     const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null || water.heats === 'schedule' ? null
       : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
     this.follow(now, devices, plan);
-    this.momentFor = (hours) => {
+    const forDishwasher = (hours: number) => {
       const machine = this.config.devices.find((d) => d.kind === 'dishwasher');
-      const load: Load = { id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true };
-      const { advice, tips } = makePlan(now, prices, forecast, [load], settings), hour = localHour(now);
+      return makePlan(now, prices, forecast, [{ id: 'dishwasher', name: 'vaatwasser', ...(runs.get(machine?.id ?? '') ?? RUNS.dishwasher!), hours, ready: true }], settings);
+    };
+    this.cheaperFor = (hours) => { const tip = forDishwasher(hours).tips[0]; return tip ? { at: tip.at, gain: tip.gain } : null; };
+    this.momentFor = (hours) => {
+      const { advice, tips } = forDishwasher(hours), hour = localHour(now);
       if (tips[0]) return tips[0].at;
       // without a price nobody knows, and at night it only starts for someone who wants that
       return !advice.length || (!settings.dishwasherNight && (hour < 7 || hour >= 23)) ? null : now;
@@ -357,7 +370,7 @@ export class Engine {
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();
-    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && this.operated.has(d.id) ? { ...d, control: { last: this.commands.last(d.id) } } : d));
+    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && this.operated.has(d.id) ? { ...d, control: { last: this.commands.last(d.id), ...(this.starts.has(d.id) && { start: true }) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));

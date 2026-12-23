@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { at, capital, clock, euro, list } from '../../shared/format.ts';
+import { HOUR } from '../../shared/time.ts';
+import type { Device, StartLook } from '../../shared/types.ts';
+import { confirmStart, look } from './source.ts';
+
+/** After this long someone has to look again before confirming. */
+const FORGET = 3 * 60_000;
+/** How long the outcome of the last start stays visible. */
+const RECENT = 10 * 60_000;
+
+/** The start button of the dishwasher: first shows what would start, and only a second tap starts it. */
+export function Start({ device, now, refresh }: { device: Device; now: number; refresh: () => void }) {
+  const [shown, setShown] = useState<StartLook | null>(null), [busy, setBusy] = useState<'look' | 'start' | null>(null), [wrong, setWrong] = useState<string | null>(null);
+  const { activity } = device.report, last = device.control?.last, recent = last?.action === 'start' && now - last.at < RECENT ? last : null;
+  useEffect(() => {
+    if (!shown) return;
+    const forget = setTimeout(() => setShown(null), FORGET);
+    return () => clearTimeout(forget);
+  }, [shown]);
+
+  const see = async () => {
+    setBusy('look'); setWrong(null);
+    const found = await look(device.id);
+    if (typeof found === 'string') { setWrong(found); setShown(null); } else setShown(found);
+    setBusy(null);
+  };
+  const go = async (program: string, moment: number | null) => {
+    setBusy('start'); setWrong(null);
+    setWrong(await confirmStart(device.id, program, moment));
+    setShown(null); setBusy(null);
+    refresh();
+  };
+
+  if (busy === 'start' || (recent && (recent.status === 'requested' || recent.status === 'sent') && now - recent.at < 2 * 60_000)) return <div className="start" role="status"><strong>De start is onderweg</strong><p>Even wachten tot de vaatwasser het bevestigt.</p></div>;
+  if (activity === 'running') return null;
+  if (activity === 'ready') return <div className="start"><p>Toch nu starten? Dat kan op de vaatwasser zelf.</p></div>;
+  if (shown && shown.obstacle == null) {
+    const { name, extras, hours, later, program } = shown;
+    return (
+      <div className="start" role="group" aria-label="Bevestig de start">
+        <strong>{name}{extras.length > 0 && ` met ${list(extras)}`} starten?</strong>
+        {hours != null && <p>Klaar rond {clock(now + hours * HOUR)}.</p>}
+        <button type="button" onClick={() => void go(program, null)}>Start nu</button>
+        {later && <button type="button" className="second" onClick={() => void go(program, later.at)}>{capital(at(later.at, now))}, scheelt ± {euro(later.gain)}</button>}
+        <button type="button" className="second" onClick={() => setShown(null)}>Toch niet</button>
+      </div>
+    );
+  }
+  const failed = recent && (recent.status === 'failed' || recent.status === 'expired') ? `Niet gelukt. ${recent.reason}` : null, trouble = shown?.obstacle ?? wrong ?? failed;
+  return (
+    <div className="start">
+      {trouble && <p role="alert">{trouble}</p>}
+      <button type="button" disabled={!!busy} onClick={() => void see()}>{busy ? 'Even kijken' : shown ? 'Kijk opnieuw' : 'Start'}</button>
+    </div>
+  );
+}

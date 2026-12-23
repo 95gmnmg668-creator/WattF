@@ -68,7 +68,8 @@ export function details(d: Device, state: State): [string, string][] {
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
   if (advice && !(d.recognise?.guess?.likely && d.recognise.guess.busy)) {
     const tip = state.plan.tips.find((t) => t.id === advice.id);
-    add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
+    // the start button itself offers the cheaper moment, for the program that was chosen
+    if (!d.control?.start) add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
     add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));
   }
   add('Advies', d.kind === 'boiler' && d.availability === 'live' && report.temperature != null && report.target != null && report.target - report.temperature < COOLED && 'Water is nog warm, opwarmen hoeft niet');
@@ -79,7 +80,9 @@ export function details(d: Device, state: State): [string, string][] {
   add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
-  if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
+  if (d.control?.start) add('Bedienen', 'Start alleen als iemand het hier bevestigt');
+  else if (d.kind === 'dishwasher' && !d.control && d.via === 'Home Connect' && !d.simulated) add('Bedienen', 'Starten staat uit. Aanzetten kan op je Mac met npm run meter -- vaatwasser');
+  else if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
   else if (d.control) {
     const { last } = d.control;
     add('WattF mag starten', 'Ja, nadat jij op Start op afstand drukt. Zelf starten kan altijd');

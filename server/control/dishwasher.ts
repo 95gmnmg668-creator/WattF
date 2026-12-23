@@ -7,7 +7,7 @@ const MINUTE = 60_000;
 /** Time for someone who wants to start it by hand after pressing the button. */
 const PATIENCE = 3 * MINUTE;
 /** An eco program easily takes five hours. Used when the machine does not tell, so that it is not done too late. */
-const LONG_RUN = 5;
+export const LONG_RUN = 5;
 /** Bosch allows 1000 questions a day and reading takes 720, so look at a waiting machine only now and then. */
 const LOOK_AGAIN = 30 * MINUTE;
 /** How long a command stays valid. */
@@ -17,6 +17,40 @@ const CHECKS = [5_000, 15_000, 40_000];
 
 /** When to start a run of this many hours. null while WattF does not know, for example without prices or at night. */
 export type Moment = (hours: number) => number | null;
+
+const newCommand = (device: string, start: number, at: number, by: Command['by']): Command => ({ id: randomUUID(), device, action: 'start', start, by, at, expires: at + VALID, status: 'requested' });
+
+interface Way { device: string; machine: Dishwasher; log: CommandLog; now: () => number; wait?: (ms: number) => Promise<void>; /** Called when nothing more is sent and only the outcome is still unknown. */ sent?: (command: Command) => void }
+
+/** Sends one start and finds out whether it worked. Never repeats: a start that got lost may still have arrived. */
+export async function startOnce({ device, machine, log, now, wait, sent }: Way, program: Chosen, start: number, by: Command['by']): Promise<Command> {
+  let command = newCommand(device, start, now(), by);
+  const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return command; };
+  update({});
+  let delay: number;
+  try {
+    const obstacle = await machine.obstacle();
+    if (obstacle) return update({ status: 'failed', reason: obstacle });
+    if (now() > command.expires) return update({ status: 'expired', reason: 'Het duurde te lang.' });
+    const seconds = Math.max(0, start - now()) / 1000;
+    delay = Math.min(program.longest, Math.round(seconds / program.step) * program.step);
+  } catch {
+    return update({ status: 'failed', reason: 'Home Connect antwoordt niet.' });
+  }
+  try {
+    await machine.start(program, delay);
+    update({ status: 'sent' });
+  } catch (e) {
+    if (e instanceof Refused) return update({ status: 'failed', reason: e.message });
+    // no clear answer: the machine itself has to tell
+  }
+  sent?.(command);
+  for (const pause of CHECKS) {
+    await (wait ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(pause);
+    if (await machine.started(delay).catch(() => false)) return update({ status: 'confirmed' });
+  }
+  return update({ status: 'failed', reason: 'De vaatwasser meldt niet dat hij op het gevraagde moment start. Kijk even op de machine.' });
+}
 
 /**
  * Starts the dishwasher at the cheapest moment once someone has pressed "start op afstand". That press is the
@@ -53,8 +87,9 @@ export class DishwasherStarter {
     this.again = this.now() + LOOK_AGAIN;
     const program = await machine.chosen();
     if (!program) {
+      const now = this.now();
       this.pressed = 'used';
-      this.options.log.save({ ...this.command(this.now(), 'rule'), status: 'failed', reason: 'Er is nog geen programma gekozen' });
+      this.options.log.save({ ...newCommand(this.options.device, now, now, 'rule'), status: 'failed', reason: 'Er is nog geen programma gekozen' });
       return;
     }
     const start = moment(program.hours ?? this.options.hours ?? LONG_RUN);
@@ -66,35 +101,9 @@ export class DishwasherStarter {
     await this.send(program, start, 'rule');
   }
 
-  /** Sends one start and finds out whether it worked. Never repeats: a start that got lost may still have arrived. */
-  private async send(program: Chosen, start: number, by: Command['by']): Promise<Command> {
-    const { machine, log } = this.options;
-    let command = this.command(start, by);
-    const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return command; };
-    update({});
-    let delay = 0;
-    try {
-      const obstacle = await machine.obstacle();
-      if (obstacle) return update({ status: 'failed', reason: obstacle });
-      if (this.now() > command.expires) return update({ status: 'expired', reason: 'Het duurde te lang' });
-      const seconds = Math.max(0, start - this.now()) / 1000;
-      delay = Math.min(program.longest, Math.round(seconds / program.step) * program.step);
-      await machine.start(program, delay);
-      update({ status: 'sent' });
-    } catch (e) {
-      if (e instanceof Refused) return update({ status: 'failed', reason: e.message });
-      // no clear answer: the machine itself has to tell
-    }
-    for (const pause of CHECKS) {
-      await (this.options.wait ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(pause);
-      if (await machine.started(delay).catch(() => false)) return update({ status: 'confirmed' });
-    }
-    return update({ status: 'failed', reason: 'De vaatwasser meldt niet dat hij op het gevraagde moment start. Kijk even op de machine' });
-  }
-
-  private command(start: number, by: Command['by']): Command {
-    const at = this.now();
-    return { id: randomUUID(), device: this.options.device, action: 'start', start, by, at, expires: at + VALID, status: 'requested' };
+  private send(program: Chosen, start: number, by: Command['by']): Promise<Command> {
+    const { device, machine, log, wait } = this.options;
+    return startOnce({ device, machine, log, wait, now: () => this.now() }, program, start, by);
   }
 
   private now() { return (this.options.clock ?? Date.now)(); }

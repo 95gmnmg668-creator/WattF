@@ -41,13 +41,17 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
   const values = async () => statusValues(await session.get(`${await path()}/status`));
   return {
     async obstacle() {
-      const now = await values();
-      if (now.get('RemoteControlStartAllowed') !== 'true') return 'Start op afstand staat niet aan';
-      if (now.get('RemoteControlActive') === 'false') return 'Bediening op afstand staat uit';
-      if (now.get('LocalControlActive') === 'true') return 'Iemand bedient de vaatwasser';
+      const now = await values(), state = now.get('OperationState') ?? '';
+      if (state === 'Run' || state === 'Pause') return 'De vaatwasser is al bezig.';
+      if (state === 'DelayedStart') return 'De vaatwasser start straks al vanzelf. Toch nu starten kan op de vaatwasser zelf.';
+      if (state === 'Inactive' || state === 'Finished') return 'De vaatwasser staat uit. Zet hem aan en kies een programma.';
       // only a clear "closed" is good enough
-      if (!['Closed', 'Locked'].includes(now.get('DoorState') ?? '')) return 'De deur is niet dicht';
-      return now.get('OperationState') === 'Ready' ? null : 'De vaatwasser staat niet klaar';
+      const open = !['Closed', 'Locked'].includes(now.get('DoorState') ?? '');
+      if (now.get('RemoteControlStartAllowed') !== 'true') return `Druk op de vaatwasser op Start op afstand${open ? ' en doe de deur dicht' : ''}.`;
+      if (open) return 'De deur staat nog open. Doe hem dicht.';
+      if (now.get('RemoteControlActive') === 'false') return 'Bediening op afstand staat uit in de Home Connect-app.';
+      if (now.get('LocalControlActive') === 'true') return 'Iemand bedient de vaatwasser. Probeer het zo nog eens.';
+      return state === 'Ready' ? null : 'De vaatwasser vraagt aandacht. Kijk even op de machine.';
     },
     async chosen() {
       const answer = await session.get(`${await path()}/programs/selected`).catch((e: unknown) => {
@@ -67,8 +71,8 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
       const body = JSON.stringify({ data: { key: program.key, options: [...program.extras.map((key) => ({ key, value: true })), ...later] } });
       const url = `${options.base}/api/homeappliances${await path()}/programs/active`, authorization = `Bearer ${await session.token()}`;
       const res = await fetch(url, { method: 'PUT', headers: { authorization, accept: TYPE, 'content-type': TYPE }, body, signal: AbortSignal.timeout(15_000) });
-      if (res.status === 403) throw new Refused('WattF heeft geen recht om te starten. Koppel de vaatwasser opnieuw');
-      if (res.status >= 400 && res.status < 500) throw new Refused(`Home Connect weigert de start, status ${res.status}`);
+      if (res.status === 403) throw new Refused('WattF heeft geen recht om te starten. Koppel de vaatwasser opnieuw.');
+      if (res.status >= 400 && res.status < 500) throw new Refused(`Home Connect weigert de start, status ${res.status}.`);
       if (!res.ok) throw new HttpError(res.status);
     },
     async started(delay) {

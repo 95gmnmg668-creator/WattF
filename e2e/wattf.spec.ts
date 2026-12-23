@@ -306,3 +306,30 @@ test('says that the dishwasher is done until someone taps it away', async ({ pag
     await expect(page.getByRole('status')).toHaveCount(0);
   }
 });
+
+test('starts the dishwasher only after a second tap', async ({ page }) => {
+  let running = false, allowed = false;
+  const started: unknown[] = [];
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch(), state = await response.json() as { devices: { id: string; report: object }[] };
+    const devices = state.devices.map((d) => (d.id === 'dishwasher' ? { ...d, control: { last: null, start: true }, report: running ? { activity: 'running', program: 'Eco' } : d.report } : d));
+    await route.fulfill({ response, json: { ...state, devices } });
+  });
+  await page.route('**/api/look', (route) => route.fulfill({ json: allowed ? { obstacle: null, program: 'eco', name: 'Eco', extras: ['Extra droog'], hours: 4, later: null } : { obstacle: 'De deur staat nog open. Doe hem dicht.' } }));
+  await page.route('**/api/start', async (route) => { started.push(route.request().postDataJSON()); running = true; await route.fulfill({ json: {} }); });
+  await page.reload();
+  await go(page, 'Apparaten');
+  await page.locator('.list').getByRole('button', { name: /^Vaatwasser/ }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('De deur staat nog open. Doe hem dicht.');
+  allowed = true;
+  await page.getByRole('button', { name: 'Kijk opnieuw' }).click();
+  await expect(page.getByText('Eco met Extra droog starten?')).toBeVisible();
+  await page.getByRole('button', { name: 'Toch niet' }).click();
+  expect(started).toEqual([]);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Start nu' }).click();
+  await expect(page.locator('.detail').getByText('Bezig met Eco')).toBeVisible();
+  await expect(page.locator('.start')).toHaveCount(0);
+  expect(started).toEqual([{ device: 'dishwasher', program: 'eco', at: null }]);
+});

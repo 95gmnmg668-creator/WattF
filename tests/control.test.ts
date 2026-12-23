@@ -3,21 +3,27 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../server/app.ts';
+import { linkDishwasher, startMeter } from '../server/meter.ts';
+import { startFakeHome } from '../server/sim/devices.ts';
+import { houseAt } from '../server/sim/house.ts';
 import { connectDevice, pairHomeConnect } from '../server/connect.ts';
 import { loadConfig, parseConfig, type Config } from '../server/config.ts';
+import { StartButton, type Cheaper } from '../server/control/button.ts';
 import { DishwasherStarter, type Moment } from '../server/control/dishwasher.ts';
 import { homeConnectDishwasher } from '../server/control/homeconnect.ts';
 import { CommandLog } from '../server/control/log.ts';
 import { homeconnect } from '../server/adapters/homeconnect.ts';
 import { startWattf } from '../server/setup.ts';
 import { memoryTokens } from '../server/tokens.ts';
-import type { Device } from '../shared/types.ts';
+import type { Device, StartLook, State } from '../shared/types.ts';
 import { MIDNIGHT, at, market, weather } from './helpers.ts';
 
 const MINUTE = 60_000;
 const open: Server[] = [];
-afterEach(() => { for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); } });
+afterEach(() => { for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); } vi.restoreAllMocks(); });
 
 const text = async (req: IncomingMessage) => { let body = ''; for await (const part of req) body += String(part); return body; };
 
@@ -128,7 +134,7 @@ describe('starting the dishwasher', () => {
     const { m, look, press, last } = await setUp();
     await press(); await look(); m.local = true; await look();
     expect(m.writes).toEqual([]);
-    expect(last()).toMatchObject({ status: 'failed', reason: 'Iemand bedient de vaatwasser' });
+    expect(last()).toMatchObject({ status: 'failed', reason: expect.stringContaining('Iemand bedient de vaatwasser') });
   });
   it('says that no program was chosen', async () => {
     const { m, look, press, last } = await setUp();
@@ -186,6 +192,134 @@ describe('starting the dishwasher', () => {
     await look(); await look();
     expect(m.reads - before).toBe(2);
     expect(m.writes).toEqual([]);
+  });
+});
+
+describe('the start button on the screen', () => {
+  async function button(cheaper: Cheaper = () => null) {
+    const m = await machine(), options = { clientId: 'x', appliance: 'Dishwasher', base: m.base }, log = new CommandLog(null), clock = { now: at(10) };
+    let done = () => undefined as void;
+    const finished = new Promise<void>((r) => { done = r; });
+    const b = new StartButton({ device: 'dishwasher', machine: homeConnectDishwasher(options, loggedIn()), log, cheaper, clock: () => clock.now, wait: async () => undefined, done });
+    const look = async () => { const seen = await b.look(); if (seen.obstacle != null) throw new Error(seen.obstacle); return seen; };
+    return { m, b, log, clock, finished, look, last: () => log.last('dishwasher') };
+  }
+  it('shows the program first and starts it only after a second tap', async () => {
+    const { m, b, look, finished, last } = await button();
+    m.extras = ['Dishcare.Dishwasher.Option.ExtraDry'];
+    m.kept = 38_695;
+    const seen = await look();
+    expect(seen).toMatchObject({ name: 'Eco', extras: ['Extra droog'], hours: 4, later: null });
+    expect(m.writes).toEqual([]);
+    expect(await b.start(seen.program, null)).toMatchObject({ by: 'person', status: 'sent' });
+    await finished;
+    // zero is sent too, or the machine falls back on an older delay
+    expect(m.writes.map((w) => w.body)).toEqual([{ data: { key: 'Dishcare.Dishwasher.Program.Eco50', options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry', value: true }, { key: 'BSH.Common.Option.StartInRelative', value: 0, unit: 'seconds' }] } }]);
+    expect(m.state).toBe('Run');
+    expect(last()!.status).toBe('confirmed');
+  });
+  it('offers a cheaper moment that the machine can wait for', async () => {
+    const { m, b, look, finished, last } = await button(() => ({ at: at(13), gain: 0.2 }));
+    const seen = await look();
+    expect(seen.later).toEqual({ at: at(13), gain: 0.2 });
+    await b.start(seen.program, at(13));
+    await finished;
+    expect(m).toMatchObject({ state: 'DelayedStart', delay: 3 * 3600 });
+    expect(last()!.status).toBe('confirmed');
+    const short = await button(() => ({ at: at(13), gain: 0.2 }));
+    short.m.longest = 3600;
+    expect((await short.look()).later).toBeNull();
+  });
+  it.each<[string, string, (m: Awaited<ReturnType<typeof machine>>) => void]>([
+    ['the button is off', 'Druk op de vaatwasser op Start op afstand.', (m) => { m.allowed = false; }],
+    ['the button is off and the door is open', 'Druk op de vaatwasser op Start op afstand en doe de deur dicht.', (m) => { m.allowed = false; m.door = 'Open'; }],
+    ['the door is open', 'De deur staat nog open. Doe hem dicht.', (m) => { m.door = 'Open'; }],
+    ['it is off', 'De vaatwasser staat uit. Zet hem aan en kies een programma.', (m) => { m.state = 'Inactive'; m.allowed = false; }],
+    ['it already runs', 'De vaatwasser is al bezig.', (m) => { m.state = 'Run'; }],
+    ['no program was chosen', 'Kies eerst een programma op de vaatwasser.', (m) => { m.program = null; }]
+  ])('explains what to do when %s', async (_name, text, change) => {
+    const { m, b, look } = await button(), { program } = await look();
+    change(m);
+    expect(await b.look()).toEqual({ obstacle: text });
+    await b.start(program, null).catch(() => undefined);
+    expect(m.writes).toEqual([]);
+  });
+  it('sends nothing when the program changed after someone looked, or the moment has passed', async () => {
+    const { m, b, clock, look } = await button(), { program } = await look();
+    clock.now = at(14);
+    await expect(b.start(program, at(13))).rejects.toThrow('moment');
+    m.program = 'Dishcare.Dishwasher.Program.Intensiv70';
+    await expect(b.start(program, null)).rejects.toThrow('ander programma');
+    expect(m.writes).toEqual([]);
+  });
+  it('sends one start for two taps at once', async () => {
+    const { m, b, finished, look } = await button(), { program } = await look();
+    const taps = await Promise.allSettled([b.start(program, null), b.start(program, null)]);
+    await finished;
+    expect(taps.map((t) => t.status)).toEqual(['fulfilled', 'rejected']);
+    expect(m.writes).toHaveLength(1);
+  });
+  it('says so when Bosch refuses or does not answer, and can be used again', async () => {
+    const { m, b, look } = await button(), { program } = await look();
+    m.onStart = 403;
+    expect(await b.start(program, null)).toMatchObject({ status: 'failed', reason: expect.stringContaining('opnieuw') });
+    m.onStart = 'do';
+    expect((await b.start(program, null)).status).toBe('sent');
+    const gone = await button();
+    for (const s of open.splice(0)) { s.closeAllConnections(); s.close(); }
+    await expect(gone.b.look()).rejects.toThrow('antwoordt niet');
+  });
+
+  async function app(allowed: boolean) {
+    const m = await machine(), home = await startFakeHome(() => houseAt(12, { temperature: 7, sun: 0 })), dir = mkdtempSync(join(tmpdir(), 'wattf-')), p1 = home.config.devices[0]!.link as { host: string };
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await linkDishwasher('x', dir, m.base, allowed);
+    const running = await startMeter(p1.host, { dir, dishwasher: { clientId: 'x', base: m.base, button: allowed }, sources: { market: async (from, to) => ({ slots: market(from, (to - from) / 3_600_000, () => 0.1), used: ['test'], failed: [], checked: 0, differs: 0 }), weather: async () => weather(MIDNIGHT, 48) } });
+    await running.engine.hub.poll(true);
+    const cookie = `wattf=${(running.access!.enter(running.access!.code) as { key: string }).key}`;
+    const send = (method: string, url: string, body: unknown, headers: Record<string, string> = { cookie }) => new Promise<{ status: number; body: unknown }>((done) => {
+      const req = Object.assign(Readable.from([JSON.stringify(body)]), { method, url, headers: { host: '192.168.1.5:4780', ...headers }, socket: { remoteAddress: '192.168.1.20' } });
+      let status = 0;
+      const res = { headersSent: false, setHeader() { return res; }, writeHead(s: number) { status = s; return res; }, end(text: string) { done({ status, body: JSON.parse(text) }); return res; } };
+      createApp(running, '/').emit('request', req, res);
+    });
+    return { m, cookie, send, poll: () => running.engine.hub.poll(true), device: () => running.engine.state().devices.find((d) => d.id === 'dishwasher')!, async close() { await running.stop(); await home.close(); } };
+  }
+  it('works over the network, only for a device with the code', async () => {
+    const { m, cookie, send, device, close } = await app(true);
+    expect(m.scopes[0]).toContain('Dishwasher-Control');
+    expect(device().control).toMatchObject({ start: true });
+    expect((await send('POST', '/api/look', { device: 'dishwasher' }, {})).status).toBe(401);
+    expect((await send('POST', '/api/look', { device: 'washer' })).status).toBe(404);
+    const seen = await send('POST', '/api/look', { device: 'dishwasher' }), { program } = seen.body as Extract<StartLook, { obstacle: null }>, wish = { device: 'dishwasher', program, at: null };
+    expect((await send('PUT', '/api/start', wish, {})).status).toBe(401);
+    expect((await send('PUT', '/api/start', wish, { cookie, origin: 'http://ergens.anders' })).status).toBe(403);
+    expect((await send('PUT', '/api/start', { ...wish, at: 'nu' })).status).toBe(400);
+    expect(await send('PUT', '/api/start', { ...wish, program: 'iets anders' })).toMatchObject({ status: 409, body: { error: expect.stringContaining('ander programma') } });
+    expect(m.writes).toEqual([]);
+    const done = await send('PUT', '/api/start', wish);
+    expect(done.status).toBe(200);
+    expect((done.body as State).devices.find((d) => d.id === 'dishwasher')!.control!.last).toMatchObject({ by: 'person', status: 'sent' });
+    expect(m.writes).toHaveLength(1);
+    // the screen sees it running without waiting for the next turn
+    await vi.waitFor(() => expect(device().report.activity).toBe('running'), 8000);
+    await close();
+  }, 15_000);
+  it('stays off unless someone turned it on', async () => {
+    const { m, send, device, close } = await app(false);
+    expect(m.scopes[0]).not.toContain('Control');
+    expect(device().control).toBeUndefined();
+    expect((await send('POST', '/api/look', { device: 'dishwasher' })).status).toBe(404);
+    expect((await send('PUT', '/api/start', { device: 'dishwasher', program: 'x', at: null })).status).toBe(404);
+    expect(m.writes).toEqual([]);
+    await close();
+  });
+  it('never starts by itself, also not after a press on the machine', async () => {
+    const { m, poll, close } = await app(true);
+    m.allowed = false; await poll(); m.allowed = true;
+    for (let i = 0; i < 5; i++) await poll();
+    expect(m.writes).toEqual([]);
+    await close();
   });
 });
 

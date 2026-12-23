@@ -5,6 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
 import { isHome } from './adapters/http.ts';
+import { NotNow } from './control/button.ts';
 import { settingsPatch } from './settings.ts';
 import type { Running } from './setup.ts';
 import { EXAMPLES } from './sim/house.ts';
@@ -15,6 +16,8 @@ const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...st
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
 const codeBody = z.object({ code: z.string().max(20) }).strict();
 const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'cancel', 'forget']) }).strict();
+const lookBody = z.object({ device: z.string().max(100) }).strict();
+const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const finishBody = z.object({ at: z.number() }).strict();
 const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
@@ -77,6 +80,24 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         const question = askBody.safeParse(body);
         if (!question.success) return json(400, { error: z.prettifyError(question.error) });
         return json(200, engine.ask(question.data.text, question.data.previous));
+      }
+      if ((path === '/api/look' && req.method === 'POST') || (path === '/api/start' && req.method === 'PUT')) {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const looking = path === '/api/look', wish = (looking ? lookBody : startBody).safeParse(body);
+        if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+        const button = engine.starts.get(wish.data.device);
+        if (!button) return json(404, { error: 'WattF mag de vaatwasser niet starten' });
+        try {
+          if (looking) return json(200, await button.look());
+          const { program, at } = startBody.parse(body);
+          await button.start(program, at);
+          return json(200, engine.state());
+        } catch (e) {
+          if (e instanceof NotNow) return json(409, { error: e.message });
+          throw e;
+        }
       }
       if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/finish'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });

@@ -1,6 +1,6 @@
 // Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home unless someone links the dishwasher, the boiler or the lamps.
 //   npm run meter
-//   npm run meter -- vaatwasser   also look at the Bosch dishwasher
+//   npm run meter -- vaatwasser   also look at the Bosch dishwasher, and start it by tapping on the screen if someone wants that
 //   npm run meter -- boiler       also look at the hot water tank of a Daikin heat pump
 //   npm run meter -- lampen       also switch Philips Hue lamps, by tapping on the screen
 import { join } from 'node:path';
@@ -35,16 +35,16 @@ export async function checkMeter(host: string) {
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }];
 
 /** What data/meter/meter.json holds. The login itself is in data/meter/tokens.json. */
-const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional(), boiler: z.object({ clientId: z.string(), clientSecret: z.string(), litres: z.number().positive().optional() }).optional(), aircos: z.array(z.object({ gateway: z.string(), name: z.string() })).optional(), lamps: z.boolean().optional() });
+const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string(), button: z.boolean().optional() }).optional(), boiler: z.object({ clientId: z.string(), clientSecret: z.string(), litres: z.number().positive().optional() }).optional(), aircos: z.array(z.object({ gateway: z.string(), name: z.string() })).optional(), lamps: z.boolean().optional() });
 
-/** Logs in at Home Connect and reads the dishwasher once. Asks only the right to look, so WattF cannot start it with this login. */
-export async function linkDishwasher(clientId: string, dir: string, base?: string) {
+/** Logs in at Home Connect and reads the dishwasher once. Without `button` it asks only the right to look, so WattF cannot start it with this login. */
+export async function linkDishwasher(clientId: string, dir: string, base?: string, button = false) {
   const tokens = fileTokens(join(dir, 'tokens.json'));
-  await pairHomeConnect(clientId, tokens, base);
+  await pairHomeConnect(clientId, tokens, base, button);
   await createAdapter(dishwasherLink(clientId, base), tokens).read();
 }
 
-const dishwasherLink = (clientId: string, base = 'https://api.home-connect.com') => ({ type: 'homeconnect' as const, clientId, appliance: 'Dishwasher', base, control: false });
+const dishwasherLink = (clientId: string, base = 'https://api.home-connect.com', button = false) => ({ type: 'homeconnect' as const, clientId, appliance: 'Dishwasher', base, control: false, button });
 
 const DAIKIN = { base: 'https://api.onecta.daikineurope.com', login: 'https://idp.onecta.daikineurope.com/v1/oidc' };
 type Boiler = { clientId: string; clientSecret: string; litres?: number } & Partial<typeof DAIKIN>;
@@ -69,12 +69,12 @@ export async function knownAircos(boiler: Boiler, dir: string, before: Airco[] =
   }
 }
 
-interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null }
+interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null }
 
 /** WattF with the P1 meter, and the dishwasher, the boiler and the lamps if someone linked them. A data/config.json with other devices is not used. */
 export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, aircos = [], bridge }: MeterOptions = {}) {
   let seen = -Infinity;
-  const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base) } : d));
+  const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base, dishwasher.button) } : d));
   const { litres, ...login } = boiler ?? {}, onecta = { type: 'onecta', ...login };
   // one answer from Daikin holds all of them
   const tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { ...onecta, part: 'tank' } }, { id: 'heating', kind: 'heatpump', name: 'Verwarming', link: { ...onecta, part: 'home' } },
@@ -115,10 +115,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let dishwasher = saved?.dishwasher, boiler = saved?.boiler;
   if (given === 'vaatwasser') {
     try {
-      const clientId = await ask('Client ID van developer.home-connect.com: ');
-      await linkDishwasher(clientId, dir);
-      dishwasher = { clientId };
-      console.log('Gelukt. WattF kijkt mee met de vaatwasser en kan hem niet starten.');
+      const known = saved?.dishwasher?.clientId;
+      const clientId = await ask(`Client ID van developer.home-connect.com${known ? ', of Enter voor dezelfde als de vorige keer' : ''}: `) || known || '';
+      const button = /^ja$/i.test(await ask('Wil je de vaatwasser ook kunnen starten vanaf het scherm? Typ ja, of druk op Enter voor alleen meekijken: '));
+      await linkDishwasher(clientId, dir, undefined, button);
+      dishwasher = { clientId, button };
+      console.log(button ? 'Gelukt. Starten doe je bij Apparaten, Vaatwasser. WattF doet dat nooit vanzelf.' : 'Gelukt. WattF kijkt mee met de vaatwasser en kan hem niet starten.');
     } catch (e) {
       console.error(`De vaatwasser koppelen lukt niet, er is niets aan veranderd: ${e instanceof z.ZodError ? 'Home Connect gaf een onverwacht antwoord' : e instanceof Error ? e.message : String(e)}`);
       console.error('Zonder vaatwasser verder? Typ npm run meter.');
@@ -157,7 +159,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
     `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Prijzen en weer komen van internet.`,
     running.engine.settings.current.keepReading ? `De meter${boiler ? ', de boiler en wat er verder via Daikin gekoppeld is, leest' : ' leest'} WattF ook als er geen scherm openstaat. Uitzetten kan bij Instellingen.` : 'Lezen gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt.',
-    bridge ? 'Een lamp gaat alleen aan of uit als iemand op het scherm tikt. Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
+    ...(bridge ? ['Een lamp gaat alleen aan of uit als iemand op het scherm tikt.'] : []), ...(dishwasher?.button ? ['De vaatwasser start alleen als iemand dat op het scherm bevestigt.'] : []),
+    bridge || dishwasher?.button ? 'Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'
   ], () => running.stop());

@@ -66,7 +66,7 @@ export interface Device {
   problem: string | null;
   report: Report;
   /** Only for a device that WattF may operate, with the last thing it asked. */
-  control?: { last: Command | null };
+  control?: { last: Command | null; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
 }
@@ -81,6 +81,19 @@ export interface Recognition {
   /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */
   result: 'learned' | 'mixed' | 'nothing' | null;
 }
+
+/** What the start button would start, or what someone has to do first. */
+export type StartLook = { obstacle: string } | {
+  obstacle: null;
+  /** Belongs to exactly this program with these extras. */
+  program: string;
+  name: string;
+  extras: string[];
+  /** null when the machine does not tell. */
+  hours: number | null;
+  /** A cheaper moment, only as a suggestion. */
+  later: { at: number; gain: number } | null;
+};
 
 /** `sent` means that the device accepted it, `confirmed` that the device itself reports the new state. */
 export type CommandStatus = 'requested' | 'sent' | 'confirmed' | 'failed' | 'expired';

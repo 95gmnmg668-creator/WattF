@@ -148,7 +148,7 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
       const clientId = (await ask('Client-id van developer.home-connect.com: ')).trim();
       const control = /^ja$/i.test((await ask('Mag WattF de vaatwasser zelf starten op het goedkoopste moment, zodra jij op Start op afstand drukt? Typ ja, of druk op Enter voor alleen meekijken: ')).trim());
       await pairHomeConnect(clientId, tokens, undefined, control);
-      return { type: 'homeconnect', clientId, appliance: 'Dishwasher', base: 'https://api.home-connect.com', control };
+      return { type: 'homeconnect', clientId, appliance: 'Dishwasher', base: 'https://api.home-connect.com', control, button: false };
     }
     case 'homeassistant': {
       const url = (await ask('Adres van Home Assistant, bijvoorbeeld http://homeassistant.local:8123: ')).trim().replace(/\/$/, ''), token = (await ask('Toegangstoken uit je profiel in Home Assistant: ')).trim();
