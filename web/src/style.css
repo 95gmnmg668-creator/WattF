@@ -131,6 +131,12 @@ nav [aria-current] { background: #16181d; color: #fff; }
 .ask form button { height: max(44px, 3rem); padding: 0 1rem; border-radius: 0.625rem; background: #eceef2; color: #16181d; font-weight: 600; }
 .ask .tries { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .ask .tries button { min-height: max(44px, 2.75rem); padding: 0 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.09); }
+.enter { padding: 1.5rem; overflow-y: auto; }
+.enter form { width: 100%; max-width: 24rem; margin: auto; display: grid; gap: 1rem; }
+.enter input { width: 100%; height: max(56px, 4rem); border: 0; border-radius: 0.875rem; background: rgb(255 255 255 / 0.16); color: #fff; font-size: max(28px, 2rem); font-weight: 600; letter-spacing: 0.25em; text-indent: 0.25em; text-align: center; font-variant-numeric: tabular-nums; }
+.enter [role='alert'] { min-height: 1.35em; font-weight: 600; }
+.enter button { height: max(44px, 3.25rem); border-radius: 0.625rem; background: #eceef2; color: #16181d; font-weight: 600; }
+.enter button:disabled { opacity: 0.4; cursor: default; }
 .source { position: absolute; left: 0.5rem; bottom: 0.55rem; font-size: 0.8125rem; color: #aab0bc; }
 
 .devices { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 21.25rem; }

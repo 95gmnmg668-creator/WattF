@@ -28,7 +28,7 @@ afterEach(async () => { close?.(); await running?.stop(); running = close = unde
 async function open(options: Parameters<typeof startWattf>[0]) {
   running = await startWattf(options);
   await running.engine.hub.poll(true);
-  const server = createApp(running.engine, folder());
+  const server = createApp(running, folder());
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   close = () => { server.closeAllConnections(); server.close(); };
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

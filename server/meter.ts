@@ -11,7 +11,7 @@ import { createApp } from './app.ts';
 import { DATA_DIR, parseConfig } from './config.ts';
 import { pairHomeConnect } from './connect.ts';
 import type { Sources } from './engine.ts';
-import { serve } from './serve.ts';
+import { codeLines, serve } from './serve.ts';
 import { startWattf } from './setup.ts';
 import { fileTokens, readJson, writeSafely } from './tokens.ts';
 
@@ -85,9 +85,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   writeSafely(file, JSON.stringify({ host, dishwasher }));
   const running = await startMeter(host, { dishwasher });
-  serve(createApp(running.engine, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
+  serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
     dishwasher ? 'WattF leest alleen je P1-meter en, via Home Connect op internet, je vaatwasser. Het start niets en leest alleen zolang het scherm ergens open is.'
       : 'WattF leest alleen je P1-meter, en alleen zolang het scherm ergens open is. Prijzen en weer komen van internet.',
+    ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'
   ], () => running.stop());
 }

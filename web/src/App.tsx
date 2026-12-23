@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useWattf } from './api.ts';
 import { DemoBar } from './DemoBar.tsx';
 import { Devices } from './Devices.tsx';
+import { Enter } from './Enter.tsx';
 import { Now } from './Now.tsx';
 import { Prices } from './Prices.tsx';
 import { SettingsScreen } from './Settings.tsx';
@@ -15,13 +16,14 @@ const SCREENS = [
 ] as const;
 
 export function App() {
-  const { state, lost, change, example, answer, refresh } = useWattf();
+  const { state, lost, locked, change, example, answer, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu');
 
   // the background shows the weather of the hour under someone's finger
   const [seen, setSeen] = useState<number | null>(null);
   const moment = state && momentAt(state, seen);
 
+  if (locked) return <Enter done={refresh} />;
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
       <main className={screen === 'nu' ? 'tablet dark' : 'tablet'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>

@@ -8,7 +8,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 - WattF vraagt alleen gegevens op. Het verandert niets aan de meter en kan de vaatwasser in deze stand niet starten.
 - Lezen gebeurt alleen zolang het scherm ergens open is. Twee minuten nadat het laatste scherm dicht is, stopt het vanzelf.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
-- Het scherm opent alleen op je Mac en op je eigen netwerk. Wie op je wifi zit, kan meekijken.
+- Het scherm opent alleen op je Mac en op je eigen netwerk. Een ander toestel moet eerst één keer een code invullen.
 
 ## Eén keer klaarzetten
 
@@ -22,6 +22,8 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 ## Starten
 
 Typ in hetzelfde venster `npm run meter` en druk op Enter. De eerste keer vraagt WattF het IP-adres. Daarna staan er twee adressen: één voor je Mac en één voor je iPhone. Open dat laatste in Safari op je iPhone.
+
+Je iPhone vraagt dan om een code. Die staat ook in Terminal, achter *Code voor een nieuw toestel*. Dat hoeft per toestel maar één keer, ook als je WattF later opnieuw start. Op je Mac zelf is geen code nodig als je `localhost:4780` opent.
 
 Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen mag ontvangen, kies dan **Sta toe**. Anders kan WattF de meter niet lezen of kan je iPhone het scherm niet openen.
 
@@ -69,7 +71,13 @@ npm install
 npm run meter
 ```
 
-Vraagt WattF om het IP-adres, dan staat de map **data** niet op de goede plek. Druk op Control en C en doe stap 4 opnieuw. Gooi **WattF-oud** pas weg als je metingen er weer zijn.
+Vraagt WattF om het IP-adres, dan staat de map **data** niet op de goede plek. Druk op Control en C en doe stap 4 opnieuw. Gooi **WattF-oud** weg zodra je metingen er weer zijn. In die map staan ook nog je metingen en sleutels.
+
+Staat WattF nog open op je iPhone, sluit het daar dan en open het opnieuw. Heeft je iPhone nog nooit een code ingevuld, dan vraagt WattF daar nu om.
+
+## Een toestel kwijt
+
+Stop WattF, gooi `access.json` weg uit de map `data/meter` en start WattF opnieuw. Elk toestel moet dan weer één keer de code invullen.
 
 ## Stoppen
 

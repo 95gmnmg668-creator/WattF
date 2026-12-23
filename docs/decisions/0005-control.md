@@ -10,7 +10,7 @@ Voorwaarden:
 - Vaste grenzen per soort apparaat in code. Legionellapreventie, minimumtemperaturen en beveiligingen van de fabrikant kan WattF niet aanpassen.
 - Geen opdracht op basis van verouderde gegevens, en geen automatische herhaling van opdrachten die niet zonder gevolg twee keer kunnen.
 - Handmatig ingrijpen wint altijd, en er is een logboek.
-- Aanmelden op de tablet voordat bedienen kan, want nu mag iedereen op het thuisnetwerk het scherm openen.
+- Aanmelden op de tablet voordat bedienen kan, zodat niet iedereen op het thuisnetwerk iets kan starten. Een code per toestel is er nu.
 
 ## Wat er nu is: de vaatwasser
 
