@@ -6,6 +6,8 @@ import { confirmStart, look } from './source.ts';
 
 /** After this long someone has to look again before confirming. */
 const FORGET = 3 * 60_000;
+/** An estimate is not known to the minute. */
+const QUARTER = HOUR / 4;
 /** How long the outcome of the last start stays visible. */
 const RECENT = 10 * 60_000;
 
@@ -43,14 +45,14 @@ export function Start({ device, now, refresh }: { device: Device; now: number; r
         <strong>{name}{extras.length > 0 && ` met ${list(extras)}`} starten?</strong>
         {machine && machine !== name && <p>Op de vaatwasser staat nu {machine}. WattF maakt er {name} van.</p>}
         {!dry && <p>Extra droog kan niet bij {name}.</p>}
-        {hours != null && <p>Klaar rond {clock(now + hours * HOUR)}{!exact && ', naar schatting'}.</p>}
+        {hours != null && <p>Klaar rond {clock(exact ? now + hours * HOUR : Math.round((now + hours * HOUR) / QUARTER) * QUARTER)}{!exact && ', naar schatting'}.</p>}
         {programs.length > 1 && (
           <div className="programs" role="group" aria-label="Programma">
             {programs.map((p) => <button key={p.id} type="button" aria-pressed={p === current} onClick={() => setPicked(p.id)}>{p.name}</button>)}
           </div>
         )}
         <button type="button" onClick={() => void go(id, null)}>Start nu</button>
-        {later && <button type="button" className="second" onClick={() => void go(waiting.id, later.at)}>{capital(at(later.at, now))}{waiting !== current && ` met ${list([waiting.name, ...waiting.extras])}`}, scheelt ± {euro(later.gain)}</button>}
+        {later && <button type="button" className="second" onClick={() => void go(waiting.id, later.at)}>{capital(at(later.at, now))}{waiting !== current && ` met ${list([waiting.name, ...waiting.extras])}`}, scheelt ±{'\u00a0'}{euro(later.gain)}</button>}
         <button type="button" className="second" onClick={() => setShown(null)}>Toch niet</button>
       </div>
     );
