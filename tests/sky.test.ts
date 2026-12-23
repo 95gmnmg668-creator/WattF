@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR } from '../shared/time.ts';
 import type { State } from '../shared/types.ts';
-import { coverOf, lookOutside, momentAt, starlight } from '../web/src/Sky.tsx';
-import { coverFrom } from '../server/sources/weather.ts';
+import { coverOf, lookOutside, momentAt, starlight, sunlight } from '../web/src/Sky.tsx';
+import { coverFrom, letSunThrough } from '../server/sources/weather.ts';
 import { at, weather } from './helpers.ts';
 
 /** A clear winter day: light from 9 to 17. */
@@ -55,5 +55,24 @@ describe('how much of the sky is covered', () => {
     expect(coverFrom(50, 50, 0)).toBeCloseTo(0.75);
     expect(coverFrom(100, 0, 0)).toBe(1);
     expect(coverFrom(null, 0, 0)).toBeUndefined();
+  });
+  it('keeps the place of the sun in sight all day, with less of it under more cloud', () => {
+    const sun = (code: number, cover?: number, hour = 12) => sunlight({ ...live(hour), weather: { ...live(hour).weather!, code, ...(cover != null && { cover }) } });
+    const discs = [sun(0, 0), sun(3, 0.7), sun(3, 0.9), sun(3, 1), sun(61, 1)].map((s) => s.disc);
+    expect(discs[0]).toBe(1);
+    expect(discs.every((d, i) => d > 0 && (i === 0 || d < discs[i - 1]!))).toBe(true);
+    for (const code of [0, 3, 45, 61, 73]) expect(sun(code, 1).glow).toBeGreaterThan(0.5);
+    for (const code of [0, 3, 45, 61, 73]) expect(sun(code, 1, 22)).toEqual({ disc: 0, glow: 0 });
+  });
+  it('counts a covered sky for less when the sun shines through it', () => {
+    // a noon in December at 52 degrees north: about 240 W/m2 under a clear sky
+    const noon = Date.UTC(2026, 11, 23, 11), place = { lat: 52.1, lon: 5.2 };
+    const cover = (radiation: number) => letSunThrough([0, 1].map((i) => ({ start: noon + i * HOUR, temperature: 5, radiation, wind: 10, code: 3, cover: 1, isDay: true })), place)[0]!.cover!;
+    expect(cover(20)).toBe(1);
+    expect(cover(150)).toBeGreaterThan(0.5);
+    expect(cover(150)).toBeLessThan(0.85);
+    expect(cover(400)).toBe(0);
+    // at night there is nothing to compare
+    expect(letSunThrough([0, 1].map((i) => ({ start: noon + (12 + i) * HOUR, temperature: 5, radiation: 0, wind: 10, code: 3, cover: 0.9, isDay: false })), place)[0]!.cover).toBe(0.9);
   });
 });

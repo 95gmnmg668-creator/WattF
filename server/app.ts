@@ -62,6 +62,7 @@ export function createApp(engine: Engine, webDir: string, asked?: () => void): h
           const patch = settingsPatch.safeParse(body);
           if (!patch.success) return json(400, { error: z.prettifyError(patch.error) });
           engine.settings.update(patch.data);
+          if ('place' in patch.data) await engine.refresh();
         } else if (path === '/api/heating') {
           const answer = heatingAnswer.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });

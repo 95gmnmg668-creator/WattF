@@ -10,7 +10,7 @@ WattF vraagt welk apparaat je wilt verbinden en wat daarvoor nodig is, leest het
 
 Adressen vind je in de app van je router. Geef elk apparaat daar een vast adres. Sneller kan ook: `npm run connect -- lampen <adres>`.
 
-Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen (`solarKwp`) pas je aan in `data/config.json`. Alle mogelijkheden staan in `config.example.json`. Een apparaat zonder `link` staat wel in de lijst, maar als niet gekoppeld.
+Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen (`solarKwp`) pas je aan in `data/config.json`. Een stad kiezen bij Instellingen gaat voor `location`. Alle mogelijkheden staan in `config.example.json`. Een apparaat zonder `link` staat wel in de lijst, maar als niet gekoppeld.
 
 ## Per apparaat
 

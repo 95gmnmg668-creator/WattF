@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp, isLocalName } from '../server/app.ts';
-import { loadConfig } from '../server/config.ts';
+import { loadConfig, parseConfig } from '../server/config.ts';
 import type { Sources } from '../server/engine.ts';
 import { History } from '../server/history.ts';
 import { startWattf, type Running } from '../server/setup.ts';
@@ -67,6 +67,16 @@ describe('demo', () => {
     expect(s.lights).toMatchObject({ names: ['Kamer A', 'Kamer B'], hours: 14 });
     await app.put('/api/settings', { roomNames: { 'kamer-0': 'Robin' } });
     expect((await app.get()).lights!.names).toEqual(['Robin', 'Kamer B']);
+  });
+  it('fetches the weather of the chosen town at once and remembers it', async () => {
+    await running!.stop();
+    const dir = folder(), asked: { lat: number; lon: number }[] = [];
+    app = await open({ dir, sources: { ...sources, weather: (place) => { asked.push(place); return sources.weather(place); } }, only: parseConfig({ devices: [] }) });
+    await app.put('/api/settings', { place: 'Groningen' });
+    await app.put('/api/settings', { home: false });
+    expect(asked).toEqual([{ lat: 52.1, lon: 5.2 }, { lat: 53.22, lon: 6.57 }]);
+    expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8'))).toMatchObject({ place: 'Groningen' });
+    expect((await app.put('/api/settings', { place: 'Nergens' })).status).toBe(400);
   });
   it('lets the time of an example day run on', async () => {
     let ms = Date.now();

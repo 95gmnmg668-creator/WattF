@@ -27,6 +27,10 @@ Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen 
 
 WattF als icoon op je beginscherm zetten staat in [de stappen voor een Mac](mac.md#als-app-op-je-iphone).
 
+## Het weer van jouw streek
+
+WattF begint met het weer in het midden van het land. Kies bij Instellingen, **Weer van**, een stad bij jou in de buurt. Je keuze blijft in de map `data` op je Mac. Het blijft een verwachting per uur, dus de lucht buiten kan anders zijn.
+
 ## Je vaatwasser erbij
 
 Voor een Bosch-vaatwasser die al in de Home Connect-app staat. WattF kijkt alleen mee.

@@ -2,7 +2,7 @@ import { moonPhase } from '../../shared/moon.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 import { Moon } from './Moon.tsx';
-import { coverOf, lookOutside, momentAt, starlight } from './Sky.tsx';
+import { lookOutside, momentAt, starlight, sunlight } from './Sky.tsx';
 import { Specks } from './Specks.tsx';
 
 const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
@@ -30,17 +30,16 @@ const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30
 /** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
 export function House({ state, seen }: { state: State; seen: number | null }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
-  const code = moment.weather?.code ?? 0, cover = moment.weather ? coverOf(moment.weather) : 1, light = (code >= 51 && code <= 61) || code === 80;
-  // sun and moon fade behind heavy cloud
-  const through = Math.min(1, 1.5 - cover), night = starlight(moment);
+  const code = moment.weather?.code ?? 0, light = (code >= 51 && code <= 61) || code === 80;
+  const sun = sunlight(moment), night = starlight(moment);
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
   return (
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
       <svg className="scene" aria-hidden="true" viewBox="0 0 540 540">
-        <g className="sun" style={{ transform: arc(moment.sun), opacity: look === 'clear' || look === 'partly' || look === 'low' ? through : look === 'cloudy' && cover < 0.97 ? 0.2 : 0 }}>
-          <circle r="78" opacity="0.1" /><circle r="50" opacity="0.18" /><circle r="26" />
+        <g className="sun" style={{ transform: arc(moment.sun), opacity: sun.glow }}>
+          <circle r="78" opacity="0.1" /><circle r="50" opacity="0.18" /><circle r="26" opacity={sun.disc} />
         </g>
         <g className="moon" style={{ transform: arc(moment.moon), opacity: night }}>
           <circle r="46" opacity={0.03 + 0.07 * moonPhase(moment.date).lit} /><Moon date={moment.date} r={26} />

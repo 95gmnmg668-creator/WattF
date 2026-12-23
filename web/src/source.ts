@@ -15,5 +15,5 @@ export async function ask(text: string, previous: Previous): Promise<Reply> {
   return res.json() as Promise<Reply>;
 }
 
-/** Only the preview lets you choose where the weather comes from. WattF itself uses the location in its settings file. */
+/** The preview chooses from the weather it carries along. WattF itself fetches the weather of the town in its settings. */
 export const places = { names: (): string[] => [], current: () => '', made: (): number | null => null, pick: (name: string) => { void name; } };
