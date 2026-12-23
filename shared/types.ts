@@ -1,3 +1,4 @@
+import type { Look, Point } from './light.ts';
 import type { WeatherNote } from './outside.ts';
 import type { Remark } from './remarks.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
@@ -17,10 +18,36 @@ export interface Reading { value: number; quality: Quality }
 export interface Room { id: string; name: string; on: boolean; lamps: number; watts: number; since: number | null }
 
 /** One lamp that WattF may switch. */
-export interface Lamp { id: string; name: string; on: boolean; /** false when the bridge has lost it, for example because its wall switch is off. */ reachable: boolean }
+export interface Lamp { id: string; name: string; on: boolean; /** false when the bridge has lost it, for example because its wall switch is off. */ reachable: boolean;
+  /** Percent. Missing when the lamp does not tell. */
+  brightness?: number;
+  /** The least it can shine, in percent. */
+  dimmest?: number;
+  /** For lamps that make cold and warm white, in mirek: a higher number is warmer. `mirek` is null while it shows a colour. */
+  white?: { mirek: number | null; cold: number; warm: number };
+  /** For lamps that make colours. `gamut` holds the corners of what it can make. */
+  color?: { point: Point; gamut?: Point[] };
+}
 
 /** A zone or room as someone made it in the Hue app. A lamp can be in several zones. */
 export interface LampGroup { id: string; name: string; type: 'zone' | 'room'; /** Ids of the lamps. */ lamps: string[]; /** Outside the house, such as a garden. */ outside?: boolean; /** The Hue app calls it downstairs. */ downstairs?: boolean }
+
+/** A theme from the Hue app that is on the bridge. */
+export interface LampScene {
+  id: string;
+  name: string;
+  /** The room or zone it belongs to. */
+  group: string;
+  active: boolean;
+  /** Its colours are moving now. */
+  moving: boolean;
+  /** Whether its colours can move. */
+  moves: boolean;
+  /** Changes by itself with the time of the day, as set in the Hue app. */
+  daily: boolean;
+  /** Screen colours that give an idea of it. */
+  colors: string[];
+}
 
 /** What an adapter may report about one device. Unknown values are left out, never zero. */
 export interface Report {
@@ -55,6 +82,7 @@ export interface Report {
   /** Only when WattF may switch them. */
   lamps?: Lamp[];
   groups?: LampGroup[];
+  scenes?: LampScene[];
 }
 
 export interface Device {
@@ -154,6 +182,8 @@ export interface Command {
   lamps?: string[];
   /** The temperature it asks for, with `set`. */
   value?: number;
+  /** How the lamps have to shine, with `set`. */
+  look?: Look;
   /** With `stop`: whether it was already washing, or still waiting for its start. */
   washing?: boolean;
   /** When it has to happen. */

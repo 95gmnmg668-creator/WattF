@@ -3,26 +3,31 @@ import { watts } from '../../shared/format.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
 import { aircoMode } from '../../shared/shortcuts.ts';
+import { glow, type Look } from '../../shared/light.ts';
 import type { Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
 import type { BoostTap, Learn, Wish } from './api.ts';
 import { BoostPlan } from './Boost.tsx';
 import { Climate } from './Climate.tsx';
 import { Downstairs } from './Downstairs.tsx';
 import { Learning } from './Learning.tsx';
+import { Dim, Wheel } from './Shine.tsx';
 import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
 import { details, power, status, stopped } from './deviceText.ts';
+import { Themes } from './Themes.tsx';
 import { going, Toggle, waits } from './Toggle.tsx';
 import { useUpright } from './upright.ts';
 import { useSort } from './useSort.ts';
 
 
 type Switch = (device: string, lamp: string, on: boolean) => Promise<void>;
+type Shines = (device: string, lamp: string, look: Look) => Promise<void>;
+type ShowTheme = (device: string, scene: string, moving: boolean) => Promise<void>;
 type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, id, open, change, learn, lamp, climate, boost, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+export function Devices({ state, id, open, change, learn, lamp, shine, theme, climate, boost, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const phone = useUpright();
   // the new order shows at once, also while WattF is still saving it
   const [placed, setPlaced] = useState<string[] | null>(null), saving = useRef(0), list = useRef<HTMLDivElement>(null);
@@ -44,7 +49,7 @@ export function Devices({ state, id, open, change, learn, lamp, climate, boost, 
       <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" {...sort.row(d.id, d.name)} onClick={() => open(phone && d === selected ? null : d.id)}>
         <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
       </button>
-      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} change={change} rename={rename} learn={learn} lamp={lamp} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
+      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} change={change} rename={rename} learn={learn} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
     </div>
   );
   return (
@@ -61,14 +66,14 @@ export function Devices({ state, id, open, change, learn, lamp, climate, boost, 
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} change={change} rename={rename} learn={learn} lamp={lamp} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          <Details device={selected} state={state} change={change} rename={rename} learn={learn} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, change, rename, learn, lamp, climate, boost, tvOff, dishes, refresh }: { device: Device; state: State; change: (patch: Partial<Settings>) => Promise<void>; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+function Details({ device, state, change, rename, learn, lamp, shine, theme, climate, boost, tvOff, dishes, refresh }: { device: Device; state: State; change: (patch: Partial<Settings>) => Promise<void>; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} now={state.now} known={device.recognise} act={(action) => learn(device.id, action)} />, first = !!device.recognise?.result;
   // nothing else matters then
@@ -78,7 +83,7 @@ function Details({ device, state, change, rename, learn, lamp, climate, boost, t
   return (
     <>
       {first && learning}
-      {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} picked={state.settings.downstairs} pick={(rooms) => change({ downstairs: rooms })} />}
+      {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} shine={(id, look) => shine(device.id, id, look)} theme={(id, moving) => theme(device.id, id, moving)} picked={state.settings.downstairs} pick={(rooms) => change({ downstairs: rooms })} />}
       {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
       {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} mode={aircoMode(state.settings, state.now)} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
@@ -122,16 +127,26 @@ function TvOff({ device, now, off }: { device: Device; now: number; off: () => P
 const HOLD = 5000;
 
 /** What is on now, then the rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
-function Lamps({ device, now, set, picked, pick }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void>; picked: string[] | null; pick: (rooms: string[]) => Promise<void> }) {
+function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void>; shine: (id: string, look: Look) => Promise<void>; theme: (id: string, moving: boolean) => Promise<void>; picked: string[] | null; pick: (rooms: string[]) => Promise<void> }) {
   const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [tapped, setTapped] = useState<Record<string, boolean>>({});
   const last = device.control?.last;
-  const wishes = last?.part && waits(last, now) ? { [last.part]: last.action === 'on', ...tapped } : tapped, wish = (id: string) => wishes[id] ?? null;
+  const wishes = last?.part && last.action !== 'set' && waits(last, now) ? { [last.part]: last.action === 'on', ...tapped } : tapped, wish = (id: string) => wishes[id] ?? null;
   const tap = async (id: string, on: boolean) => {
     if (wish(id) != null) return;
     setTapped((t) => ({ ...t, [id]: on }));
     await set(id, on);
     setTapped((t) => Object.fromEntries(Object.entries(t).filter(([x]) => x !== id)));
   };
+  const [lamp, setLamp] = useState<string | null>(null), [asked, setAsked] = useState<Record<string, Look>>({});
+  const looks = (id: string) => asked[id] ?? (last?.part === id && last.look && waits(last, now) ? last.look : null);
+  const change = async (id: string, look: Look) => {
+    setAsked((a) => ({ ...a, [id]: look }));
+    await shine(id, look);
+    setAsked((a) => Object.fromEntries(Object.entries(a).filter(([x]) => x !== id)));
+  };
+  const [begun, setGoing] = useState<string | null>(null), busyWith = (id: string) => begun === id || (last?.part === id && last.action === 'set' && waits(last, now));
+  const start = async (id: string, moving: boolean) => { setGoing(id); await theme(id, moving); setGoing(null); };
+  const live = device.availability === 'live', shineOf = (id: string, name: string, own: Lamp[]) => ({ name, lamps: own, wish: looks(id), able: live && wish(id) == null, set: (look: Look) => void change(id, look) });
   // what was just switched off above keeps its place for a while, so nothing moves under a finger
   const [held, setHeld] = useState<string[]>([]);
   useEffect(() => {
@@ -147,9 +162,12 @@ function Lamps({ device, now, set, picked, pick }: { device: Device; now: number
     const wrong = wish(id) == null && device.control?.failed?.find((c) => c.part === id && now - c.at < 60_000);
     return wrong && <p role="alert">Niet gelukt. {wrong.reason}</p>;
   };
-  const single = (l: Lamp) => (
-    <li key={l.id}>
-      <span>{l.name}</span><span className="state">{wish(l.id) != null ? going(wish(l.id)!) : !l.reachable ? 'Niet bereikbaar' : ''}</span>
+  /** A lamp of an open room. A tap chooses it, and then the wheel is only about that lamp. */
+  const tile = (l: Lamp) => (
+    <li key={l.id} style={glow([l]) ?? undefined} data-chosen={lamp === l.id || undefined}>
+      <button type="button" className="open" aria-pressed={lamp === l.id} disabled={!l.reachable} onClick={() => setLamp(lamp === l.id ? null : l.id)}>
+        <span>{l.name}</span><span className="state">{wish(l.id) != null ? going(wish(l.id)!) : !l.reachable ? 'Niet bereikbaar' : !l.on ? 'Uit' : l.brightness != null ? `${Math.max(1, Math.round(l.brightness))}%` : 'Aan'}</span>
+      </button>
       {toggle(l.id, l.name, l.on && l.reachable, l.reachable)}{trouble(l.id)}
     </li>
   );
@@ -160,21 +178,31 @@ function Lamps({ device, now, set, picked, pick }: { device: Device; now: number
     return { id: own.length === 1 ? own[0]!.id : g.id, group: g.id, name: g.name, on: own.some(burns) };
   }), ...loose.map((l) => ({ id: l.id, group: l.id, name: l.name, on: burns(l) }))];
   const above = all.filter((a) => a.on || held.includes(a.id));
-  const row = (g: LampGroup) => {
+  const card = (g: LampGroup) => {
     const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length, away = own.length - able.length;
-    // a room with one lamp has nothing to open: its switch is that lamp
+    // in a room with one lamp the switch is that lamp
     const only = own.length === 1 ? own[0]! : null, id = only?.id ?? g.id;
-    const state = wish(id) != null ? going(wish(id)!) : [only?.name ?? `${own.length} lampen`, able.length > 0 && (!lit ? 'uit' : only ? 'aan' : `${lit} aan`), away > 0 && (only || !able.length ? 'niet bereikbaar' : `${away} niet bereikbaar`)].filter(Boolean).join(', ');
-    const text = <><span>{g.name}</span><span className="state">{state}</span></>;
+    const state = wish(id) != null ? going(wish(id)!) : [!only ? `${own.length} lampen` : only.name !== g.name && only.name, able.length > 0 && (!lit ? 'uit' : only ? 'aan' : `${lit} aan`), away > 0 && (only || !able.length ? 'niet bereikbaar' : `${away} niet bereikbaar`)].filter(Boolean).join(', ');
+    const chosen = own.find((l) => l.id === lamp && l.reachable), about = chosen ? shineOf(chosen.id, chosen.name, [chosen]) : shineOf(id, only?.name ?? g.name, own), light = glow(own);
     return (
       <div className="group" key={g.id}>
-        {only ? <div className="open">{text}</div> : (
-          <button type="button" className="open" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>{text}
+        <div className="card" style={light ?? undefined}>
+          <button type="button" className="open" aria-expanded={open === g.id} disabled={!able.length} onClick={() => { setOpen(open === g.id ? null : g.id); setLamp(null); }}>
+            <span>{g.name}</span><span className="state">{state.charAt(0).toUpperCase() + state.slice(1)}</span>
           </button>
+          {toggle(id, only ? (only.name === g.name ? g.name : `${only.name} in ${g.name}`) : `Alles in ${g.name}`, lit > 0, able.length > 0)}
+          {able.length > 0 && <Dim {...shineOf(id, only?.name ?? g.name, own)} />}
+        </div>
+        {trouble(id)}
+        {open === g.id && able.length > 0 && (
+          <div className="inside">
+            <Themes name={g.name} scenes={(device.report.scenes ?? []).filter((s) => s.group === g.id)} busy={busyWith} able={live} start={(to, moving) => void start(to, moving)} trouble={trouble} />
+            {!only && <ul>{own.map(tile)}</ul>}
+            {!only && about.lamps.some((l) => l.color || l.white || chosen) && <p className="about">{chosen?.name ?? 'Alle lampen'}</p>}
+            {chosen && <Dim {...about} />}
+            <Wheel key={chosen?.id ?? id} {...about} />
+          </div>
         )}
-        {toggle(id, only ? `${only.name} in ${g.name}` : `Alles in ${g.name}`, lit > 0, able.length > 0)}{trouble(id)}
-        {!only && open === g.id && <ul>{own.map(single)}</ul>}
       </div>
     );
   };
@@ -200,9 +228,9 @@ function Lamps({ device, now, set, picked, pick }: { device: Device; now: number
         }} />
         {trouble(DOWNSTAIRS)}
       </section>
-      <section>{rooms.map(row)}</section>
-      {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder kamer</h2>}<ul>{loose.map(single)}</ul></section>}
-      {zones.length > 0 && <section><h2>Zones</h2>{zones.map(row)}</section>}
+      <section className="cards">{rooms.map(card)}</section>
+      {loose.length > 0 && <section className="cards">{groups.length > 0 && <h2>Zonder kamer</h2>}{loose.map((l) => card({ id: l.id, name: l.name, type: 'room', lamps: [l.id] }))}</section>}
+      {zones.length > 0 && <section className="cards"><h2>Zones</h2>{zones.map(card)}</section>}
     </div>
   );
 }

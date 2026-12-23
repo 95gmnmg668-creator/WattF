@@ -174,3 +174,64 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     } finally { await close(); }
   });
 }
+
+for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
+  test(`changes brightness, white and colour of a room and a lamp on a ${name}`, async ({ page }) => {
+    const { bridge, url, close } = await atHome();
+    const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/licht-${name}-${what}.png` }); };
+    bridge.looks = { Aanrecht: { mirek: 366, xy: { x: 0.45, y: 0.41 } }, 'Kookeiland-1': { mirek: 366, xy: { x: 0.45, y: 0.41 } }, 'Kookeiland-2': { mirek: 366 }, Kapstok: { mirek: 300 }, 'Eettafel-1': { mirek: null, xy: { x: 0.25, y: 0.12 } }, 'Eettafel-2': { mirek: null, xy: { x: 0.55, y: 0.33 }, brightness: 45 } };
+    const targets = ['Aanrecht', 'Kookeiland-1', 'Kookeiland-2'];
+    bridge.scenes = [
+      { id: 'a', name: 'Avondgloed', group: 'k-Keuken', targets, colors: [{ x: 0.6, y: 0.36 }, { x: 0.5, y: 0.4 }, { x: 0.35, y: 0.2 }] }, { id: 'b', name: 'Bosrand', group: 'k-Keuken', targets, colors: [{ x: 0.25, y: 0.6 }, { x: 0.4, y: 0.5 }] },
+      { id: 'c', name: 'Lezen', group: 'k-Keuken', targets, now: 'static' }, { id: 'd', name: 'Dagritme', group: 'k-Keuken', targets: ['c'], daily: true }, { id: 'e', name: 'Zeelicht', group: 'k-Keuken', targets, colors: [{ x: 0.17, y: 0.2 }, { x: 0.2, y: 0.35 }] }
+    ];
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(url);
+      await page.getByRole('navigation').getByRole('button', { name: 'Apparaten' }).click();
+      await page.getByRole('button', { name: /^Verlichting/ }).click();
+      await expect(page.locator('.group .card').first()).toBeVisible({ timeout: 15_000 });
+      await shot('kamers');
+      await page.locator('.group .open').filter({ hasText: 'Keuken' }).first().click({ timeout: 15_000 });
+      const dim = page.getByRole('slider', { name: 'Helderheid van Keuken' });
+      await expect(dim).toHaveValue('80');
+      await shot('kamer');
+      const middle = async (of: Locator, x = 0.5, y = 0.5) => { await of.scrollIntoViewIfNeeded(); const b = (await of.boundingBox())!; await page.mouse.click(b.x + b.width * x, b.y + b.height * y); };
+      await middle(dim, 0.4);
+      await settled(page);
+      expect(bridge.writes.map((w) => w.path.split('/').at(-1))).toEqual(['Aanrecht', 'Kookeiland-1', 'Kookeiland-2']);
+      expect(Math.abs(bridge.looks.Aanrecht!.brightness! - 40)).toBeLessThan(4);
+      // a theme first stands still, its colours move only when someone asks for it
+      const themes = page.getByRole('group', { name: 'Thema’s van Keuken' });
+      await expect(themes.getByRole('button', { name: 'Lezen' })).toHaveAttribute('aria-pressed', 'true');
+      await themes.getByRole('button', { name: 'Avondgloed' }).click();
+      const moves = themes.getByRole('switch', { name: 'Avondgloed laten bewegen' });
+      await expect(moves).not.toBeChecked({ timeout: 10_000 });
+      await moves.click();
+      await settled(page);
+      await expect(moves).toBeChecked();
+      expect(bridge.writes.splice(3).map((w) => w.body)).toEqual([{ recall: { action: 'active' } }, { recall: { action: 'dynamic_palette' } }]);
+      // one lamp by itself: first in colour on the wheel, then warm white
+      await page.locator('li .open').filter({ hasText: 'Aanrecht' }).click();
+      const lamp = page.getByRole('group', { name: 'Licht van Aanrecht' });
+      await lamp.getByRole('button', { name: 'Kleur' }).click();
+      await middle(lamp.getByRole('slider', { name: 'Kleur' }), 0.06);
+      await expect(lamp.getByRole('slider', { name: 'Kleur' })).toHaveAttribute('aria-valuetext', /Paars|Roze/, { timeout: 500 });
+      await settled(page);
+      expect(bridge.writes.length).toBe(4);
+      expect(bridge.writes[3]).toMatchObject({ path: '/clip/v2/resource/light/Aanrecht', body: { color: { xy: { x: expect.any(Number) } } } });
+      await page.locator('.about').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await shot('lamp');
+      await lamp.getByRole('button', { name: 'Wit' }).click();
+      await middle(lamp.getByRole('slider', { name: 'Wit' }), 0.5, 0.1);
+      await settled(page);
+      expect(bridge.looks.Aanrecht!.mirek).toBeGreaterThan(440);
+      await expect(lamp.getByRole('slider', { name: 'Wit' })).toHaveAttribute('aria-valuetext', 'Warm wit');
+      // a lamp that can only dim shows only that
+      await page.locator('li .open').filter({ hasText: 'Plint' }).click();
+      await expect(page.getByRole('slider', { name: 'Helderheid van Plint' })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Licht van Plint' })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally { await close(); }
+  });
+}

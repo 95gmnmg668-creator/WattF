@@ -10,9 +10,10 @@ import { HueLamps } from '../server/control/hue.ts';
 import { CommandLog } from '../server/control/log.ts';
 import { checkBridge, tryLamp } from '../server/lamps.ts';
 import { startWattf } from '../server/setup.ts';
+import { glow, hexAt, pointOf, reach, wheelOf } from '../shared/light.ts';
 import { downstairs, isOutside } from '../shared/lights.ts';
 import { chosen } from '../shared/shortcuts.ts';
-import type { Device, LampGroup } from '../shared/types.ts';
+import type { Device, Lamp, LampGroup } from '../shared/types.ts';
 import { startBridge } from './bridge.ts';
 
 const open: { close(): void }[] = [];
@@ -102,6 +103,85 @@ describe('the try-out', () => {
   });
 });
 
+describe('how lamps shine', () => {
+  const bulbs = async () => {
+    const b = await bridge();
+    b.lamps[2]!.room = 'Woonkamer';
+    b.looks = { a: { mirek: 366, xy: { x: 0.45, y: 0.41 } }, b: { mirek: 300 } };
+    return b;
+  };
+  it('says for each lamp only what it can do', async () => {
+    const b = await bulbs(), { lamps } = await lampsOf(b.host).read(), of = (id: string) => lamps.find((l) => l.id === id)!;
+    expect(of('a')).toMatchObject({ brightness: 80, dimmest: 2, white: { mirek: 366, cold: 153, warm: 500 }, color: { point: { x: 0.45, y: 0.41 } } });
+    expect(of('b').white).toBeDefined();
+    expect(of('b').color).toBeUndefined();
+    expect(of('c').white).toBeUndefined();
+  });
+  it.each([[{ brightness: 35 }, { dimming: { brightness: 35 } }], [{ mirek: 454 }, { color_temperature: { mirek: 454 } }], [{ color: pointOf('#ff1f1f') }, { color: { xy: pointOf('#ff1f1f') } }]])('asks once for %j', async (look, body) => {
+    const b = await bulbs();
+    expect(await lampsOf(b.host).look('a', look, 'person')).toMatchObject({ status: 'confirmed', action: 'set', look });
+    expect(b.writes).toEqual([{ path: '/clip/v2/resource/light/a', body: { on: { on: true }, ...body } }]);
+  });
+  it('leaves lamps in a room off when others burn, and passes over lamps that cannot', async () => {
+    const b = await bulbs();
+    expect((await lampsOf(b.host).look('k-Woonkamer', { brightness: 20 }, 'person')).status).toBe('confirmed');
+    expect(b.writes.map((w) => w.path)).toEqual(['/clip/v2/resource/light/a']);
+    b.lamps[1]!.on = true;
+    expect((await lampsOf(b.host).look('k-Woonkamer', { color: { x: 0.2, y: 0.2 } }, 'person')).status).toBe('confirmed');
+    expect(b.writes.length).toBe(2);
+    expect(await lampsOf(b.host).look('b', { color: { x: 0.2, y: 0.2 } }, 'person')).toMatchObject({ status: 'failed', reason: 'Deze lamp kan dat niet' });
+    expect(b.writes.length).toBe(2);
+  });
+  it('is not confirmed when nothing changes', async () => {
+    const b = await bulbs();
+    b.onSwitch = 'ignore';
+    expect((await lampsOf(b.host).look('a', { brightness: 10 }, 'person')).status).toBe('failed');
+    expect(b.writes.length).toBe(1);
+  });
+  it('knows the closest colour that a lamp can make', () => {
+    const gamut = [{ x: 0.7, y: 0.3 }, { x: 0.2, y: 0.7 }, { x: 0.15, y: 0.05 }];
+    expect(reach({ x: 0.35, y: 0.35 }, gamut)).toEqual({ x: 0.35, y: 0.35 });
+    expect(reach({ x: 0.9, y: 0.2 }, gamut)).toEqual({ x: 0.7, y: 0.3 });
+    expect(reach({ x: 0.9, y: 0.2 })).toEqual({ x: 0.9, y: 0.2 });
+  });
+});
+
+describe('themes of the Hue app', () => {
+  const themed = async () => {
+    const b = await bridge();
+    b.scenes = [{ id: 'zon', name: 'Voorbeeldzon', group: 'k-Woonkamer', colors: [{ x: 0.6, y: 0.35 }, { x: 0.3, y: 0.15 }], targets: ['a', 'b'] }, { id: 'wit', name: 'Lezen', group: 'k-Woonkamer', now: 'static', targets: ['a'] }, { id: 'dag', name: 'Dagritme', group: 'k-Woonkamer', daily: true, targets: ['wit'] }];
+    return b;
+  };
+  it('shows a theme, still or moving, and is confirmed once the bridge says that it is on', async () => {
+    const b = await themed(), lamps = lampsOf(b.host);
+    expect((await lamps.scene('zon', false, 'person')).status).toBe('confirmed');
+    expect((await lamps.scene('zon', true, 'person')).status).toBe('confirmed');
+    expect((await lamps.scene('dag', false, 'person')).status).toBe('confirmed');
+    expect(b.writes).toEqual([{ path: '/clip/v2/resource/scene/zon', body: { recall: { action: 'active' } } }, { path: '/clip/v2/resource/scene/zon', body: { recall: { action: 'dynamic_palette' } } }, { path: '/clip/v2/resource/smart_scene/dag', body: { recall: { action: 'activate' } } }]);
+  });
+  it('sends once, and says so when nothing happens', async () => {
+    const b = await themed();
+    b.onSwitch = 'ignore';
+    expect((await lampsOf(b.host).scene('zon', false, 'person')).status).toBe('failed');
+    expect(b.writes.length).toBe(1);
+  });
+  it('leaves out a theme that also switches a plug, and a daily one that uses it', async () => {
+    const b = await themed();
+    b.lamps[1]!.archetype = 'plug';
+    b.scenes[2]!.targets = ['zon'];
+    const report = await hue({ host: b.host, key: 'sleutel', control: true }).read();
+    expect(report.scenes!.map((s) => s.id)).toEqual(['wit']);
+    expect((await lampsOf(b.host).scene('zon', false, 'person')).status).toBe('failed');
+    expect(b.writes).toEqual([]);
+  });
+  it('puts the themes of a hidden zone with the room that has the same lamps', async () => {
+    const b = await themed();
+    b.zones = [{ name: 'Zelfde', lamps: ['a', 'b'] }];
+    b.scenes = [{ id: 'zon', name: 'Voorbeeldzon', group: 'z-Zelfde', colors: [{ x: 0.6, y: 0.35 }, { x: 0.3, y: 0.15 }] }];
+    expect((await hue({ host: b.host, key: 'sleutel', control: true }).read()).scenes).toMatchObject([{ group: 'k-Woonkamer', moves: true, active: false }]);
+  });
+});
+
 describe('on the screen', () => {
   const PHONE = '192.168.1.20', nothing = { market: async () => ({ slots: [], used: [], failed: [], checked: 0, differs: 0 }), weather: async () => [] };
   async function app(control?: boolean, furnish: (b: Awaited<ReturnType<typeof bridge>>) => void = () => {}) {
@@ -135,6 +215,14 @@ describe('on the screen', () => {
     expect(await tap({ ...wish, lamp: '../room/x' })).toBe(409);
     expect(await tap({ ...wish, on: 'ja' })).toBe(400);
     expect(b.writes).toEqual([]);
+  });
+  it('changes the light of a lamp, and refuses what no lamp can be asked', async () => {
+    const { b, tap, device } = await app(true);
+    expect(await tap({ device: 'lights', lamp: 'a', look: { brightness: 40 } })).toBe(200);
+    expect(device().report.lamps!.find((l) => l.id === 'a')!.brightness).toBe(40);
+    for (const look of [{ brightness: 0 }, { brightness: 400 }, { mirek: 9 }, { color: { x: 2, y: 0 } }, {}]) expect(await tap({ device: 'lights', lamp: 'a', look })).toBe(400);
+    expect(await tap({ device: 'lights', lamp: 'downstairs', look: { brightness: 40 } })).toBe(409);
+    expect(b.writes.length).toBe(1);
   });
   it('only looks unless someone turned it on', async () => {
     const { b, tap, device } = await app();
@@ -235,5 +323,24 @@ describe('the round buttons', () => {
     expect(ids([all[0]!, device('gang', 'airco', 'Airco Gang')], null)).toEqual([]);
     expect(ids([all[0]!], null)).toEqual(['zolder']);
     expect(ids(all.map((d) => ({ ...d, control: undefined })), null)).toEqual([]);
+  });
+});
+
+describe('the colours of a card', () => {
+  const lamp = (more: Partial<Lamp>): Lamp => ({ id: 'a', name: 'Lamp', on: true, reachable: true, ...more });
+  it('takes the colour of the light, dark enough for white words, and is plain when everything is off', () => {
+    expect(glow([lamp({ on: false }), lamp({ reachable: false })])).toBeNull();
+    expect(glow([lamp({ white: { mirek: 450, cold: 153, warm: 500 } })])!.color).toBe('#16181d');
+    const blue = glow([lamp({ color: { point: pointOf('#2447ff') } }), lamp({ color: { point: pointOf('#ffd21a') } })])!;
+    expect(blue.color).toBe('#fff');
+    expect(blue.background).toContain('linear-gradient');
+    expect(blue.background).not.toContain('#ffd');
+  });
+  it('finds a colour back on the wheel', () => {
+    for (const hue of [0, 45, 120, 200, 280, 340]) {
+      const back = wheelOf(pointOf(hexAt(hue, 0.8)));
+      expect(Math.abs(back.hue - hue)).toBeLessThan(3);
+      expect(Math.abs(back.full - 0.8)).toBeLessThan(0.05);
+    }
   });
 });
