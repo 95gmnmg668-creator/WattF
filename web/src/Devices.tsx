@@ -1,4 +1,4 @@
-import { Fragment, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { clock, watts } from '../../shared/format.ts';
 import type { Device, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
 import type { Learn } from './api.ts';
@@ -52,7 +52,10 @@ function Details({ device, state, rename, learn, lamp }: { device: Device; state
   );
 }
 
-/** The rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
+/** How long a lamp that was just switched off stays under "Nu aan", to undo a wrong tap. */
+const HOLD = 5000;
+
+/** What is on now, then the rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
 function Lamps({ device, now, set }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void> }) {
   const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState<string[]>([]);
   const last = device.control?.last, wrong = last && (last.status === 'failed' || last.status === 'expired') && now - last.at < 60_000 ? last : null;
@@ -61,6 +64,14 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
     await set(id, on);
     setBusy((b) => b.filter((x) => x !== id));
   };
+  // what was just switched off above keeps its place for a while, so nothing moves under a finger
+  const [held, setHeld] = useState<string[]>([]);
+  useEffect(() => {
+    if (!held.length || busy.length) return;
+    const release = setTimeout(() => setHeld([]), HOLD);
+    return () => clearTimeout(release);
+  }, [held, busy]);
+  const tapAbove = (id: string, on: boolean) => { setHeld((h) => [...h, id]); void tap(id, on); };
   // the switch only turns over once the bridge says that the lamps did
   const toggle = (id: string, name: string, on: boolean, able: boolean) => (
     <button type="button" className="toggle" role="switch" aria-label={name} aria-checked={on} disabled={!able || device.availability !== 'live' || busy.includes(id)} onClick={() => void tap(id, !on)} />
@@ -73,6 +84,12 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
     </li>
   );
   const loose = lamps.filter((l) => !groups.some((g) => g.type === 'room' && g.lamps.includes(l.id)));
+  const rooms = groups.filter((g) => g.type === 'room'), burns = (l: Lamp) => l.on && l.reachable;
+  const all = [...rooms.map((g) => {
+    const own = lamps.filter((l) => g.lamps.includes(l.id));
+    return { id: own.length === 1 ? own[0]!.id : g.id, name: g.name, on: own.some(burns) };
+  }), ...loose.map((l) => ({ id: l.id, name: l.name, on: burns(l) }))];
+  const above = all.filter((a) => a.on || held.includes(a.id));
   const row = (g: LampGroup) => {
     const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length, away = own.length - able.length;
     // a room with one lamp has nothing to open: its switch is that lamp
@@ -94,7 +111,17 @@ function Lamps({ device, now, set }: { device: Device; now: number; set: (id: st
   const zones = groups.filter((g) => g.type === 'zone');
   return (
     <div className="lamps">
-      <section>{groups.filter((g) => g.type === 'room').map(row)}</section>
+      <section>
+        <h2>Nu aan</h2>
+        <div className="lit">
+          {above.length ? above.map((a) => (
+            <button type="button" key={a.id} data-on={a.on} aria-label={`Zet ${a.name} ${a.on ? 'uit' : 'aan'}`} disabled={device.availability !== 'live' || busy.includes(a.id)} onClick={() => tapAbove(a.id, !a.on)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{a.name}
+            </button>
+          )) : <p>{lamps.some((l) => l.reachable) ? 'Alles is uit' : 'Geen lamp bereikbaar'}</p>}
+        </div>
+      </section>
+      <section>{rooms.map(row)}</section>
       {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder kamer</h2>}<ul>{loose.map(single)}</ul></section>}
       {zones.length > 0 && <section><h2>Zones</h2>{zones.map(row)}</section>}
     </div>

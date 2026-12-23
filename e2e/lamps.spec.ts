@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { createApp } from '../server/app.ts';
 import { startMeter } from '../server/meter.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
@@ -41,6 +41,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       // the first answer of the devices comes with the second look at the state
       await expect(room).toContainText('4 lampen, uit, 1 niet bereikbaar', { timeout: 15_000 });
       await expect(page.locator('.lamps .group')).toHaveCount(8);
+      // many rooms that are on scroll within their own line and do not push the switches off the screen
+      expect(await page.getByRole('switch').evaluateAll((all) => all.every((s) => s.getBoundingClientRect().right <= innerWidth - 16))).toBe(true);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lampen-${name}.png` });
       await room.click();
       const spot = page.getByRole('switch', { name: 'Spot' });
@@ -59,6 +61,20 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(single).not.toBeChecked();
       expect(bridge.writes.at(-1)!.path).toBe('/clip/v2/resource/light/Kapstok');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      // switching off above the list moves nothing, and a wrong tap can be undone in the same place
+      const place = async (of: Locator) => { const b = await of.boundingBox(); return [Math.round(b!.x), Math.round(b!.y)]; };
+      const list = page.getByRole('switch', { name: 'Alles in Keuken' }), next = page.getByRole('button', { name: 'Zet Eetkamer uit' });
+      await expect(page.locator('.lit button')).toHaveCount(2);
+      const before = [await place(list), await place(next)];
+      await page.getByRole('button', { name: 'Zet Keuken uit' }).click();
+      await expect(list).not.toBeChecked();
+      await expect(page.getByRole('button', { name: 'Zet Keuken aan' })).toBeEnabled();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lampen-${name}-uitgezet.png` });
+      expect([await place(list), await place(next)]).toEqual(before);
+      await next.click();
+      await expect(page.getByText('Alles is uit')).toBeVisible({ timeout: 10_000 });
+      expect(await place(list)).toEqual(before[0]);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lampen-${name}-alles-uit.png` });
       bridge.onSwitch = 'error';
       await page.getByRole('switch', { name: 'Alles in Logeerkamer' }).click();
       await expect(page.getByRole('alert')).toContainText('Niet gelukt');

@@ -15,6 +15,7 @@ const link = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hue'), host, key: z.string(), rooms: z.array(z.string()).optional(), /** Someone may switch lamps on the screen. Off unless someone turns it on. */ control: z.boolean().default(false) }),
   z.object({ type: z.literal('homeconnect'), clientId: z.string(), clientSecret: z.string().optional(), appliance: z.string().default('Dishwasher'), base: z.string().default('https://api.home-connect.com'), /** WattF may start it. Off unless someone turns it on. */ control: z.boolean().default(false) }),
   z.object({ type: z.literal('daikin'), host }),
+  z.object({ type: z.literal('onecta'), clientId: z.string(), clientSecret: z.string(), base: z.string().default('https://api.onecta.daikineurope.com'), login: z.string().default('https://idp.onecta.daikineurope.com/v1/oidc') }),
   z.object({ type: z.literal('webos'), host, port: z.number().optional(), secure: z.boolean().optional() }),
   z.object({ type: z.literal('playstation'), host, port: z.number().default(9302) }),
   z.object({ type: z.literal('huesync'), host, token: z.string() }),

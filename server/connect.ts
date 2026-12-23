@@ -167,7 +167,7 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
   }
 }
 
-const target = (link?: Link) => (!link ? '' : link.type === 'homeassistant' ? link.entities.state : link.type === 'homeconnect' ? link.type : link.host);
+const target = (link?: Link) => (!link ? '' : link.type === 'homeassistant' ? link.entities.state : link.type === 'homeconnect' || link.type === 'onecta' ? link.type : link.host);
 
 /** Adds a device to data/config.json, or replaces the same device when it was already there. */
 export function saveDevice(dir: string, device: Pick<DeviceConfig, 'kind' | 'name'> & { link: Link }, solarKwp?: number): string {

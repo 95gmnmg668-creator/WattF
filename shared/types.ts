@@ -32,6 +32,10 @@ export interface Report {
   temperature?: number;
   target?: number;
   outside?: number;
+  /** Boiler only: when the heat pump heats the water by itself, always or at the hours of a schedule. */
+  heats?: 'always' | 'schedule' | 'both';
+  /** Whether the device lets others change the target. Left out when it does not tell. */
+  adjustable?: boolean;
   program?: string;
   minutesLeft?: number;
   door?: 'open' | 'closed';

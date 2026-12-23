@@ -8,6 +8,7 @@ export function problemIn(error: unknown): string | null {
   const text = error instanceof Error ? `${(error as NodeJS.ErrnoException).code ?? ''} ${error.message} ${error.cause instanceof Error ? error.cause.message : ''}` : String(error);
   if (/hangt op/.test(text)) return 'De omvormer verbreekt de verbinding. Kijk in docs/aansluiten.md bij SolarEdge.';
   if (/geen lokale verbinding/.test(text)) return 'Deze airco biedt geen lokale verbinding. Verbind hem via Home Assistant.';
+  if (/daglimiet/.test(text)) return 'Daikin geeft even geen gegevens meer. WattF probeert het later vanzelf opnieuw.';
   if (SILENT.test(text)) return null;
   if (/ENOTFOUND|EAI_AGAIN/.test(text)) return 'Dit adres bestaat niet';
   if (/\b40[13]\b/.test(text)) return 'Geen toegang. Koppel het apparaat opnieuw.';

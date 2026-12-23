@@ -10,6 +10,8 @@ Voor lampen van Philips Hue, met een Hue Bridge.
 
 Je ziet dezelfde kamers als in de Hue-app, met het aantal lampen en één knop per kamer. Brandt er iets, dan gaat alles uit. Anders gaat alles aan. Tik op de naam voor de losse lampen. Heeft een kamer één lamp, dan is de knop die lamp.
 
+Bovenaan staat **Nu aan**, met de kamers waar iets brandt. Tik op een naam en die kamer gaat uit. Hij blijft nog een paar tellen staan, zodat je hem met nog een tik weer aanzet.
+
 Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan die eronder.
 
 WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
