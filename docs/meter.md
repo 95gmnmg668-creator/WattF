@@ -5,7 +5,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 ## Wat WattF wel en niet doet
 
 - WattF leest alleen de P1-meter, en de vaatwasser, de boiler en je lampen als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, kan de vaatwasser in deze stand niet starten en bevat geen code om de boiler of verwarming te veranderen. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, kan de vaatwasser in deze stand niet starten en bevat geen code om de boiler, verwarming of airco's te veranderen. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt.
 - De meter en wat je via Daikin koppelt, leest WattF ook als er geen scherm openstaat. Dat staat bij Instellingen onder **Blijven lezen** en is daar uit te zetten. Dan stopt het lezen twee minuten nadat het laatste scherm dicht is. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt dan nog door tot hij klaar is.
 - De vaatwasser en de lampen leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
@@ -56,7 +56,7 @@ Het koppelen in deze stand en de melding zijn alleen met een nagebootste vaatwas
 
 ## Je boiler erbij
 
-Voor een boiler aan een Daikin-warmtepomp die al in de Onecta-app staat. WattF kijkt alleen mee: hoe warm het water is, op hoeveel graden het staat ingesteld en of de warmtepomp vanzelf of op vaste tijden opwarmt. Bij Apparaten komt ook **Verwarming** te staan, met de temperatuur in huis en de ingestelde temperatuur. Dat kost geen extra verzoeken aan Daikin. Regelt je warmtepomp op watertemperatuur in plaats van op de kamer, dan geeft Daikin de kamertemperatuur niet door. Dan staat dat er.
+Voor een boiler aan een Daikin-warmtepomp die al in de Onecta-app staat. WattF kijkt alleen mee: hoe warm het water is, op hoeveel graden het staat ingesteld en of de warmtepomp vanzelf of op vaste tijden opwarmt. Bij Apparaten komt ook **Verwarming** te staan, met de temperatuur in huis en de ingestelde temperatuur. Staan er airco's in je Onecta-app, dan verschijnen die ook: aan of uit, de stand, de temperatuur in de kamer en de ingestelde temperatuur. Een airco zonder verbinding staat er als *Offline*. Alles komt uit hetzelfde antwoord van Daikin, dus dat kost geen extra verzoeken. Regelt je warmtepomp op watertemperatuur in plaats van op de kamer, dan geeft Daikin de kamertemperatuur niet door. Dan staat dat er.
 
 **Bij Daikin, één keer**
 
@@ -84,7 +84,7 @@ Goed om te weten:
 - Gebruik deze koppeling op één computer tegelijk. Daikin geeft bij elke verlenging een nieuwe sleutel, dus twee computers loggen elkaar uit. Ga je naar een andere computer, stop WattF dan eerst op de oude.
 - De sleutels staan in `data/meter`. Wil je de koppeling weg, verwijder de app dan bij *My Apps*.
 
-Met deze stappen is een echte boiler gekoppeld. De kamertemperatuur is alleen met een nagebootste Daikin getest. De stappen bij Daikin komen uit handleidingen van andere projecten ([1](https://www.npmjs.com/package/homebridge-daikin-cloud), [2](https://github.com/VarletNL/daikin-onecta-domoticz-bridge), [3](https://github.com/Cyberjamming/Domoticz-DaikinOnecta), [4](https://support.dobiss.com/books/nl-dobiss-nxt/page/daikin-integratie)), want de uitleg van Daikin zelf staat achter een pagina die niet te lezen was. Namen van knoppen kunnen dus iets anders zijn.
+Met deze stappen is een echte boiler gekoppeld. De kamertemperatuur en de airco's zijn alleen met een nagebootste Daikin getest. De stappen bij Daikin komen uit handleidingen van andere projecten ([1](https://www.npmjs.com/package/homebridge-daikin-cloud), [2](https://github.com/VarletNL/daikin-onecta-domoticz-bridge), [3](https://github.com/Cyberjamming/Domoticz-DaikinOnecta), [4](https://support.dobiss.com/books/nl-dobiss-nxt/page/daikin-integratie)), want de uitleg van Daikin zelf staat achter een pagina die niet te lezen was. Namen van knoppen kunnen dus iets anders zijn.
 
 ## Wat WattF bewaart
 
@@ -93,7 +93,7 @@ Alles staat in `data/meter` op je Mac:
 | Wat | Hoe vaak | Hoe lang |
 |---|---|---|
 | Stroom op de meter, per fase | Bij elke verandering van 25 watt of meer, en anders elke minuut | 35 dagen |
-| Water, kamer en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
+| Water, kamers en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
 | Stroomverbruik per kwartier, voor je kosten | Elk kwartier | Blijft staan |
 
 Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.

@@ -33,7 +33,7 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
 }
 
 /** Read on while no screen is open, if someone wants that. The dishwasher and the lamps are not: nobody agreed to that. */
-const BACKGROUND = new Set<Kind>(['grid', 'boiler', 'heatpump']);
+const BACKGROUND = new Set<Kind>(['grid', 'boiler', 'heatpump', 'airco']);
 
 export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; stop(): Promise<void> }
 

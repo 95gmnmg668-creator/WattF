@@ -9,7 +9,7 @@ import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { baseUrl, isHome, localJson } from './adapters/http.ts';
-import { onecta, pairOnecta } from './adapters/onecta.ts';
+import { findAircos, onecta, pairOnecta } from './adapters/onecta.ts';
 import { createAdapter } from './adapters/index.ts';
 import { createApp } from './app.ts';
 import { knownBridge, linkBridge } from './lamps.ts';
@@ -35,7 +35,7 @@ export async function checkMeter(host: string) {
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }];
 
 /** What data/meter/meter.json holds. The login itself is in data/meter/tokens.json. */
-const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional(), boiler: z.object({ clientId: z.string(), clientSecret: z.string(), litres: z.number().positive().optional() }).optional(), lamps: z.boolean().optional() });
+const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional(), boiler: z.object({ clientId: z.string(), clientSecret: z.string(), litres: z.number().positive().optional() }).optional(), aircos: z.array(z.object({ gateway: z.string(), name: z.string() })).optional(), lamps: z.boolean().optional() });
 
 /** Logs in at Home Connect and reads the dishwasher once. Asks only the right to look, so WattF cannot start it with this login. */
 export async function linkDishwasher(clientId: string, dir: string, base?: string) {
@@ -56,15 +56,29 @@ export async function linkBoiler(boiler: Boiler, dir: string, ask: (question: st
   return onecta(options, tokens).read();
 }
 
-interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string }; /** The same for the boiler. */ boiler?: Boiler; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null }
+type Airco = { gateway: string; name: string };
+
+/** The air conditioners in the same Daikin account. Without an answer: those of the last time, with the names they had. */
+export async function knownAircos(boiler: Boiler, dir: string, before: Airco[] = []): Promise<Airco[]> {
+  try {
+    const found = await findAircos({ ...DAIKIN, ...boiler }, fileTokens(join(dir, 'tokens.json')));
+    return found.map((a) => ({ ...a, name: a.name || (before.find((b) => b.gateway === a.gateway)?.name ?? '') }));
+  } catch (e) {
+    console.warn(`Airco's zoeken lukt nu niet: ${e instanceof z.ZodError ? 'onverwacht antwoord' : e instanceof Error ? e.message : String(e)}`);
+    return before;
+  }
+}
+
+interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null }
 
 /** WattF with the P1 meter, and the dishwasher, the boiler and the lamps if someone linked them. A data/config.json with other devices is not used. */
-export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, bridge }: MeterOptions = {}) {
+export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, aircos = [], bridge }: MeterOptions = {}) {
   let seen = -Infinity;
   const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base) } : d));
   const { litres, ...login } = boiler ?? {}, onecta = { type: 'onecta', ...login };
-  // one answer from Daikin holds both
-  const tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { ...onecta, part: 'tank' } }, { id: 'heating', kind: 'heatpump', name: 'Verwarming', link: { ...onecta, part: 'home' } }] : [];
+  // one answer from Daikin holds all of them
+  const tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { ...onecta, part: 'tank' } }, { id: 'heating', kind: 'heatpump', name: 'Verwarming', link: { ...onecta, part: 'home' } },
+    ...aircos.map(({ gateway, name }, i) => ({ id: `airco-${gateway.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`, kind: 'airco', name: /airco/i.test(name) ? name : `Airco ${name || i + 1}`, link: { ...onecta, part: 'airco', gateway } }))] : [];
   const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...tank, ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : [])] });
   const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
@@ -136,12 +150,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
   }
-  writeSafely(file, JSON.stringify({ host, dishwasher, boiler, lamps: !!bridge }));
-  const running = await startMeter(host, { dishwasher, boiler, bridge });
-  const others = [dishwasher && 'je vaatwasser via Home Connect op internet', boiler && 'je boiler en verwarming via Daikin op internet', bridge && 'je lampen'].filter((o) => !!o);
+  const aircos = boiler && await knownAircos(boiler, dir, saved?.aircos);
+  writeSafely(file, JSON.stringify({ host, dishwasher, boiler, aircos, lamps: !!bridge }));
+  const running = await startMeter(host, { dishwasher, boiler, aircos, bridge });
+  const others = [dishwasher && 'je vaatwasser via Home Connect op internet', boiler && `je boiler${aircos?.length ? ', airco’s' : ''} en verwarming via Daikin op internet`, bridge && 'je lampen'].filter((o) => !!o);
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
     `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Prijzen en weer komen van internet.`,
-    running.engine.settings.current.keepReading ? `De meter${boiler ? ', de boiler en de kamertemperatuur leest' : ' leest'} WattF ook als er geen scherm openstaat. Uitzetten kan bij Instellingen.` : 'Lezen gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt.',
+    running.engine.settings.current.keepReading ? `De meter${boiler ? ', de boiler en wat er verder via Daikin gekoppeld is, leest' : ' leest'} WattF ook als er geen scherm openstaat. Uitzetten kan bij Instellingen.` : 'Lezen gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt.',
     bridge ? 'Een lamp gaat alleen aan of uit als iemand op het scherm tikt. Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'

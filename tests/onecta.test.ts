@@ -4,8 +4,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onecta, pairOnecta, parseHome, parseTank } from '../server/adapters/onecta.ts';
-import { linkBoiler, startMeter } from '../server/meter.ts';
+import { aircosIn, onecta, pairOnecta, parseAirco, parseHome, parseTank } from '../server/adapters/onecta.ts';
+import { knownAircos, linkBoiler, startMeter } from '../server/meter.ts';
 import { problemIn } from '../server/problem.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
@@ -15,8 +15,10 @@ import { details } from '../web/src/deviceText.ts';
 import { market, weather } from './helpers.ts';
 
 /** An answer in the shape Daikin uses, with invented values. */
-const answer = ({ mode = 'reheatOnly', on = 'on', settable = true, up = true, warm = 43, room = 20.5 as number | null, season = 'heating' } = {}) => [
-  { id: 'airco', isCloudConnectionUp: { settable: false, value: true }, managementPoints: [{ embeddedId: 'climateControl', managementPointType: 'climateControl', onOffMode: { value: 'on' }, sensoryData: { value: { roomTemperature: { value: 26 } } } }] },
+const answer = ({ mode = 'reheatOnly', on = 'on', settable = true, up = true, warm = 43, room = 20.5 as number | null, season = 'heating', airco = 'on' } = {}) => [
+  { id: 'AB-12', deviceModel: 'dx4', isCloudConnectionUp: { settable: false, value: true }, managementPoints: [{ embeddedId: 'climateControl', managementPointType: 'climateControl', name: { value: 'Zolder' }, onOffMode: { value: airco }, operationMode: { value: 'cooling' }, sensoryData: { value: { roomTemperature: { value: 26 }, outdoorTemperature: { value: 30 } } }, temperatureControl: { value: { operationModes: { cooling: { setpoints: { roomTemperature: { value: 23, settable: true } } } } } } }] },
+  { id: 'cd-34', deviceModel: 'dx23', isCloudConnectionUp: { settable: false, value: false }, managementPoints: [{ embeddedId: 'gateway', managementPointType: 'gateway' }] },
+  { id: 'lucht', deviceModel: 'air-purifier', isCloudConnectionUp: { value: true }, managementPoints: [{ managementPointType: 'climateControl', onOffMode: { value: 'on' }, sensoryData: { value: { roomTemperature: { value: 21 } } } }] },
   { id: 'pomp', deviceModel: 'Altherma', isCloudConnectionUp: { settable: false, value: up }, managementPoints: [
     {
       embeddedId: 'climateControlMainZone', managementPointType: 'climateControl', onOffMode: { settable: true, value: 'on' }, operationMode: { settable: true, value: season, values: ['auto', 'heating', 'cooling'] },
@@ -156,6 +158,15 @@ describe('what Daikin tells', () => {
     expect(parseHome(answer({ season: 'cooling' })).target).toBeUndefined();
     expect(parseHome(answer({ room: null }))).toEqual({ activity: 'on', temperature: undefined, outside: 4 });
   });
+  it('finds the air conditioners, also the one that is offline, and no other devices', () => {
+    expect(aircosIn(answer())).toEqual([{ gateway: 'AB-12', name: 'Zolder' }, { gateway: 'cd-34', name: '' }]);
+  });
+  it('reads an air conditioner, and nothing of one that is offline', () => {
+    expect(parseAirco(answer(), 'AB-12')).toEqual({ activity: 'on', mode: 'cooling', temperature: 26, outside: 30, target: 23, adjustable: true });
+    expect(parseAirco(answer({ airco: 'off' }), 'AB-12')).toEqual({ activity: 'off', temperature: 26, outside: 30 });
+    expect(parseAirco(answer(), 'cd-34')).toEqual({ activity: 'offline' });
+    expect(() => parseAirco(answer(), 'weg')).toThrow('niet meer');
+  });
   it('shows no old values when the heat pump is offline', () => {
     try { parseTank(answer({ up: false })); expect.unreachable(); } catch (e) { expect(problemIn(e)).toBeNull(); }
   });
@@ -165,12 +176,18 @@ describe('what Daikin tells', () => {
   });
 });
 
+it('keeps the known air conditioners when Daikin does not answer', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}), before = [{ gateway: 'cd-34', name: 'Slaapkamer' }];
+  expect(await knownAircos(daikin.options, mkdtempSync(join(tmpdir(), 'wattf-airco-')), before)).toEqual(before);
+  expect(warn).toHaveBeenCalled();
+});
+
 it('shows the boiler next to the meter, and changes nothing', async () => {
   const home = await startFakeHome(() => houseAt(20, { temperature: 7, sun: 0 })), dir = mkdtempSync(join(tmpdir(), 'wattf-boiler-'));
   const p1 = (home.config.devices[0]!.link as { host: string }).host, boiler = { ...daikin.options, litres: 180 };
   expect(await linkBoiler(boiler, dir, agree)).toMatchObject({ temperature: 43 });
   const sources = { market: async (from: number, to: number) => ({ slots: market(from, (to - from) / HOUR, () => 0.15), used: ['test'], failed: [], checked: 0, differs: 0 }), weather: async () => weather(startOfDay(Date.now(), -14), 17 * 24) };
-  const running = await startMeter(p1, { dir, sources, boiler });
+  const aircos = await knownAircos(boiler, dir, [{ gateway: 'cd-34', name: 'Slaapkamer' }]), running = await startMeter(p1, { dir, sources, boiler, aircos });
   const texts = async (data: unknown) => {
     daikin.say(data);
     later(120_000);
@@ -184,6 +201,15 @@ it('shows the boiler next to the meter, and changes nothing', async () => {
   expect(shown.get('Warmt op')).toBe('Vanzelf, zodra het water afkoelt');
   expect(shown.get('Ingesteld')).toContain('50');
   expect((await texts(answer({ settable: false }))).shown.get('Later bedienen')).toMatch(/^Kan nu niet/);
+  const airco = (id: string) => new Map(details(state.devices.find((d) => d.id === id)!, state));
+  expect(state.devices.filter((d) => d.kind === 'airco').map((d) => d.name)).toEqual(['Airco Zolder', 'Airco Slaapkamer']);
+  expect(airco('airco-ab12').get('Nu')).toBe('Koelt');
+  expect(airco('airco-ab12').get('Binnen gemeten')).toBe('26 °C');
+  expect(airco('airco-cd34').get('Nu')).toBe('Offline');
+  expect(airco('airco-cd34').get('Let op')).toMatch(/geen verbinding/);
+  const before = daikin.requests.length;
+  await texts(answer());
+  expect(daikin.requests.length).toBe(before + 1);
   const room = (s: typeof state) => new Map(details(s.devices.find((d) => d.id === 'heating')!, s));
   expect(room(state).get('Nu')).toBe('20,5 °C');
   expect(room((await texts(answer({ room: null }))).state).get('Binnen gemeten')).toBe('Daikin geeft de kamertemperatuur niet door');

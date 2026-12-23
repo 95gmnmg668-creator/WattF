@@ -18,7 +18,7 @@ const MONTHS = 13;
  * The course of the meter and of the temperatures, in small text files in the data folder. A step in the power keeps its
  * exact moment, because recognising appliances depends on it. Nothing is filled in: a hole in the times is a hole.
  *   meter-2027-01-12.csv         second, watts per phase or in total
- *   temperature-2027-01.csv      second, device, temperature, target, outside, on or off, how it heats
+ *   temperature-2027-01.csv      second, device, temperature, target, outside, on or off, how it heats or cools
  */
 export class Readings {
   private dir: string;
@@ -70,7 +70,7 @@ export class Readings {
       this.follow(seen);
       this.meter({ at: seen, watts: report.phases ?? (report.power ? [report.power.value] : []) });
     } else if (report.temperature != null) {
-      this.write(`temperature-${this.today.slice(0, 7)}.csv`, seen, [id, report.temperature, report.target ?? '', report.outside ?? '', report.activity ?? '', report.heats ?? '']);
+      this.write(`temperature-${this.today.slice(0, 7)}.csv`, seen, [id, report.temperature, report.target ?? '', report.outside ?? '', report.activity ?? '', report.heats ?? report.mode ?? '']);
     }
     if (seen - this.flushed >= MINUTE) this.flush(seen);
   }

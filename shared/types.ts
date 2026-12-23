@@ -2,7 +2,8 @@ import type { Reminder } from './agenda.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
 export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
-export type Activity = 'on' | 'off' | 'standby' | 'running' | 'ready' | 'finished' | 'unknown';
+/** `offline`: the maker's service answers, but the device itself has no connection to it. */
+export type Activity = 'offline' | 'on' | 'off' | 'standby' | 'running' | 'ready' | 'finished' | 'unknown';
 
 export type Kind =
   | 'grid' | 'solar' | 'heatpump' | 'boiler' | 'airco' | 'dishwasher' | 'washer' | 'dryer' | 'lights'
@@ -34,6 +35,8 @@ export interface Report {
   outside?: number;
   /** Boiler only: when the heat pump heats the water by itself, always or at the hours of a schedule. */
   heats?: 'always' | 'schedule' | 'both';
+  /** Air conditioner only: what it does while it is on. */
+  mode?: 'heating' | 'cooling' | 'auto' | 'dry' | 'fanOnly';
   /** Whether the device lets others change the target. Left out when it does not tell. */
   adjustable?: boolean;
   program?: string;
