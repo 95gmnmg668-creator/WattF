@@ -57,6 +57,15 @@ export class Hub {
     }));
   }
 
+  /** A fresh answer from one device, after someone changed it. */
+  async refresh(id: string) {
+    const e = this.entries.find((x) => x.config.id === id);
+    if (!e?.adapter) return;
+    await e.busy;
+    e.busy = this.read(e, e.adapter).finally(() => { e.busy = null; });
+    await e.busy;
+  }
+
   private async read(e: Entry, adapter: Adapter) {
     e.tried = Date.now();
     try {

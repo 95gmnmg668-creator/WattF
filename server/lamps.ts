@@ -9,6 +9,7 @@ import { DATA_DIR } from './config.ts';
 import { pairHue } from './connect.ts';
 import { HueLamps } from './control/hue.ts';
 import { CommandLog } from './control/log.ts';
+import type { Lamp } from '../shared/types.ts';
 import { problemIn } from './problem.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
@@ -23,37 +24,57 @@ export async function checkBridge(host: string) {
   if (!about.success) throw new Error('op dit adres zit geen Hue Bridge');
 }
 
-interface Talk { ask: (question: string) => Promise<string>; say: (line: string) => void }
+export interface Talk { ask: (question: string) => Promise<string>; say: (line: string) => void }
+
+/** By number or by name. A name that several lamps have picks none of them. */
+function pick(list: Lamp[], answer: string): Lamp | undefined {
+  const named = list.filter((l) => l.name.trim().toLowerCase() === answer.toLowerCase());
+  return named.length ? (named.length === 1 ? named[0] : undefined) : /^\d+$/.test(answer) ? list[Number(answer) - 1] : undefined;
+}
+
+/** The bridge that someone linked before, or null. */
+export function knownBridge(dir: string) {
+  const found = savedSchema.safeParse(readJson(join(dir, 'bridge.json')));
+  return found.success ? found.data : null;
+}
+
+/** Asks for the address and the button, unless this bridge was linked before. Changes no lamp. */
+export async function linkBridge(dir: string, { ask, say }: Talk, pair = pairHue) {
+  const known = knownBridge(dir);
+  if (known) { await checkBridge(known.host); return known; }
+  const host = await ask('IP-adres van je Hue Bridge: ');
+  await checkBridge(host);
+  const bridge = { host, key: await pair(host) };
+  writeSafely(join(dir, 'bridge.json'), JSON.stringify(bridge));
+  say('Gekoppeld. Er is nog geen lamp veranderd.');
+  return bridge;
+}
 
 /** One lamp to the other state and back. Returns whether both worked. */
 export async function tryLamp(dir: string, { ask, say }: Talk, pair = pairHue): Promise<boolean> {
-  const file = join(dir, 'bridge.json'), found = savedSchema.safeParse(readJson(file));
-  let bridge = found.success ? found.data : null;
-  if (!bridge) {
-    const host = await ask('IP-adres van je Hue Bridge: ');
-    await checkBridge(host);
-    bridge = { host, key: await pair(host) };
-    writeSafely(file, JSON.stringify(bridge));
-    say('Gekoppeld. Er is nog geen lamp veranderd.');
-  } else await checkBridge(bridge.host);
-
+  const bridge = await linkBridge(dir, { ask, say }, pair);
   const lamps = new HueLamps({ ...bridge, log: new CommandLog(dir) });
-  const list = (await lamps.list()).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  const list = (await lamps.read()).lamps;
   list.forEach((l, i) => say(`${String(i + 1).padStart(2)}. ${l.name}: ${l.reachable ? (l.on ? 'aan' : 'uit') : 'geen verbinding'}`));
-  const answer = await ask('Met welke lamp mag ik het proberen? Nummer, of Enter om te stoppen: ');
-  const lamp = /^\d+$/.test(answer) ? list[Number(answer) - 1] : undefined;
-  if (!lamp) { say('Gestopt. Er is geen lamp veranderd.'); return false; }
+  let lamp: Lamp | undefined;
+  while (!lamp) {
+    const answer = (await ask('Met welke lamp mag ik het proberen? Nummer of naam, of Enter om te stoppen: ')).trim();
+    if (!answer) { say('Gestopt. Er is geen lamp veranderd.'); return false; }
+    lamp = pick(list, answer);
+    if (!lamp) say('Die staat niet of vaker in de lijst. Typ het nummer dat voor de lamp staat.');
+  }
+  const { id, name, on: before } = lamp;
 
   const to = async (on: boolean) => {
-    const { status, reason } = await lamps.set(lamp.id, on, 'person');
-    say(status === 'confirmed' ? `${lamp.name} is nu ${on ? 'aan' : 'uit'}, meldt de bridge.` : `Niet gelukt. ${reason}.`);
+    const { status, reason } = await lamps.set(id, on, 'person');
+    say(status === 'confirmed' ? `${name} is nu ${on ? 'aan' : 'uit'}, meldt de bridge.` : `Niet gelukt. ${reason}.`);
     return status === 'confirmed';
   };
-  const yes = async (on: boolean) => /^ja$/i.test(await ask(`Typ ja om ${lamp.name} ${on ? 'aan' : 'uit'} te zetten: `));
-  if (!(await yes(!lamp.on))) { say('Gestopt. Er is geen lamp veranderd.'); return false; }
-  if (!(await to(!lamp.on))) return false;
-  if (!(await yes(lamp.on))) { say(`Gestopt. ${lamp.name} blijft ${lamp.on ? 'uit' : 'aan'}.`); return false; }
-  if (!(await to(lamp.on))) return false;
+  const yes = async (on: boolean) => /^ja$/i.test(await ask(`Typ ja om ${name} ${on ? 'aan' : 'uit'} te zetten: `));
+  if (!(await yes(!before))) { say('Gestopt. Er is geen lamp veranderd.'); return false; }
+  if (!(await to(!before))) return false;
+  if (!(await yes(before))) { say(`Gestopt. ${name} blijft ${before ? 'uit' : 'aan'}.`); return false; }
+  if (!(await to(before))) return false;
   say('De proef is gelukt. De lamp staat weer zoals hij stond.');
   return true;
 }

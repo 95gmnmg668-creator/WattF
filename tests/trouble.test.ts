@@ -31,7 +31,7 @@ describe('a device that misbehaves', () => {
   });
   it('refuses the key', async () => {
     const host = await web((_req, res) => res.writeHead(403).end('{}'));
-    expect(problemIn(await failure({ type: 'hue', host, key: 'oud' }))).toMatch(/Geen toegang/);
+    expect(problemIn(await failure({ type: 'hue', host, key: 'oud', control: false }))).toMatch(/Geen toegang/);
   });
   it('sends its answer drop by drop', async () => {
     const host = await web((_req, res) => { const t = setInterval(() => res.write(' '), 20); res.on('close', () => clearInterval(t)); });

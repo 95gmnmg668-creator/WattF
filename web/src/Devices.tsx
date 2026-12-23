@@ -1,14 +1,16 @@
-import { Fragment, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useState, useSyncExternalStore } from 'react';
 import { clock, watts } from '../../shared/format.ts';
-import type { Device, Recognition, Settings, State } from '../../shared/types.ts';
+import type { Device, Lamp, LampGroup, Recognition, Settings, State } from '../../shared/types.ts';
 import type { Learn } from './api.ts';
 import { details, power, status } from './deviceText.ts';
 
 const upright = matchMedia('(max-aspect-ratio: 1/1)');
 const onTurn = (changed: () => void) => { upright.addEventListener('change', changed); return () => upright.removeEventListener('change', changed); };
 
+type Switch = (device: string, lamp: string, on: boolean) => Promise<void>;
+
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, change, learn }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void }) {
+export function Devices({ state, change, learn, lamp }: { state: State; change: (patch: Partial<Settings>) => void; learn: (device: string, action: Learn) => void; lamp: Switch }) {
   const [id, setId] = useState<string | null>(null);
   const phone = useSyncExternalStore(onTurn, () => upright.matches);
   const selected = state.devices.find((d) => d.id === id) ?? (phone ? undefined : state.devices[0]);
@@ -21,7 +23,7 @@ export function Devices({ state, change, learn }: { state: State; change: (patch
             <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} onClick={() => setId(phone && d === selected ? null : d.id)}>
               <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
             </button>
-            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} /></section>}
+            {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} learn={learn} lamp={lamp} /></section>}
           </Fragment>
         ))}
         <p className="rest"><strong>Overig</strong><span>Niet herkend</span><span className="power">{state.rest == null ? 'onbekend' : `± ${watts(state.rest)}`}</span></p>
@@ -29,23 +31,100 @@ export function Devices({ state, change, learn }: { state: State; change: (patch
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} rename={rename} learn={learn} />
+          <Details device={selected} state={state} rename={rename} learn={learn} lamp={lamp} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, rename, learn }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void }) {
+function Details({ device, state, rename, learn, lamp }: { device: Device; state: State; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} known={device.recognise} act={(action) => learn(device.id, action)} />, now = !!device.recognise?.recording;
   return (
     <>
       {now && learning}
+      {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
       {!now && learning}
     </>
+  );
+}
+
+/** How long a lamp that was just switched off stays under "Nu aan", to undo a wrong tap. */
+const HOLD = 5000;
+
+/** What is on now, then the rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
+function Lamps({ device, now, set }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void> }) {
+  const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState<string[]>([]);
+  const last = device.control?.last, wrong = last && (last.status === 'failed' || last.status === 'expired') && now - last.at < 60_000 ? last : null;
+  const tap = async (id: string, on: boolean) => {
+    setBusy((b) => [...b, id]);
+    await set(id, on);
+    setBusy((b) => b.filter((x) => x !== id));
+  };
+  // what was just switched off above keeps its place for a while, so nothing moves under a finger
+  const [held, setHeld] = useState<string[]>([]);
+  useEffect(() => {
+    if (!held.length || busy.length) return;
+    const release = setTimeout(() => setHeld([]), HOLD);
+    return () => clearTimeout(release);
+  }, [held, busy]);
+  const tapAbove = (id: string, on: boolean) => { setHeld((h) => [...h, id]); void tap(id, on); };
+  // the switch only turns over once the bridge says that the lamps did
+  const toggle = (id: string, name: string, on: boolean, able: boolean) => (
+    <button type="button" className="toggle" role="switch" aria-label={name} aria-checked={on} disabled={!able || device.availability !== 'live' || busy.includes(id)} onClick={() => void tap(id, !on)} />
+  );
+  const trouble = (id: string) => wrong?.part === id && !busy.includes(id) && <p role="alert">Niet gelukt. {wrong.reason}</p>;
+  const single = (l: Lamp) => (
+    <li key={l.id}>
+      <span>{l.name}</span><span className="state">{busy.includes(l.id) ? 'Bezig' : !l.reachable ? 'Niet bereikbaar' : ''}</span>
+      {toggle(l.id, l.name, l.on && l.reachable, l.reachable)}{trouble(l.id)}
+    </li>
+  );
+  const loose = lamps.filter((l) => !groups.some((g) => g.type === 'room' && g.lamps.includes(l.id)));
+  const rooms = groups.filter((g) => g.type === 'room'), burns = (l: Lamp) => l.on && l.reachable;
+  const all = [...rooms.map((g) => {
+    const own = lamps.filter((l) => g.lamps.includes(l.id));
+    return { id: own.length === 1 ? own[0]!.id : g.id, name: g.name, on: own.some(burns) };
+  }), ...loose.map((l) => ({ id: l.id, name: l.name, on: burns(l) }))];
+  const above = all.filter((a) => a.on || held.includes(a.id));
+  const row = (g: LampGroup) => {
+    const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length, away = own.length - able.length;
+    // a room with one lamp has nothing to open: its switch is that lamp
+    const only = own.length === 1 ? own[0]! : null, id = only?.id ?? g.id;
+    const state = busy.includes(id) ? 'Bezig' : [only?.name ?? `${own.length} lampen`, able.length > 0 && (!lit ? 'uit' : only ? 'aan' : `${lit} aan`), away > 0 && (only || !able.length ? 'niet bereikbaar' : `${away} niet bereikbaar`)].filter(Boolean).join(', ');
+    const text = <><span>{g.name}</span><span className="state">{state}</span></>;
+    return (
+      <div className="group" key={g.id}>
+        {only ? <div className="open">{text}</div> : (
+          <button type="button" className="open" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>{text}
+          </button>
+        )}
+        {toggle(id, only ? `${only.name} in ${g.name}` : `Alles in ${g.name}`, lit > 0, able.length > 0)}{trouble(id)}
+        {!only && open === g.id && <ul>{own.map(single)}</ul>}
+      </div>
+    );
+  };
+  const zones = groups.filter((g) => g.type === 'zone');
+  return (
+    <div className="lamps">
+      <section>
+        <h2>Nu aan</h2>
+        <div className="lit">
+          {above.length ? above.map((a) => (
+            <button type="button" key={a.id} data-on={a.on} aria-label={`Zet ${a.name} ${a.on ? 'uit' : 'aan'}`} disabled={device.availability !== 'live' || busy.includes(a.id)} onClick={() => tapAbove(a.id, !a.on)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{a.name}
+            </button>
+          )) : <p>{lamps.some((l) => l.reachable) ? 'Alles is uit' : 'Geen lamp bereikbaar'}</p>}
+        </div>
+      </section>
+      <section>{rooms.map(row)}</section>
+      {loose.length > 0 && <section>{groups.length > 0 && <h2>Zonder kamer</h2>}<ul>{loose.map(single)}</ul></section>}
+      {zones.length > 0 && <section><h2>Zones</h2>{zones.map(row)}</section>}
+    </div>
   );
 }
 

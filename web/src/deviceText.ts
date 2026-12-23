@@ -75,7 +75,8 @@ export function details(d: Device, state: State): [string, string][] {
   add('Legionellacyclus', d.kind === 'boiler' && 'Blijft altijd aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
-  if (d.control) {
+  if (d.control && d.kind === 'lights') add('Bedienen', 'Alleen als iemand hier op een lamp tikt');
+  else if (d.control) {
     const { last } = d.control;
     add('WattF mag starten', 'Ja, nadat jij op Start op afstand drukt. Zelf starten kan altijd');
     add('Laatste opdracht', last && `Starten ${at(last.start, state.now)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);

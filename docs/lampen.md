@@ -1,21 +1,41 @@
-# Proef: een lamp aan en uit
+# Lampen aan en uit
+
+Voor lampen van Philips Hue, met een Hue Bridge.
+
+## Op het scherm
+
+1. Draait WattF nog, druk dan in Terminal op Control en C.
+2. Typ `npm run meter -- lampen` en druk op Enter. Heb je de proef hieronder al gedaan, dan kent WattF de bridge en hoef je niets in te vullen. Anders vraagt WattF het adres en druk je één keer op de ronde knop.
+3. Open op het scherm **Apparaten** en dan **Verlichting**.
+
+Je ziet dezelfde kamers als in de Hue-app, met het aantal lampen en één knop per kamer. Brandt er iets, dan gaat alles uit. Anders gaat alles aan. Tik op de naam voor de losse lampen. Heeft een kamer één lamp, dan is de knop die lamp.
+
+Bovenaan staat **Nu aan**, met de kamers waar iets brandt. Tik op een naam en die kamer gaat uit. Hij blijft nog een paar tellen staan, zodat je hem met nog een tik weer aanzet.
+
+Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan die eronder.
+
+WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
+
+De knoppen zijn getest met een nagebootste bridge.
+
+## Eerst één lamp proberen
 
 Hiermee kijk je of WattF je lampen van Philips Hue kan schakelen. Jij kiest de lamp, en er verandert pas iets als je *ja* typt.
 
-## Wat WattF wel en niet doet
+### Wat WattF wel en niet doet
 
 - WattF praat alleen met de Hue Bridge op het adres dat jij invult.
 - Het leest de namen en standen van al je lampen, en schakelt alleen de lamp die jij kiest. Eerst naar de andere stand, daarna terug.
 - De sleutel, het adres en een lijst met opdrachten blijven op je Mac, in de map `data/lampen`.
-- Alleen getest met een nagebootste bridge.
+- Op 23 december 2026 gelukt met een echte bridge en één lamp.
 
-## Stappen
+### Stappen
 
 1. Zoek het IP-adres van de bridge op in de Hue-app bij de instellingen van je bridge, of in je router.
 2. Open **Terminal**, ga naar de map van WattF en typ `npm run lampen`. WattF zelf mag intussen blijven draaien in een ander venster.
 3. Vul het adres in.
 4. Druk op de ronde knop van de bridge als WattF erom vraagt. Je hebt daar een minuut voor.
-5. Kies het nummer van een lamp en typ `ja`. Kijk of de lamp verandert.
+5. Kies een lamp met het nummer of de naam en typ `ja`. Kijk of de lamp verandert.
 6. Typ nog een keer `ja`, dan gaat de lamp terug.
 
 Druk je bij een vraag alleen op Enter, dan stopt de proef.
@@ -29,4 +49,4 @@ Druk je bij een vraag alleen op Enter, dan stopt de proef.
 | `de knop is niet op tijd ingedrukt` | Begin opnieuw en druk binnen een minuut |
 | `geen verbinding` achter een lamp | De schakelaar van die lamp staat waarschijnlijk uit |
 
-Wil je de koppeling weg, gooi dan de map `data/lampen` weg.
+Wil je de koppeling weg, stop WattF, gooi de map `data/lampen` weg en start opnieuw met `npm run meter`.

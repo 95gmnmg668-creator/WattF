@@ -131,7 +131,11 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
         return await createAdapter({ ...link, port: 502 }, tokens).read().then(() => ({ ...link, port: 502 }), () => { throw e; });
       }
     }
-    case 'hue': { const host = await address('de Hue Bridge'); return { type: 'hue', host, key: await pairHue(host) }; }
+    case 'hue': {
+      const host = await address('de Hue Bridge'), key = await pairHue(host);
+      const control = /^ja$/i.test((await ask('Mag je lampen aan en uit zetten vanaf het scherm van WattF? Typ ja, of druk op Enter voor alleen meekijken: ')).trim());
+      return { type: 'hue', host, key, control };
+    }
     case 'daikin': return { type: 'daikin', host: await address('de airco') };
     case 'playstation': return { type: 'playstation', host: await address('de PlayStation'), port: 9302 };
     case 'webos': { const host = await address('de tv, die aan moet staan'); await pairTv({ host }, tokens); return { type: 'webos', host }; }
