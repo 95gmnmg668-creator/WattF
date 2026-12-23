@@ -391,7 +391,7 @@ export interface Calendar { linked: boolean; at: number | null; count: number; a
 
 export interface State {
   now: number;
-  demo: { day: string | null; hour: number | null } | null;
+  demo: { day: string | null; hour: number | null; /** The example stands on a real date, so the sky is that of that date. */ dated?: boolean } | null;
   settings: Settings;
   contract: { id: string; name: string; dynamic: boolean; markup: number; tax: number; netting: boolean };
   prices: PriceSlot[];

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
@@ -9,7 +9,9 @@ import type { BoostTap } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
+import { heavensNow, HeavenLine, HeavenPanel } from './Heavens.tsx';
 import { Face } from './Face.tsx';
+import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
@@ -88,9 +90,10 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
 }
 
 export function Now({ state, seen, see, answer, boost, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
+  const [asking, setAsking] = useState(false), [gazing, setGazing] = useState(false), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
-  const dated = calendarAge(state);
+  const dated = calendarAge(state), heavens = heavensNow(state);
+  const closeSky = useCallback(() => setGazing(false), []);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
@@ -120,10 +123,11 @@ export function Now({ state, seen, see, answer, boost, dishes, refresh }: { stat
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
-      {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : gazing && heavens ? <HeavenPanel heavens={heavens} date={momentAt(state, null).date} close={closeSky} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
+        {heavens && <HeavenLine heavens={heavens} open={() => setGazing(true)} />}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>

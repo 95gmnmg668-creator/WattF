@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>WattF, sterrenhemel</title>
+<meta name="claude:search" content="Klikbaar concept van WattF, een scherm voor een kleine tablet aan de muur. Op een heldere avond staat er één kleine regel over de maan, een planeet of vallende sterren. Een tik opent een hemelkaartje met uitleg. Alle apparaten, prijzen en het weer zijn nagebootst.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/* on a phone or a real tablet the nights to choose from stand above the screen */
+@media not all and (min-width: 1000px) and (min-height: 640px) and (min-aspect-ratio: 1/1) {
+  .demo .below { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; height: 52px; padding: 4px 8px; background: #fff; overflow-x: auto; scrollbar-width: none; }
+  .demo .below .demobar, .demo .below .choice { flex: none; flex-wrap: nowrap; background: none; }
+  .demo .below .choice button { flex: none; min-height: 44px; font-size: 14px; padding: 0 12px; white-space: nowrap; }
+  .demo .tablet { margin-top: 52px; height: calc(100dvh - 52px); padding-top: 0; }
+  .only-small { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="../../web/src/main.tsx"></script>
+</body>
+</html>
