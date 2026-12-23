@@ -318,7 +318,7 @@ export class Engine {
     const heat = this.heating(now, prices, forecast, sky);
     const boiler = devices.find((d) => d.kind === 'boiler' && d.availability === 'live'), water = boiler?.report;
     // someone who lets the water warm up at another hour pays that hour's price, whenever they shower
-    const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null ? null
+    const shower = plan.tips.some((t) => t.id === 'boiler') || !boiler || water?.temperature == null || water.target == null || water.heats === 'schedule' ? null
       : showerTip({ temperature: water.temperature, target: water.target, litres: litres.get(boiler.id) }, now, prices, forecast, (ms) => sky.get(Math.floor(ms / HOUR) * HOUR)?.temperature ?? 7);
     this.follow(now, devices, plan);
     this.momentFor = (hours) => {

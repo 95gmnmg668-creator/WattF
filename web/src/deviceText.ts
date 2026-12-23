@@ -18,6 +18,8 @@ const CONTROL: Partial<Record<Kind, string>> = {
   syncbox: 'Aan en uit', console: 'Slaapstand, na koppelen', computer: 'Beter niet, een stekker schakelt hem hard uit', laptop: 'Niet nodig', airfryer: 'Beter niet op afstand'
 };
 
+const HEATS = { always: 'Vanzelf, zodra het water afkoelt', schedule: 'Op vaste tijden', both: 'Op vaste tijden, en vanzelf als het water te ver afkoelt' };
+
 const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd', sent: 'verstuurd, nog niet bevestigd', confirmed: 'bevestigd door het apparaat', failed: 'niet gelukt', expired: 'verlopen' };
 
 /** Used now and then: no answer is normal for these and does not mean that something is broken. */
@@ -57,6 +59,7 @@ export function details(d: Device, state: State): [string, string][] {
   add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
   add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
   add('Ingesteld', report.target != null && degrees(report.target));
+  add('Warmt op', d.kind === 'boiler' && (report.activity === 'off' && d.via === 'Daikin Onecta' ? 'Nee, warm water staat uit' : report.heats && HEATS[report.heats]));
   add('Start vanzelf', report.startsAt != null && moment(report.startsAt, state.now));
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
   if (advice && !(d.recognise?.guess?.likely && d.recognise.guess.busy)) {
@@ -76,6 +79,6 @@ export function details(d: Device, state: State): [string, string][] {
     const { last } = d.control;
     add('WattF mag starten', 'Ja, nadat jij op Start op afstand drukt. Zelf starten kan altijd');
     add('Laatste opdracht', last && `Starten ${at(last.start, state.now)}, ${COMMAND[last.status]}${last.reason ? `. ${last.reason}` : ''}`);
-  } else add('Later bedienen', CONTROL[d.kind]);
+  } else add('Later bedienen', report.adjustable === false ? 'Kan nu niet, Daikin laat de temperatuur niet wijzigen' : CONTROL[d.kind]);
   return out;
 }

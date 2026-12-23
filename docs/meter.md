@@ -4,8 +4,8 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 ## Wat WattF wel en niet doet
 
-- WattF leest alleen de P1-meter, en de vaatwasser als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter en kan de vaatwasser in deze stand niet starten.
+- WattF leest alleen de P1-meter, en de vaatwasser en de boiler als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, kan de vaatwasser in deze stand niet starten en bevat geen code om de boiler of verwarming te veranderen.
 - Lezen gebeurt alleen zolang het scherm ergens open is. Twee minuten nadat het laatste scherm dicht is, stopt het vanzelf. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt door tot hij klaar is.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
 - Het scherm opent alleen op je Mac en op je eigen netwerk. Een ander toestel moet eerst één keer een code invullen.
@@ -46,11 +46,43 @@ Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende
 
 Het koppelen in deze stand is alleen met een nagebootste vaatwasser getest.
 
+## Je boiler erbij
+
+Voor een boiler aan een Daikin-warmtepomp die al in de Onecta-app staat. WattF kijkt alleen mee: hoe warm het water is, op hoeveel graden het staat ingesteld en of de warmtepomp vanzelf of op vaste tijden opwarmt.
+
+**Bij Daikin, één keer**
+
+1. Ga naar [developer.cloud.daikineurope.com](https://developer.cloud.daikineurope.com) en log in met hetzelfde account en op dezelfde manier als in de Onecta-app. Met een ander account ziet WattF geen boiler.
+2. Klik rechtsboven op je naam, dan op **My Apps** en **+ New App**.
+3. Vul in en sla op:
+   - *Application name*: `WattF`
+   - *Auth strategy*: laat **Onecta OIDC** staan
+   - *Redirect URI*: `https://example.com/`, precies zo, met de streep aan het eind
+4. Bewaar de *Client ID* en het *Client Secret* in je wachtwoordbeheer. Het Secret zie je maar één keer. Deel het met niemand, ook niet in een chat.
+
+**In Terminal**
+
+5. Draait WattF nog, druk dan op Control en C.
+6. Typ `npm run meter -- boiler` en druk op Enter. Plak de Client ID en het Client Secret, en vul in hoeveel liter je boiler is.
+7. Open de link die WattF toont, log in, zet het vinkje en klik op **I agree**.
+8. Je komt op een pagina van example.com. Dat hoort zo. Kopieer het hele adres uit de adresbalk en plak het binnen een paar minuten in Terminal.
+
+Daarna start WattF gewoon door en staat de boiler bij Apparaten. De volgende keer is `npm run meter` genoeg.
+
+Goed om te weten:
+
+- Daikin vraagt ook toestemming om te bedienen. Een recht om alleen te kijken is niet gevonden. WattF gebruikt het niet.
+- WattF kijkt hooguit elk kwartier. Daikin staat 200 verzoeken per dag toe voor al je Daikin-apparaten samen.
+- Gebruik deze koppeling op één computer tegelijk. Daikin geeft bij elke verlenging een nieuwe sleutel, dus twee computers loggen elkaar uit. Ga je naar een andere computer, stop WattF dan eerst op de oude.
+- De sleutels staan in `data/meter`. Wil je de koppeling weg, verwijder de app dan bij *My Apps*.
+
+Het koppelen is alleen met een nagebootste Daikin getest. De stappen bij Daikin komen uit handleidingen van andere projecten ([1](https://www.npmjs.com/package/homebridge-daikin-cloud), [2](https://github.com/VarletNL/daikin-onecta-domoticz-bridge), [3](https://github.com/Cyberjamming/Domoticz-DaikinOnecta), [4](https://support.dobiss.com/books/nl-dobiss-nxt/page/daikin-integratie)), want de uitleg van Daikin zelf staat achter een pagina die niet te lezen was. Namen van knoppen kunnen dus iets anders zijn.
+
 ## Wat je ziet
 
 | Wel | Niet |
 |---|---|
-| Wat je stroom nu kost, het tarief per uur en de ring | Tips voor de boiler en het douchen. Daarvoor moet WattF de temperatuur van het water kennen |
+| Wat je stroom nu kost, het tarief per uur en de ring | Zonder gekoppelde boiler: tips voor de boiler en het douchen. Daarvoor moet WattF de temperatuur van het water kennen |
 | Wanneer er een piek komt en hoe lang die duurt | De vraag of de verwarming een halve graad warmer of koeler mag. Daarvoor is de temperatuur in huis nodig |
 | Of je beter kunt wachten met de was, de droger en de vaatwasser. WattF rekent met een gemiddeld verbruik | Zonder gekoppelde vaatwasser: het beste tijdstip als hij klaarstaat, en wat je bespaarde |
 | De schermen Prijzen en Instellingen | De agendabalk. Die heeft nog geen echte agenda |
