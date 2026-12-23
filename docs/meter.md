@@ -4,15 +4,15 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 ## Wat WattF wel en niet doet
 
-- WattF leest alleen de P1-meter. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter.
+- WattF leest alleen de P1-meter, en de vaatwasser als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter en kan de vaatwasser in deze stand niet starten.
 - Lezen gebeurt alleen zolang het scherm ergens open is. Twee minuten nadat het laatste scherm dicht is, stopt het vanzelf.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
 - Het scherm opent alleen op je Mac en op je eigen netwerk. Wie op je wifi zit, kan meekijken.
 
 ## Eén keer klaarzetten
 
-1. Installeer [Node.js](https://nodejs.org) voor macOS.
+1. Installeer [Node.js](https://nodejs.org) voor macOS. Heb je macOS 13.4 of ouder, neem dan versie 22. De nieuwste vraagt macOS 13.5. Versie 22 werkte op macOS 13.0.1.
 2. Download [WattF](https://github.com/95gmnmg668-creator/WattF/archive/refs/heads/main.zip) en dubbelklik op het bestand.
 3. Zet in de HomeWizard-app *Lokale API* aan: **Instellingen**, **Meters**, je P1-meter. Staat hij al aan, dan hoef je niets te doen.
 4. Zoek het IP-adres van de P1-meter op in je router. Bij een FRITZ!Box staat het op `fritz.box` onder **Thuisnetwerk**, **Netwerk**. De naam begint meestal met `p1meter`.
@@ -27,13 +27,26 @@ Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen 
 
 WattF als icoon op je beginscherm zetten staat in [de stappen voor een Mac](mac.md#als-app-op-je-iphone).
 
+## Je vaatwasser erbij
+
+Voor een Bosch-vaatwasser die al in de Home Connect-app staat. WattF kijkt alleen mee.
+
+1. Heb je nog geen *Client ID*, doe dan stap 1 tot en met 3 van [Bosch-vaatwasser koppelen](aansluiten.md#bosch-vaatwasser-koppelen).
+2. Draait WattF nog, druk dan in Terminal op Control en C.
+3. Typ `npm run meter -- vaatwasser` en druk op Enter. Vul de *Client ID* in.
+4. Open de link die WattF toont, vul de code in en log in met het account van je Home Connect-app.
+
+Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende keer is `npm run meter` genoeg. De gegevens van de vaatwasser komen via internet, van Bosch. WattF kijkt hooguit elke vier minuten.
+
+Het koppelen in deze stand is alleen met een nagebootste vaatwasser getest.
+
 ## Wat je ziet
 
 | Wel | Niet |
 |---|---|
 | Wat je stroom nu kost, het tarief per uur en de ring | Tips voor de boiler en het douchen. Daarvoor moet WattF de temperatuur van het water kennen |
 | Wanneer er een piek komt en hoe lang die duurt | De vraag of de verwarming een halve graad warmer of koeler mag. Daarvoor is de temperatuur in huis nodig |
-| Of je beter kunt wachten met de was, de droger en de vaatwasser. WattF rekent met een gemiddeld verbruik en leest deze apparaten niet uit | Het beste tijdstip voor een vaatwasser die klaarstaat, en wat je bespaarde. Daarvoor moet de vaatwasser gekoppeld zijn |
+| Of je beter kunt wachten met de was, de droger en de vaatwasser. WattF rekent met een gemiddeld verbruik | Zonder gekoppelde vaatwasser: het beste tijdstip als hij klaarstaat, en wat je bespaarde |
 | De schermen Prijzen en Instellingen | De agendabalk. Die heeft nog geen echte agenda |
 
 ## Bijwerken

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.ts';
 import type { Sources } from '../server/engine.ts';
-import { checkMeter, startMeter } from '../server/meter.ts';
+import { checkMeter, linkDishwasher, startMeter } from '../server/meter.ts';
 import { startFakeHome, type FakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
@@ -76,6 +76,25 @@ it('says to wait with the laundry during a peak, without reading any appliance',
   expect(plan.mood).toBe('wait');
   expect(plan.group.names).toContain('wasmachine');
   expect(home.requests.every((r) => r.device === 'p1')).toBe(true);
+});
+
+it('looks at the dishwasher once it is linked, and cannot start it', async () => {
+  const dir = folder(), link = home.config.devices.find((d) => d.kind === 'dishwasher')!.link!;
+  if (link.type !== 'homeconnect') throw new Error('unexpected fixture');
+  const asked: string[] = [], real = fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => { if (init?.body) asked.push(String(init.body as URLSearchParams)); return real(url, init); });
+  await linkDishwasher('voorbeeld', dir, link.base);
+  vi.unstubAllGlobals();
+  expect(asked[0]).toContain('Dishwasher-Monitor');
+  expect(asked[0]).not.toContain('Control');
+  const running = await startMeter(hostOf(home, 'p1'), { dir, sources: sources(false), dishwasher: { clientId: 'voorbeeld', base: link.base } });
+  stop = () => running.stop();
+  await running.engine.hub.poll(true);
+  const state = running.engine.state(), machine = state.devices.find((d) => d.id === 'dishwasher')!;
+  expect(machine).toMatchObject({ availability: 'live', report: { activity: 'on', door: 'closed' } });
+  expect(machine.control).toBeUndefined();
+  expect(home.requests.filter((r) => r.device !== 'p1' && r.device !== 'bosch')).toEqual([]);
+  expect(home.requests.filter((r) => r.method === 'PUT')).toEqual([]);
 });
 
 it('refuses another device and an address outside the home', async () => {
