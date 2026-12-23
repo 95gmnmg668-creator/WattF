@@ -1,5 +1,5 @@
 # ADR 0005: Hoe bedienen er later in komt
-Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser en als losse proef voor lampen. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
+Status: voorstel, voor issue #3. Gebouwd voor de vaatwasser en voor lampen. De vaatwasser staat standaard uit. Eén start op een echte machine is gelukt, de regel zelf is getest met een nagebootste machine
 
 Koppelingen kunnen alleen lezen: de interface `Adapter` heeft geen manier om te schrijven. Bedienen staat apart in `server/control`, zodat lezen nooit per ongeluk iets verandert.
 
@@ -22,10 +22,14 @@ Voorwaarden:
 - Annuleer je op de machine, dan blijft WattF eraf tot de knop opnieuw is ingedrukt.
 - De laatste 200 opdrachten staan in `data/commands.json`, de laatste ook op het scherm bij het apparaat.
 
-Er is geen startknop op het scherm, want aanmelden op de tablet bestaat nog niet.
+Er is voor de vaatwasser nog geen startknop op het scherm.
 
-## Lampen, nu alleen als proef
+## Lampen
 
-`npm run lampen` zet één lamp aan of uit nadat iemand die lamp heeft gekozen en *ja* heeft getypt. WattF schakelt nooit vanzelf een lamp en het scherm heeft er geen knop voor. Een lamp zonder verbinding krijgt geen opdracht. Elke opdracht gaat één keer weg en telt pas als gelukt wanneer de bridge de nieuwe stand meldt. Stappen: [lampen.md](../lampen.md).
+- Alleen als iemand het aanzet, met `npm run meter -- lampen` of `control` bij de lampen in `data/config.json`.
+- WattF schakelt nooit vanzelf een lamp. Er is altijd iemand die tikt, op een toestel dat de toegangscode heeft gehad. Op de computer waarop WattF draait is die code niet nodig, net als bij de rest van WattF.
+- Het scherm toont de zones en kamers uit de Hue-app, met per zone en kamer één knop en daarin de losse lampen. Brandt er in een groep iets, dan zet de knop alles uit. Anders zet hij alles aan.
+- Stekkers schakelt WattF niet, want daar kan van alles achter zitten. Zit er een stekker in een zone, dan schakelt WattF de lampen eromheen los.
+- Elke opdracht gaat één keer weg. De knop gaat pas om als de bridge de nieuwe stand meldt.
 
 Volgorde van klein naar groot risico: lampen, vaatwasser later starten, airco, boiler binnen vaste grenzen, omvormer als laatste.

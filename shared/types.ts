@@ -12,6 +12,12 @@ export interface Reading { value: number; quality: Quality }
 
 export interface Room { id: string; name: string; on: boolean; lamps: number; watts: number; since: number | null }
 
+/** One lamp that WattF may switch. */
+export interface Lamp { id: string; name: string; on: boolean; /** false when the bridge has lost it, for example because its wall switch is off. */ reachable: boolean }
+
+/** A zone or room as someone made it in the Hue app. A lamp can be in several zones. */
+export interface LampGroup { id: string; name: string; type: 'zone' | 'room'; /** Ids of the lamps. */ lamps: string[] }
+
 /** What an adapter may report about one device. Unknown values are left out, never zero. */
 export interface Report {
   activity?: Activity;
@@ -34,6 +40,9 @@ export interface Report {
   /** When a delayed start begins. */
   startsAt?: number;
   rooms?: Room[];
+  /** Only when WattF may switch them. */
+  lamps?: Lamp[];
+  groups?: LampGroup[];
 }
 
 export interface Device {
@@ -72,7 +81,7 @@ export type CommandStatus = 'requested' | 'sent' | 'confirmed' | 'failed' | 'exp
 export interface Command {
   id: string;
   device: string;
-  /** Which lamp, for a device with several. */
+  /** Which lamp or group of lamps, for a device with several. */
   part?: string;
   action: 'start' | 'on' | 'off';
   /** When it has to happen. */

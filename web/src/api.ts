@@ -50,6 +50,8 @@ export function useWattf() {
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
     refresh: () => void run('/api/state'),
     learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
+    /** Resolves once WattF knows whether it worked. */
+    lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }

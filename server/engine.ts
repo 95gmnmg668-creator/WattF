@@ -13,6 +13,7 @@ import { answer, type Order, type Previous, type Reply } from '../shared/voice/a
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { Moment } from './control/dishwasher.ts';
+import type { HueLamps } from './control/hue.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Hub } from './hub.ts';
 import { LEARNABLE, type Recogniser } from './recogniser.ts';
@@ -59,6 +60,8 @@ export class Engine {
   /** What someone switched in the imagined household, until the next morning. */
   private orders: (Order & { from: number; until: number })[] = [];
   private savings: Savings;
+  /** Lamps that someone may switch on the screen, by device. Empty unless someone turned that on. */
+  readonly lamps = new Map<string, HueLamps>();
   private operated = new Set<string>();
   private commands: CommandLog | null = null;
   /** The dishwasher tip that is on the screen: what starting would have cost when it first appeared, and what it costs now. */

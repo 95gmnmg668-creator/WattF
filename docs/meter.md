@@ -4,8 +4,8 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 ## Wat WattF wel en niet doet
 
-- WattF leest alleen de P1-meter, en de vaatwasser als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter en kan de vaatwasser in deze stand niet starten.
+- WattF leest alleen de P1-meter, en de vaatwasser en je lampen als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter en kan de vaatwasser in deze stand niet starten. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt.
 - Lezen gebeurt alleen zolang het scherm ergens open is. Twee minuten nadat het laatste scherm dicht is, stopt het vanzelf. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt door tot hij klaar is.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
 - Het scherm opent alleen op je Mac en op je eigen netwerk. Een ander toestel moet eerst één keer een code invullen.

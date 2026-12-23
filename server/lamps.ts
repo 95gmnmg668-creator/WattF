@@ -7,8 +7,9 @@ import { z } from 'zod';
 import { baseUrl, isHome, localJson } from './adapters/http.ts';
 import { DATA_DIR } from './config.ts';
 import { pairHue } from './connect.ts';
-import { HueLamps, type Lamp } from './control/hue.ts';
+import { HueLamps } from './control/hue.ts';
 import { CommandLog } from './control/log.ts';
+import type { Lamp } from '../shared/types.ts';
 import { problemIn } from './problem.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
@@ -23,7 +24,7 @@ export async function checkBridge(host: string) {
   if (!about.success) throw new Error('op dit adres zit geen Hue Bridge');
 }
 
-interface Talk { ask: (question: string) => Promise<string>; say: (line: string) => void }
+export interface Talk { ask: (question: string) => Promise<string>; say: (line: string) => void }
 
 /** By number or by name. A name that several lamps have picks none of them. */
 function pick(list: Lamp[], answer: string): Lamp | undefined {
@@ -31,20 +32,29 @@ function pick(list: Lamp[], answer: string): Lamp | undefined {
   return named.length ? (named.length === 1 ? named[0] : undefined) : /^\d+$/.test(answer) ? list[Number(answer) - 1] : undefined;
 }
 
+/** The bridge that someone linked before, or null. */
+export function knownBridge(dir: string) {
+  const found = savedSchema.safeParse(readJson(join(dir, 'bridge.json')));
+  return found.success ? found.data : null;
+}
+
+/** Asks for the address and the button, unless this bridge was linked before. Changes no lamp. */
+export async function linkBridge(dir: string, { ask, say }: Talk, pair = pairHue) {
+  const known = knownBridge(dir);
+  if (known) { await checkBridge(known.host); return known; }
+  const host = await ask('IP-adres van je Hue Bridge: ');
+  await checkBridge(host);
+  const bridge = { host, key: await pair(host) };
+  writeSafely(join(dir, 'bridge.json'), JSON.stringify(bridge));
+  say('Gekoppeld. Er is nog geen lamp veranderd.');
+  return bridge;
+}
+
 /** One lamp to the other state and back. Returns whether both worked. */
 export async function tryLamp(dir: string, { ask, say }: Talk, pair = pairHue): Promise<boolean> {
-  const file = join(dir, 'bridge.json'), found = savedSchema.safeParse(readJson(file));
-  let bridge = found.success ? found.data : null;
-  if (!bridge) {
-    const host = await ask('IP-adres van je Hue Bridge: ');
-    await checkBridge(host);
-    bridge = { host, key: await pair(host) };
-    writeSafely(file, JSON.stringify(bridge));
-    say('Gekoppeld. Er is nog geen lamp veranderd.');
-  } else await checkBridge(bridge.host);
-
+  const bridge = await linkBridge(dir, { ask, say }, pair);
   const lamps = new HueLamps({ ...bridge, log: new CommandLog(dir) });
-  const list = (await lamps.list()).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  const list = (await lamps.read()).lamps;
   list.forEach((l, i) => say(`${String(i + 1).padStart(2)}. ${l.name}: ${l.reachable ? (l.on ? 'aan' : 'uit') : 'geen verbinding'}`));
   let lamp: Lamp | undefined;
   while (!lamp) {

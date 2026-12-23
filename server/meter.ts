@@ -1,6 +1,7 @@
 // Shows your own use from the HomeWizard P1 meter, and touches nothing else in the home unless someone links the dishwasher.
 //   npm run meter
 //   npm run meter -- vaatwasser   also look at the Bosch dishwasher
+//   npm run meter -- lampen       also switch Philips Hue lamps, by tapping on the screen
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import { createApp } from './app.ts';
 import { DATA_DIR, parseConfig } from './config.ts';
 import { pairHomeConnect } from './connect.ts';
 import type { Sources } from './engine.ts';
+import { knownBridge, linkBridge } from './lamps.ts';
 import { codeLines, serve } from './serve.ts';
 import { startWattf } from './setup.ts';
 import { fileTokens, readJson, writeSafely } from './tokens.ts';
@@ -30,7 +32,7 @@ export async function checkMeter(host: string) {
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }];
 
 /** What data/meter/meter.json holds. The login itself is in data/meter/tokens.json. */
-const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional() });
+const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string() }).optional(), lamps: z.boolean().optional() });
 
 /** Logs in at Home Connect and reads the dishwasher once. Asks only the right to look, so WattF cannot start it with this login. */
 export async function linkDishwasher(clientId: string, dir: string, base?: string) {
@@ -41,27 +43,27 @@ export async function linkDishwasher(clientId: string, dir: string, base?: strin
 
 const dishwasherLink = (clientId: string, base = 'https://api.home-connect.com') => ({ type: 'homeconnect' as const, clientId, appliance: 'Dishwasher', base, control: false });
 
-interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string } }
+interface MeterOptions { dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string }; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null }
 
 /** WattF with the P1 meter, and the dishwasher if someone linked it. A data/config.json with other devices is not used. */
-export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher }: MeterOptions = {}) {
+export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, bridge }: MeterOptions = {}) {
   let seen = -Infinity;
   const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base) } : d));
-  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household] });
+  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : [])] });
   const running = await startWattf({ dir, sources, only, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dir = join(DATA_DIR, 'meter'), file = join(dir, 'meter.json'), found = savedSchema.safeParse(readJson(file)), saved = found.success ? found.data : null;
-  const [given] = process.argv.slice(2), linking = given === 'vaatwasser';
+  const [given] = process.argv.slice(2), linking = given === 'vaatwasser', addLamps = given === 'lampen', home = join(DATA_DIR, 'lampen');
   const ask = async (question: string) => {
     const terminal = createInterface({ input: process.stdin, output: process.stdout });
     const answer = (await terminal.question(question)).trim();
     terminal.close();
     return answer;
   };
-  const host = (!linking && given) || saved?.host || await ask('IP-adres van je P1-meter: ');
+  const host = (!linking && !addLamps && given) || saved?.host || await ask('IP-adres van je P1-meter: ');
   try {
     await checkMeter(host);
   } catch (e) {
@@ -83,11 +85,23 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
   }
-  writeSafely(file, JSON.stringify({ host, dishwasher }));
-  const running = await startMeter(host, { dishwasher });
+  let bridge = saved?.lamps ? knownBridge(home) : null;
+  if (addLamps) {
+    try {
+      bridge = await linkBridge(home, { ask, say: console.log });
+      console.log('Gelukt. Je zet lampen aan en uit bij Apparaten, Verlichting. WattF doet dat nooit vanzelf.');
+    } catch (e) {
+      console.error(`De lampen koppelen lukt niet, er is geen lamp veranderd: ${e instanceof z.ZodError ? 'de bridge gaf een onverwacht antwoord' : e instanceof Error ? e.message : String(e)}`);
+      console.error('Zonder lampen verder? Typ npm run meter.');
+      process.exit(1);
+    }
+  }
+  writeSafely(file, JSON.stringify({ host, dishwasher, lamps: !!bridge }));
+  const running = await startMeter(host, { dishwasher, bridge });
+  const alsoReads = [dishwasher && 'je vaatwasser via Home Connect op internet', bridge && 'je lampen'].filter((s) => !!s).join(' en ');
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
-    dishwasher ? 'WattF leest alleen je P1-meter en, via Home Connect op internet, je vaatwasser. Het start niets en leest alleen zolang het scherm ergens open is of je een apparaat opneemt.'
-      : 'WattF leest alleen je P1-meter, en alleen zolang het scherm ergens open is of je een apparaat opneemt. Prijzen en weer komen van internet.',
+    `WattF leest alleen je P1-meter${alsoReads && `, en ook ${alsoReads}`}. Dat gebeurt alleen zolang het scherm ergens open is of je een apparaat opneemt. Prijzen en weer komen van internet.`,
+    bridge ? 'Een lamp gaat alleen aan of uit als iemand op het scherm tikt. Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'
   ], () => running.stop());
