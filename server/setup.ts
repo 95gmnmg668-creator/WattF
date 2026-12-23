@@ -3,6 +3,7 @@ import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
+import { BoostRunner } from './control/boost.ts';
 import { StartButton } from './control/button.ts';
 import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
@@ -25,7 +26,7 @@ import { fileTokens, type TokenStore } from './tokens.ts';
 import type { VersionWatch } from './version.ts';
 
 /** Operates only what someone turned on, in data/config.json or in the settings, so by default nothing. */
-function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenStore, log: CommandLog) {
+function allowControl(dir: string, config: Config, engine: Engine, hub: Hub, tokens: TokenStore, log: CommandLog) {
   const allowed = config.devices.flatMap((d) => (d.kind === 'dishwasher' && d.link?.type === 'homeconnect' && d.link.control ? [{ id: d.id, link: d.link, hours: d.run?.hours }] : []));
   // nothing ever calls these by itself: only a tap on the screen does
   for (const { id, link } of config.devices) if (link?.type === 'hue' && link.control) engine.lamps.set(id, new HueLamps({ host: link.host, key: link.key, log, device: id }));
@@ -34,6 +35,12 @@ function allowControl(config: Config, engine: Engine, hub: Hub, tokens: TokenSto
   }));
   // these wait for the setting on the screen, which is off by default
   for (const { id, link } of config.devices) if (link?.type === 'onecta') engine.climate.set(id, new OnectaControl({ device: id, part: link.part, gateway: link.gateway, link, tokens, log, looked: () => hub.refresh(id) }));
+  // the one thing that WattF does later than the tap itself, and only for the moment that someone chose
+  const boiler = config.devices.find((d) => d.kind === 'boiler' && d.link?.type === 'onecta'), control = boiler && engine.climate.get(boiler.id);
+  if (control) engine.boost = new BoostRunner({
+    dir, control, log, allowed: () => engine.settings.current.operateDaikin, clock: () => engine.now(),
+    done: (b) => { if (b.outcome === 'done' && b.asked) engine.earned('boiler', b.gain); }
+  });
   for (const { id, link } of config.devices) if (link?.type === 'webos' && link.control) engine.tvs.set(id, new Television({ ...link, device: id, tokens, log }));
   engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {
@@ -70,7 +77,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
     sync();
     engine.background = (now) => ({ missed: readings.missedToday(now), mac: mac.possible, awake: mac.on });
   }
-  if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
+  if (!demo) allowControl(dir, config, engine, hub, tokens, new CommandLog(dir));
   if (version) { engine.version = () => version.current; version.start(); }
   await engine.start();
   // a recording that someone started goes on when the phone locks

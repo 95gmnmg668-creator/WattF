@@ -79,10 +79,10 @@ export async function knownAircos(boiler: Boiler, dir: string, before: Airco[] =
   }
 }
 
-interface MeterOptions { /** Names of appliances that someone added. */ extra?: string[]; dir?: string; sources?: Sources; now?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null; /** LG televisions. */ tvs?: Tv[]; version?: VersionWatch }
+interface MeterOptions { /** Names of appliances that someone added. */ extra?: string[]; dir?: string; sources?: Sources; now?: () => number; /** The time for prices and plans, for tests. */ clock?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null; /** LG televisions. */ tvs?: Tv[]; version?: VersionWatch }
 
 /** WattF with the P1 meter, and the dishwasher, the boiler, the lamps and the televisions if someone linked them. A data/config.json with other devices is not used. */
-export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, dishwasher, boiler, aircos = [], bridge, extra = [], tvs = [], version }: MeterOptions = {}) {
+export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, clock, dishwasher, boiler, aircos = [], bridge, extra = [], tvs = [], version }: MeterOptions = {}) {
   let seen = -Infinity;
   const household = HOUSEHOLD.map((d) => (dishwasher && d.kind === 'dishwasher' ? { ...d, link: dishwasherLink(dishwasher.clientId, dishwasher.base, dishwasher.button) } : d));
   const { litres, ...login } = boiler ?? {}, onecta = { type: 'onecta', ...login };
@@ -91,7 +91,7 @@ export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), 
     ...aircos.map(({ gateway, name }, i) => ({ id: `airco-${gateway.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`, kind: 'airco', name: /airco/i.test(name) ? name : `Airco ${name || i + 1}`, link: { ...onecta, part: 'airco', gateway } }))] : [];
   const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...extra.flatMap((name) => ownAppliance(name) ?? []), ...tank, ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : []),
     ...tvs.map(({ name, ...link }, i) => ({ id: `tv-${i + 1}`, kind: 'tv', name, link: { type: 'webos', ...link } }))] });
-  const running = await startWattf({ dir, sources, only, version, awake: () => now() - seen < ASLEEP_AFTER });
+  const running = await startWattf({ dir, sources, clock, only, version, awake: () => now() - seen < ASLEEP_AFTER });
   return { ...running, asked: () => { seen = now(); } };
 }
 
@@ -183,7 +183,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ...(bridge ? ['Een lamp gaat alleen aan of uit als iemand op het scherm tikt.'] : []),
     ...(dishwasher?.button ? ['De vaatwasser start alleen als iemand dat op het scherm bevestigt.'] : []),
     ...(tvs.some((t) => t.control) ? ['Een tv gaat alleen uit als iemand op het scherm tikt.'] : []),
-    ...(boiler ? [running.engine.settings.current.operateDaikin ? 'Je Daikin-apparaten verandert WattF alleen als iemand op het scherm tikt. Uitzetten kan bij Instellingen.' : 'Je Daikin-apparaten bedienen staat uit. Aanzetten kan bij Instellingen.'] : []),
+    ...(boiler ? [running.engine.settings.current.operateDaikin ? 'Je Daikin-apparaten verandert WattF alleen als iemand op het scherm tikt, of op een moment dat iemand daar voor de boiler koos. Uitzetten kan bij Instellingen.' : 'Je Daikin-apparaten bedienen staat uit. Aanzetten kan bij Instellingen.'] : []),
     bridge || boiler || dishwasher?.button || tvs.some((t) => t.control) ? 'Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'

@@ -113,13 +113,26 @@ Dit staat uit. Zet het aan bij **Instellingen**, onder **Daikin bedienen**. Bij 
 
 Laat Daikin minder toe, dan gelden de grenzen van Daikin.
 
-- Er verandert alleen iets als iemand tikt, op een toestel met de code of op de computer zelf. WattF doet het nooit vanzelf.
+- Er verandert alleen iets als iemand tikt, op een toestel met de code of op de computer zelf. WattF doet het nooit vanzelf. De boiler [extra verwarmen](#de-boiler-extra-verwarmen) kan ook later, op een moment waar iemand voor koos.
 - WattF zet de verwarming en het warme water nooit uit. Een airco die offline is, kun je niet bedienen.
 - Kiest iemand een temperatuur, dan verandert er pas iets na een tik op **Zet op**.
 - WattF kijkt vlak voor elke opdracht hoe het apparaat staat, en daarna tot drie keer of het is gelukt. Dat kan anderhalve minuut duren. Zolang Daikin het niet bevestigt, blijft de oude stand staan. Lukt het niet, dan staat dat er.
 - Een opdracht kost Daikin hooguit vijf verzoeken.
 
-Bedienen is alleen met een nagebootste Daikin getest.
+Een airco is zo met een echt apparaat bediend. De rest is alleen met een nagebootste Daikin getest.
+
+### De boiler extra verwarmen
+
+Bij Apparaten, Boiler staat **Extra verwarmen**. Kies nu of een uur in de komende dag. 's Avonds kan WattF er ook zelf om vragen, voor de nacht erna. Dat doet het alleen als het naar schatting minstens € 0,10 scheelt. Zonder ja gebeurt er niets.
+
+- WattF zet de boiler dan een tijdje op 55 °C, wacht tot het water warm is en zet hem terug op wat hij was. Het gebruikt niet de stand Krachtig van Daikin, want die verwarmt met het elektrische element.
+- Is het buiten kouder dan 5 °C, dan stopt WattF bij 50 °C. Daarboven kan bij kou het element gaan helpen. Die 5 graden zijn een keuze, Daikin noemt geen getal.
+- Staat de boiler al op 55 °C of hoger, dan kan dit niet.
+- De warmtepomp begint pas als het water ver genoeg onder de 55 °C zit. Hoe ver, stelt de installateur in. Begint hij na een uur nog niet, dan zet WattF de boiler terug en staat dat er.
+- WattF moet op dat moment aanstaan en je computer moet wakker zijn. Is dat binnen een half uur weer zo, dan begint het alsnog. Anders slaat WattF het over en staat dat op het scherm.
+- Slaapt je computer juist tijdens het verwarmen, dan blijft de boiler op 55 °C tot hij weer wakker is. Terugzetten is dan het eerste wat WattF doet.
+- De besparing is een schatting. WattF rekent met de echte tarieven, het verlies van het vat en een warmtepomp die bij kou minder zuinig is, maar met een gemiddeld gebruik van warm water.
+- Het kost Daikin tot ongeveer vijftig verzoeken. Zijn er minder dan zestig over, dan begint WattF er niet aan.
 
 ## Je LG-tv's erbij
 

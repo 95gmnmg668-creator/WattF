@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { moodOf } from '../../shared/dishes.ts';
-import { ago, at, capital, clock, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
+import { ago, at, capital, clock, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Outside } from '../../shared/outside.ts';
 import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
+import type { BoostTap } from './api.ts';
 import { Ask } from './Ask.tsx';
+import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import { Face } from './Face.tsx';
 import { praise, usePraise } from './praise.ts';
@@ -69,7 +71,16 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
   };
 }
 
-export function Now({ state, seen, see, answer, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
+/** The question about heating the water tonight, what was agreed, or that it did not work. */
+function boostText({ boost, now }: State): { title: string; text: string } | null {
+  if (!boost) return null;
+  const { question, current, sleeps } = boost, mac = sleeps ? ' Je Mac moet dan wakker zijn.' : '';
+  if (question) return { title: `Mag de boiler ${at(question.at, now)} extra verwarmen?`, text: `Dat scheelt naar schatting ${euro(question.gain)}. ${question.why && `${question.why} `}Zonder ja gebeurt er niets.${mac}` };
+  if (current?.state === 'planned') return { title: `De boiler verwarmt ${at(current.at, now)} extra.`, text: `Tot ${degrees(current.aim)}.${mac}` };
+  return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
+}
+
+export function Now({ state, seen, see, answer, boost, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
@@ -82,15 +93,17 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
   const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
   const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating ? ['heating' as const] : [])];
   const usual = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
+  // the question about tonight has to be answered this evening, so it goes before the other tips
+  const water = boostText(state), asked = state.boost?.question, planned = state.boost?.current?.state === 'planned' ? state.boost.current : null, over = state.boost?.current?.state === 'ended' ? state.boost.current : null;
   // what cannot wait goes first
-  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...usual, ...sky.filter((t) => !first.includes(t))];
+  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...(water && !planned ? ['boost' as const] : []), ...usual, ...(water && planned ? ['boost' as const] : []), ...sky.filter((t) => !first.includes(t))];
   const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
   // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
   const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || praised || state.agenda.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
   const wink = !busy && enjoyed !== today ? remark : null;
-  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now);
+  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now), extra = shown === 'boost' ? water : null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
-  const rows = cloud ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+  const rows = cloud || extra ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
     : fresh && price != null ? [{ label: 'Nu', cost: fresh.now, price }, { label: capital(moment(fresh.at, now)), cost: fresh.later, price: plan.ring.find((s) => s.start <= fresh.at && s.end > fresh.at)?.price ?? price }]
     : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
@@ -106,9 +119,18 @@ export function Now({ state, seen, see, answer, dishes, refresh }: { state: Stat
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>
-        <h1>{cloud ? cloud.title : words ? words.title : fresh ? 'Dit is een goed moment om te douchen.' : !tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
+        <h1>{cloud ? cloud.title : extra ? extra.title : words ? words.title : fresh ? 'Dit is een goed moment om te douchen.' : !tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
         {tip && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. {tip.id === 'boiler' ? 'Tot dan heb je naar schatting genoeg warm water.' : 'Nu mag ook.'}</p>}
         {cloud && <p className="gain">{cloud.text}</p>}
+        {extra && <p className="gain">{extra.text}</p>}
+        {extra && asked && (
+          <div className="answer">
+            <button type="button" onClick={() => void boost({ id: asked.id, yes: true })}>Ja</button>
+            <button type="button" onClick={() => void boost({ id: asked.id, yes: false })}>Nee</button>
+          </div>
+        )}
+        {extra && over && <div className="answer"><button type="button" onClick={() => void boost({ stop: over.id })}>Oké</button></div>}
+        {extra && planned && <div className="answer"><button type="button" onClick={() => void boost({ stop: planned.id })}>Toch niet</button></div>}
         {fresh && <p className="gain">{capital(at(fresh.at, now))} kost dat ongeveer {euro(cents(fresh.later) - cents(fresh.now))} meer.</p>}
         {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.answer ? 'Je hebt ja gezegd.' : warmth.asks && 'Zonder ja verandert er niets.'}</p>}
         {warmth?.asks && (

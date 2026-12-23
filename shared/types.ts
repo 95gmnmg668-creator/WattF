@@ -270,6 +270,41 @@ export interface HeatingTip {
   answer: 'yes' | null;
 }
 
+/** An hour at which the boiler can heat once more. `gain` is what that saves until the last known price, below zero when it costs more. */
+export interface BoostOption { at: number; /** How warm the water gets. */ aim: number; gain: number; /** false when the water is probably still too warm for the heat pump to start. */ starts: boolean }
+
+/** Asked in the evening, when heating the water at night saves enough. Without a yes nothing happens. */
+export interface BoostQuestion { id: string; at: number; aim: number; gain: number; /** The weather behind it, or an empty text. */ why: string }
+
+/** Heating the water once, at a moment that someone chose or agreed to. */
+export interface Boost {
+  id: string;
+  at: number;
+  aim: number;
+  gain: number;
+  /** WattF proposed it, instead of someone choosing the moment. */
+  asked: boolean;
+  /** `ending`: the boiler still has to go back to the temperature of before. */
+  state: 'planned' | 'heating' | 'ending' | 'ended';
+  outcome?: 'done' | 'stopped' | 'missed' | 'failed';
+  /** Why it went differently, in words for a person. */
+  reason?: string;
+  /** What the boiler was set to, and goes back to. */
+  before?: number;
+  started?: number;
+  /** How warm the water was at the start. */
+  water?: number;
+  command?: string;
+  ended?: number;
+  /** Someone stopped it, and that is on its way. Not kept. */
+  stopping?: boolean;
+  /** Going back has failed at least once. */
+  stuck?: boolean;
+}
+
+/** null in State when WattF may not operate the boiler. */
+export interface BoostState { current: Boost | null; question: BoostQuestion | null; options: BoostOption[]; /** The computer may be asleep at the chosen moment. */ sleeps: boolean }
+
 export interface Advice {
   id: string;
   name: string;
@@ -376,6 +411,7 @@ export interface State {
   /** What the family calendar says about the coming hours. Only the imagined home has one. */
   agenda: Reminder[];
   heating: HeatingTip | null;
+  boost: BoostState | null;
   finish: Finish | null;
   devices: Device[];
   /** Watts through the meter: from the grid is positive, back to the grid negative. */
