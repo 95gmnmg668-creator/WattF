@@ -4,7 +4,7 @@ import { isIP } from 'node:net';
 
 const LARGEST = 5_000_000;
 
-export interface LocalRequest { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown; /** Milliseconds for the whole answer. */ timeout?: number }
+export interface LocalRequest { method?: 'GET' | 'POST' | 'PUT'; headers?: Record<string, string>; body?: unknown; /** Milliseconds for the whole answer. */ timeout?: number }
 
 /** Builds a base URL from "192.168.x.y" or a complete URL. */
 export const baseUrl = (host: string, scheme: 'http' | 'https') => (/^https?:\/\//.test(host) ? host.replace(/\/$/, '') : `${scheme}://${host}`);

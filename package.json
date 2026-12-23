@@ -10,6 +10,7 @@
   "scripts": {
     "start": "vite build --logLevel warn && node server/main.ts",
     "meter": "vite build --logLevel warn && node server/meter.ts",
+    "lampen": "node server/lamps.ts",
     "dev": "node server/dev.ts",
     "connect": "node server/connect.ts",
     "preview": "node preview/record.ts && node preview/live.ts && vite build --config preview/vite.config.ts --logLevel warn",

@@ -1,0 +1,32 @@
+# Proef: een lamp aan en uit
+
+Hiermee kijk je of WattF je lampen van Philips Hue kan schakelen. Jij kiest de lamp, en er verandert pas iets als je *ja* typt.
+
+## Wat WattF wel en niet doet
+
+- WattF praat alleen met de Hue Bridge op het adres dat jij invult.
+- Het leest de namen en standen van al je lampen, en schakelt alleen de lamp die jij kiest. Eerst naar de andere stand, daarna terug.
+- De sleutel, het adres en een lijst met opdrachten blijven op je Mac, in de map `data/lampen`.
+- Alleen getest met een nagebootste bridge.
+
+## Stappen
+
+1. Zoek het IP-adres van de bridge op in de Hue-app bij de instellingen van je bridge, of in je router.
+2. Open **Terminal**, ga naar de map van WattF en typ `npm run lampen`. WattF zelf mag intussen blijven draaien in een ander venster.
+3. Vul het adres in.
+4. Druk op de ronde knop van de bridge als WattF erom vraagt. Je hebt daar een minuut voor.
+5. Kies het nummer van een lamp en typ `ja`. Kijk of de lamp verandert.
+6. Typ nog een keer `ja`, dan gaat de lamp terug.
+
+Druk je bij een vraag alleen op Enter, dan stopt de proef.
+
+## Als het niet lukt
+
+| Wat je ziet | Wat je doet |
+|---|---|
+| `op dit adres zit geen Hue Bridge` | Kijk het adres na |
+| `geen antwoord op dit adres` | Kijk het adres na, en of je Mac op hetzelfde netwerk zit. Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, kies dan **Sta toe** |
+| `de knop is niet op tijd ingedrukt` | Begin opnieuw en druk binnen een minuut |
+| `geen verbinding` achter een lamp | De schakelaar van die lamp staat waarschijnlijk uit |
+
+Wil je de koppeling weg, gooi dan de map `data/lampen` weg.
