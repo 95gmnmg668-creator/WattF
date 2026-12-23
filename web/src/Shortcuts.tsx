@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
 import { aircoMode, chosen, spot, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock, list } from '../../shared/format.ts';
-import type { Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
+import type { AircoMode, Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
 import { asks } from './Climate.tsx';
 import { look } from './Downstairs.tsx';
@@ -18,6 +18,9 @@ const ICONS: Record<Shortcut['kind'], string> = {
 };
 /** Short enough to stand inside the circle. */
 const MODES: Record<NonNullable<Report['mode']>, string> = { heating: 'warm', cooling: 'koel', auto: 'auto', dry: 'droog', fanOnly: 'lucht' };
+
+/** For the days that do not follow the season. */
+const SWAPS: [AircoMode, string][] = [['heating', 'Verwarmen'], ['cooling', 'Koelen']];
 
 /** How long the question of the dishwasher stands. After that the first tap counts as a first tap again. */
 const ARMED = 10_000;
@@ -77,12 +80,22 @@ function LampsCircle({ of: { device, kind, name }, state, set, open, more, show 
   return <><Circle kind={kind} label={name} on={wish ?? lit > 0} busy={wish != null} able={able && device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
 }
 
-function AircoCircle({ of: { device, kind, name }, state, several, set }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
-  const [tapped, setTapped] = useState<boolean | null>(null), { report: { activity, mode }, control } = device;
-  const pending = asks(control!.last, state.now), wish = tapped ?? (pending && pending.action !== 'set' ? pending.action === 'on' : null), on = wish ?? activity === 'on', turns = aircoMode(state.settings, state.now), does = mode ?? (on ? turns : undefined);
-  const tap = async () => { const to = !on; setTapped(to); await set(device.id, to ? { on: true, mode: turns } : { on: false }); setTapped(null); };
+function AircoCircle({ of: { device, kind, name }, state, several, set, more, show }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
+  const [tapped, setTapped] = useState<boolean | null>(null), { report: { activity, mode }, control } = device, turns = aircoMode(state.settings, state.now), [asked, setAsked] = useState<AircoMode | null>(null);
+  const pending = asks(control!.last, state.now), wish = tapped ?? (pending && pending.action !== 'set' ? pending.action === 'on' : null), on = wish ?? activity === 'on', busy = wish != null || !!pending;
+  const does = (wish && asked) || mode || (on ? turns : undefined), able = device.availability === 'live' && (activity === 'on' || activity === 'off');
+  const ask = async (to: AircoMode | null) => { setTapped(to != null); setAsked(to); show(false); await set(device.id, to ? { on: true, mode: to } : { on: false }); setTapped(null); };
   const word = on && does ? MODES[does] : undefined;
-  return <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={wish != null || !!pending} able={device.availability === 'live' && (activity === 'on' || activity === 'off')} word={several ? spot(name) : word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void tap()} />;
+  return (
+    <>
+      <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={busy} able={able} word={several ? spot(name) : word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void ask(on ? null : turns)} hold={() => show(!more)} />
+      {more && (
+        <div className="more" role="group" aria-label={`Stand van ${name}`}>
+          {SWAPS.map(([to, label]) => { const now = on && does === to; return <button key={to} type="button" aria-pressed={now} disabled={busy || !able} data-state={now ? (to === 'heating' ? 'warm' : 'cool') : undefined} onClick={() => { if (now) show(false); else void ask(to); }}>{label}</button>; })}
+        </div>
+      )}
+    </>
+  );
 }
 
 /** Two taps start Auto with extra dry. The first one asks the machine whether that is possible, and starts nothing. After a long press the other programs stand there, and those take two taps as well. */

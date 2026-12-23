@@ -54,6 +54,11 @@ describe('operating through Daikin', () => {
       { path: `${AIRCO}/onOffMode`, body: { value: 'off' } }, { path: `${AIRCO}/onOffMode`, body: { value: 'on' } }
     ]);
   });
+  it('goes from cooling to heating while it stays on', async () => {
+    Object.assign(daikin.airco, { on: true, mode: 'cooling' });
+    expect((await ask('airco', { on: true, mode: 'heating' })).status).toBe('confirmed');
+    expect(daikin.writes).toEqual([{ path: `${AIRCO}/operationMode`, body: { value: 'heating' } }]);
+  });
   it('never turns on when heating or cooling could not be chosen', async () => {
     daikin.airco.mode = 'cooling';
     for (const how of [403, 500, 'lose answer', 'ignore'] as const) {

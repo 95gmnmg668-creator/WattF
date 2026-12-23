@@ -28,7 +28,7 @@ Naast de lampen kunnen er knopjes staan voor de vaatwasser en een airco, hooguit
 
 - **Lampen beneden**: houd je hem langer ingedrukt, dan verschijnen je andere zones en kamers, elk met één tik aan of uit.
 - **Vaatwasser**: de eerste tik kijkt of hij kan starten en zegt anders wat er mist. Pas de tweede tik start, altijd op Auto met Extra droog. Tik je binnen tien seconden niet nog eens, dan gebeurt er niets. Houd je hem langer ingedrukt, dan zie je de andere programma's. Ook die starten pas na twee tikken, met Extra droog als het programma dat heeft. Loopt hij, dan staat de resterende tijd in het knopje en opent een tik het apparaat.
-- **Airco**: aan en uit. Per airco kies je of zijn knopje er altijd staat, alleen in de zomer (mei tot en met september) of nooit. Een airco boven staat er vanzelf alleen in de zomer. Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Bij **Instellingen**, **Airco aanzetten**, kies je een vaste stand. Dit knopje is er alleen als **Daikin bedienen** aanstaat.
+- **Airco**: aan en uit. Per airco kies je of zijn knopje er altijd staat, alleen in de zomer (mei tot en met september) of nooit. Een airco boven staat er vanzelf alleen in de zomer. Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Bij **Instellingen**, **Airco aanzetten**, kies je een vaste stand. Wil je een keer iets anders, houd het knopje dan langer ingedrukt en kies **Verwarmen** of **Koelen**. Dit knopje is er alleen als **Daikin bedienen** aanstaat.
 
 WattF schakelt nooit vanzelf. Slimme stekkers staan er niet bij, want WattF weet niet wat erachter zit. De volgende keer is `npm run meter` genoeg. De bridge wordt alleen gelezen zolang het scherm ergens open is.
 

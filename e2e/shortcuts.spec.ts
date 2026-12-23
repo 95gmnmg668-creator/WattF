@@ -76,6 +76,20 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(airco).toHaveAttribute('aria-busy', 'false', { timeout: 25_000 });
       await expect(airco).toContainText('koel');
       expect(daikin.writes.map((w) => w.body)).toEqual([{ value: 'cooling' }, { value: 'on' }]);
+      // a day that does not follow the season: a long press swaps, and the airco stays on
+      const swap = row.getByRole('group', { name: 'Stand van Airco Woonkamer' });
+      await airco.hover();
+      await page.mouse.down();
+      await page.waitForTimeout(700);
+      await page.mouse.up();
+      await expect(swap.getByRole('button', { name: 'Koelen' })).toHaveAttribute('aria-pressed', 'true');
+      expect(daikin.writes).toHaveLength(2);
+      await shot('meer-airco');
+      await swap.getByRole('button', { name: 'Verwarmen' }).click();
+      await expect(airco).toContainText('warm', { timeout: 500 });
+      await expect(airco).toHaveAttribute('aria-busy', 'false', { timeout: 25_000 });
+      await expect(airco).toContainText('warm');
+      expect(daikin.writes.slice(2).map((w) => w.body)).toEqual([{ value: 'heating' }]);
 
       // the first tap only asks, and says what is missing
       machine.allowed = false;
