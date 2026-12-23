@@ -325,8 +325,8 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook: this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
-      // with sun to spare there is something better to say
       agenda: this.demo ? reminders(exampleAgenda(now), PEOPLE, now) : [],
+      // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
@@ -385,7 +385,7 @@ export class Engine {
   }
 
   private saved(now: number, devices: Device[]): Saved | null {
-    if (!devices.some((d) => d.kind === 'dishwasher')) return null;
+    if (!devices.some((d) => d.kind === 'dishwasher' && d.availability !== 'unlinked')) return null;
     const first = startOfDay(now, 1 - Number(localDate(now).slice(8))), today = this.savings.between(startOfDay(now), now), earlier = this.demo && this.imagine(now, first);
     return { today, month: this.savings.between(first, now) + (earlier?.month ?? 0), since: earlier?.since ?? Math.max(first, startOfDay(this.savings.since)) };
   }

@@ -40,7 +40,9 @@ it('contacts the P1 meter only, and only to read', async () => {
   expect(home.requests.length).toBeGreaterThanOrEqual(3);
   expect(home.requests.every((r) => r.device === 'p1' && r.method === 'GET')).toBe(true);
   const state = running.engine.state();
-  expect(state.devices.map((d) => d.id)).toEqual(['p1']);
+  expect(state.devices.filter((d) => d.availability === 'live').map((d) => d.id)).toEqual(['p1']);
+  expect(state.devices.filter((d) => d.availability !== 'unlinked').map((d) => d.id)).toEqual(['p1']);
+  expect(state.saved).toBeNull();
   expect(state.demo).toBeNull();
 });
 
@@ -63,6 +65,18 @@ it('leaves the meter alone when no screen is open and after stopping', async () 
   await wait(1200);
   expect(poll).not.toHaveBeenCalled();
 }, 15_000);
+
+it('says to wait with the laundry during a peak, without reading any appliance', async () => {
+  const cheap = Math.floor(Date.now() / HOUR) * HOUR + 3 * HOUR;
+  const dear: Sources = { ...sources(false), market: async (from, to) => ({ slots: market(from, (to - from) / HOUR, (i) => (from + i * HOUR < cheap ? 1 : 0.02)), used: ['test'], failed: [], checked: 0, differs: 0 }) };
+  const running = await startMeter(hostOf(home, 'p1'), { dir: folder(), sources: dear });
+  stop = () => running.stop();
+  await running.engine.hub.poll(true);
+  const { plan } = running.engine.state();
+  expect(plan.mood).toBe('wait');
+  expect(plan.group.names).toContain('wasmachine');
+  expect(home.requests.every((r) => r.device === 'p1')).toBe(true);
+});
 
 it('refuses another device and an address outside the home', async () => {
   await expect(checkMeter(hostOf(home, 'washer'))).rejects.toThrow('geen P1-meter');

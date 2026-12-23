@@ -27,6 +27,33 @@ Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen 
 
 WattF als icoon op je beginscherm zetten staat in [de stappen voor een Mac](mac.md#als-app-op-je-iphone).
 
+## Wat je ziet
+
+| Wel | Niet |
+|---|---|
+| Wat je stroom nu kost, het tarief per uur en de ring | Tips voor de boiler en het douchen. Daarvoor moet WattF de temperatuur van het water kennen |
+| Wanneer er een piek komt en hoe lang die duurt | De vraag of de verwarming een halve graad warmer of koeler mag. Daarvoor is de temperatuur in huis nodig |
+| Of je beter kunt wachten met de was, de droger en de vaatwasser. WattF rekent met een gemiddeld verbruik en leest deze apparaten niet uit | Het beste tijdstip voor een vaatwasser die klaarstaat, en wat je bespaarde. Daarvoor moet de vaatwasser gekoppeld zijn |
+| De schermen Prijzen en Instellingen | De agendabalk. Die heeft nog geen echte agenda |
+
+## Bijwerken
+
+Je metingen en het IP-adres staan in de map `data`. Die neem je mee.
+
+1. Druk in Terminal op Control en C.
+2. Geef in Finder de map **WattF-main** in Downloads de naam **WattF-oud**.
+3. Download [de nieuwste WattF](https://github.com/95gmnmg668-creator/WattF/archive/refs/heads/main.zip). Staat er daarna geen map **WattF-main**, dubbelklik dan op het bestand.
+4. Open **WattF-oud** en kopieer de map **data** naar **WattF-main**.
+5. Typ in Terminal deze drie regels, met na elke regel Enter:
+
+```
+cd ~/Downloads/WattF-main
+npm install
+npm run meter
+```
+
+Vraagt WattF om het IP-adres, dan staat de map **data** niet op de goede plek. Druk op Control en C en doe stap 4 opnieuw. Gooi **WattF-oud** pas weg als je metingen er weer zijn.
+
 ## Stoppen
 
 Druk in Terminal op Control en C, of sluit het venster. Dan wordt er niets meer gelezen. Wil je alles weg, gooi dan de map van WattF in de prullenmand.
