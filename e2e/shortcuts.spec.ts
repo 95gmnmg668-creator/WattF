@@ -90,6 +90,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toContainText('onder');
       await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toContainText('boven');
+      // below the drawing, so nothing stands in front of the house
+      if (name === 'phone') expect(await page.evaluate(() => document.querySelector('.shortcuts button')!.getBoundingClientRect().top - document.querySelector('.dial')!.getBoundingClientRect().bottom)).toBeGreaterThan(40);
       await shot('vier');
       await go('Instellingen');
       await choice.getByRole('switch', { name: 'Vaatwasser' }).click();
