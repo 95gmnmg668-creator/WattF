@@ -1,38 +1,81 @@
 # Familieagenda op het scherm
 
-WattF kan onder het advies zeggen wat er zo op de agenda staat, zoals *Robin, je moet om 14:30 naar de kapper.* Nu werkt dat alleen in de voorbeeldwoning, met verzonnen mensen en afspraken. Er is nog geen echte agenda gekoppeld.
+WattF zet onder het advies wat er zo op de agenda staat, zoals *Om 14:30: Kapper Robin.* Regent of sneeuwt het dan onderweg, dan zegt de vertrektip dat erbij. Je iPhone brengt de afspraken elke dag naar WattF, met de app **Opdrachten** van Apple. Dat gaat over je eigen wifi, niet via internet.
 
 - Een afspraak staat er vanaf twee uur van tevoren tot hij begint, hooguit twee tegelijk.
-- WattF kijkt alleen naar het tijdstip en de titel.
-- Staat er één bekende naam in de titel en kent WattF de plek, dan wordt het een zin. Anders herhaalt hij de titel, zonder te gokken.
+- WattF krijgt alleen het tijdstip en de titel. Geen plaats, notities of deelnemers.
+- Afspraken die de hele dag duren slaat WattF over, en ook een afspraak die precies om middernacht begint.
+- In de voorbeeldwoning zijn de mensen en afspraken verzonnen.
 
-## Uitgangspunt voor Apple Agenda
+## Koppelen
 
-Nog niet gebouwd en niets gekoppeld. WattF draait straks op een Raspberry Pi, en die kan Opdrachten van Apple niet gebruiken. Daarom haalt een Mac die openstaat één keer per dag de afspraken op.
+Je hebt je iPhone nodig, op je eigen wifi, met WattF open in Safari. WattF moet draaien.
 
-1. De bewoner maakt op de Mac zelf een opdracht in **Opdrachten**. Die zoekt in één gekozen agenda de afspraken van vandaag en de zes dagen erna, en houdt alleen tijd en titel over.
-2. De Mac start die opdracht één keer per dag, met [`shortcuts run`](https://support.apple.com/guide/shortcuts-mac/apd455c82f02/mac), en probeert het later opnieuw als hij dicht was.
-3. De Mac stuurt de lijst via het eigen netwerk naar de Pi. De nieuwe lijst vervangt de oude helemaal, zodat een geschrapte afspraak ook verdwijnt.
+**In WattF**
 
-De Mac brengt de lijst, de Pi haalt niets op. De Pi heeft dus geen toegang tot de Mac, geen wachtwoord en geen andere gegevens dan tijd en titel. Voorbije afspraken wist hij.
+1. Open **Instellingen**, zoek **Agenda van je iPhone** en tik op **Koppel**.
+2. Tik op **Kopieer**. Je ziet het adres alleen nu.
 
-**Als de Mac dicht blijft**, gaat WattF verder met de dagen die al binnen zijn. Een wijziging van na het ophalen ziet WattF dan nog niet. Daarom:
+**In Opdrachten**
 
-- Is de lijst ouder dan een dag, dan staat bij de afspraak van wanneer hij is, zoals *Agenda van maandag*.
-- Zijn alle opgehaalde dagen voorbij, dan staat er dat de agenda niet is bijgewerkt. Een lege balk zou lijken op een vrije dag.
-- Bij Instellingen staat altijd wanneer de agenda voor het laatst is opgehaald.
+3. Maak een nieuwe opdracht en voeg **Zoek Agenda-activiteiten** toe. Voeg twee filters toe: *Agenda* is jullie familieagenda, en *Begindatum* is in de komende 7 dagen. Laat de limiet uit.
+4. Voeg **Haal inhoud van URL op** toe en plak het adres. Klap de taak open, kies de methode **POST** en als hoofdtekst **JSON**.
+5. Voeg twee tekstvelden toe, met kleine letters:
+
+   | Naam | Waarde |
+   |---|---|
+   | `tijden` | De gevonden agenda-activiteiten. Tik erop, kies *Begindatum*, dan de notatie *ISO 8601* en zet de tijd erbij aan |
+   | `titels` | De gevonden agenda-activiteiten. Tik erop en kies *Titel* |
+
+6. Start de opdracht één keer. Sta toegang toe tot je agenda en je lokale netwerk, en kies **Sta altijd toe** als dat erbij staat. Onderaan staat hoeveel afspraken WattF kreeg, of wat er mis is.
+7. Laat hem elke dag lopen, op een tijd dat je thuis bent. Tot en met iOS 26 maak je onder **Automatisering** een *Tijdstip* en kies je **Voer direct uit**. In iOS 27 voeg je het tijdstip bovenaan de opdracht zelf toe.
+
+De namen in Opdrachten kunnen per iOS-versie iets anders zijn.
+
+## Als er iets niet klopt
+
+| Wat WattF zegt | Wat je doet |
+|---|---|
+| De tijden staan niet in ISO 8601 | Zet bij `tijden` de notatie op ISO 8601, met de tijd erbij |
+| Het aantal tijden en titels verschilt | Kijk of er een afspraak zonder titel in je agenda staat. WattF gebruikt dan niets, want een verkeerde titel bij een tijd is erger dan geen |
+| De velden horen er allebei in te staan | Kijk of ze precies `tijden` en `titels` heten |
+| Te veel afspraken | Kijk of het filter op 7 dagen staat |
+| Dit adres werkt niet meer | Koppel opnieuw en plak het nieuwe adres |
+
+Na een mislukte poging blijft de vorige lijst staan.
+
+## Als de iPhone een dag niets stuurt
+
+Je iPhone was dan niet thuis, of WattF draaide niet. WattF gaat verder met de dagen die al binnen zijn. Een wijziging van na het sturen ziet WattF pas bij de volgende keer. Je kunt de opdracht altijd zelf nog een keer starten, of er een tweede tijdstip bij zetten.
+
+- Is de lijst ouder dan 26 uur, dan staat bij de afspraak van wanneer hij is, zoals *Agenda van maandag*.
+- Is hij ouder dan 7 dagen, dan staat er dat je agenda niet is bijgewerkt. Een lege balk zou lijken op een vrije dag.
+- Bij Instellingen staat altijd wanneer de lijst binnenkwam.
+
+## Wat het adres kan
+
+In het adres zit een sleutel. Daarmee kan iemand op je wifi alleen een nieuwe lijst afspraken brengen. Niets lezen, niets bedienen, geen instellingen veranderen. WattF bewaart er alleen een afdruk van. Tik je op **Ontkoppel**, dan werkt het adres niet meer en wist WattF alle afspraken.
+
+- Het adres en de afspraken gaan onversleuteld over je wifi, net als de rest van WattF.
+- De afspraken staan in `data/meter/agenda.json` op je eigen computer. Voorbije afspraken wist WattF.
+- Het scherm is te zien voor iedereen in huis. Gevoelige afspraken horen in een andere agenda.
+- Verhuist WattF naar een andere computer, zoals een Raspberry Pi, dan verandert het begin van het adres. Neem de map `data` mee en pas dat begin aan in de opdracht.
+
+## Nog niet geprobeerd
+
+Alles is getest met verzonnen afspraken die een computer stuurde, niet met een echte iPhone. Dit moet nog blijken:
+
+- of Opdrachten elke afspraak op een eigen regel zet, waar WattF van uitgaat;
+- of de agenda gelezen wordt terwijl de iPhone vergrendeld is. Een automatisering op tijdstip loopt [volgens een handleiding](https://calpaper.app/guides/shortcuts-automation-not-running/) ook dan, maar die gaat niet over agenda's;
+- hoe vaak de iPhone om toestemming vraagt.
+
+Dat Opdrachten gegevens kan sturen met POST en JSON staat [bij Apple](https://support.apple.com/guide/shortcuts/apd58d46713f/ios). Naar een gewoon `http`-adres in huis werkt het [volgens een handleiding voor lampen](https://meowscript.com/guides/wled-iphone-shortcuts-siri/). Een opdracht laten maken door hem te beschrijven kan in iOS 27, maar [niet in het Nederlands](https://support.apple.com/en-us/149045).
+
+## Waarom niet anders
 
 | Andere manier | Waarom niet |
 |---|---|
+| Een Mac haalt de agenda op | De Mac moet dan open zijn. De iPhone gaat toch al mee, en werkt straks ook met een Raspberry Pi |
 | Agenda rechtstreeks lezen op de Mac | [macOS kent geen toegang voor alleen lezen](https://developer.apple.com/documentation/eventkit/accessing-the-event-store). Wie wil lezen, mag ook wijzigen en wissen, in alle agenda's |
 | Inloggen bij iCloud met een app-wachtwoord | [Apple](https://support.apple.com/102654) noemt geen beperking tot alleen lezen of alleen de agenda. WattF zou een wachtwoord moeten bewaren |
 | Openbare agenda met een link | [Iedereen met de link](https://www.iculture.nl/tips/agenda-delen-iphone-ipad-mac/) kan alles lezen |
-
-## Nog niet zeker
-
-- Zeven dagen vooruit, en na één dag laten zien dat de lijst oud is, zijn voorstellen.
-- Hoe de Mac zich bij de Pi bekendmaakt. De code die elk toestel invult ligt voor de hand.
-- Een afspraak die iemand dezelfde dag toevoegt, komt bij één keer per dag ophalen soms te laat. Vaker ophalen als de Mac toch openstaat lost dat deels op.
-- Niet geprobeerd op een Mac: hoe vaak Opdrachten om toestemming vraagt en of het werkt als het scherm vergrendeld is.
-- Het scherm is te zien voor iedereen in huis, en op toestellen waar de code is ingevuld. Gevoelige afspraken horen in een andere agenda.
-- Afspraken en namen blijven op de Mac en de Pi in huis, nooit in deze repository.

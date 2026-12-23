@@ -25,6 +25,7 @@ const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(10
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
+const calendarBody = z.object({ link: z.boolean() }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -36,11 +37,13 @@ export function isLocalName(host: string | undefined, extra = (process.env.WATTF
 /** A browser says which website asks. Only WattF's own screen may change something. */
 const elsewhere = ({ origin, host }: http.IncomingHttpHeaders) => !!origin && (!URL.canParse(origin) || new URL(origin).host !== host);
 
+class TooLong extends Error {}
+
 async function readBody(req: http.IncomingMessage): Promise<unknown> {
   let text = '';
   for await (const chunk of req) {
     text += chunk;
-    if (text.length > 20_000) throw new Error('te groot');
+    if (text.length > 20_000) throw new TooLong('te groot');
   }
   return JSON.parse(text);
 }
@@ -79,6 +82,15 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         res.setHeader('set-cookie', cookieFor(answer.key));
         return json(200, {});
       }
+      // a phone hands in the calendar with a key that opens nothing else, and gets nothing back but a number
+      const box = engine.calendar, delivering = /^\/api\/agenda\/([\w-]{1,100})$/.exec(path)?.[1];
+      if (delivering && box && req.method === 'POST') {
+        if (elsewhere(req.headers) || !box.knows(delivering)) return json(403, { error: 'Dit adres werkt niet meer. Koppel de agenda opnieuw in WattF.' });
+        let body: unknown;
+        try { body = await readBody(req); } catch (e) { return json(400, { error: box.refuse(e instanceof TooLong ? 'Dit zijn te veel afspraken. Kies de komende 7 dagen.' : 'Kies JSON bij het versturen.') }); }
+        const answer = box.deliver(body, engine.now());
+        return typeof answer === 'string' ? json(400, { error: answer }) : json(200, { afspraken: answer });
+      }
       if (path.startsWith('/api/') && access && !known && !/^(127\.|::1$)/.test(from)) return json(401, { error: 'Vul eerst de code in' });
       if (path === '/api/state' && req.method === 'GET') { asked?.(); if (version) res.setHeader('x-wattf-version', version); return json(200, engine.state()); }
       if (path === '/api/ask' && req.method === 'POST') {
@@ -88,6 +100,17 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         const question = askBody.safeParse(body);
         if (!question.success) return json(400, { error: z.prettifyError(question.error) });
         return json(200, engine.ask(question.data.text, question.data.previous));
+      }
+      if (path === '/api/agenda' && req.method === 'PUT') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const wish = calendarBody.safeParse(body);
+        if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+        if (!box) return json(404, { error: 'De voorbeeldwoning heeft een eigen agenda' });
+        if (wish.data.link) return json(200, { path: `/api/agenda/${box.link()}` });
+        box.unlink();
+        return json(200, {});
       }
       if ((path === '/api/look' && req.method === 'POST') || (['/api/start', '/api/stop'].includes(path) && req.method === 'PUT')) {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });

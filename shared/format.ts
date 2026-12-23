@@ -36,6 +36,10 @@ const day = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, weekday: 'short',
 /** "wo 23 dec" */
 export const dayOf = (ms: number) => day.format(ms).replaceAll('.', '');
 
+const weekday = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, weekday: 'long' });
+/** "vandaag", "gisteren" or "maandag", for a day less than a week ago. */
+export const dayName = (ms: number, now: number) => (ms >= startOfDay(now) ? 'vandaag' : ms >= startOfDay(now, -1) ? 'gisteren' : weekday.format(ms));
+
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function list(names: string[]): string {

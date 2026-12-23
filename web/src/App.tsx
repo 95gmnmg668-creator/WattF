@@ -42,7 +42,7 @@ export function App() {
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} refresh={refresh} />
           : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
-          : <SettingsScreen state={state} change={change} example={example} />}
+          : <SettingsScreen state={state} change={change} example={example} refresh={refresh} />}
       </main>
       {state?.demo && <div className="below"><DemoBar state={state} example={example} /></div>}
     </div>

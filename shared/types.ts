@@ -386,6 +386,9 @@ export interface Background { missed: number; mac: boolean; awake: boolean }
 /** The version of WattF itself. `newest` is null while nobody knows whether there is a newer one. */
 export interface Version { at: number; newest: boolean | null }
 
+/** `at`: when a phone last delivered the list. `count`: appointments still to come. `problem`: why the last delivery was refused. */
+export interface Calendar { linked: boolean; at: number | null; count: number; age: 'fresh' | 'old' | 'expired'; problem: string | null }
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null } | null;
@@ -408,8 +411,10 @@ export interface State {
   saved: Saved | null;
   plan: Plan;
   shower: ShowerTip | null;
-  /** What the family calendar says about the coming hours. Only the imagined home has one. */
+  /** What the family calendar says about the coming hours. */
   agenda: Reminder[];
+  /** The calendar that a phone delivers. null in the imagined home. */
+  calendar: Calendar | null;
   heating: HeatingTip | null;
   boost: BoostState | null;
   finish: Finish | null;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { moodOf } from '../../shared/dishes.ts';
-import { ago, at, capital, clock, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
+import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
 import type { Outside } from '../../shared/outside.ts';
 import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
@@ -23,6 +23,13 @@ const OUTSIDE: Record<Outside, string> = {
 /** As shown, so that the saving is exactly the difference between the two amounts on the screen. */
 const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
 const cost = (n: number) => (n < 0.005 ? 'Gratis' : euro(n));
+
+/** An old list may miss a change, and an empty bar after the last day would look like a day off. */
+function calendarAge({ calendar, agenda, now }: State): string | null {
+  if (calendar?.at == null || calendar.age === 'fresh') return null;
+  if (calendar.age === 'expired') return `Je agenda is sinds ${dayOf(calendar.at)} niet bijgewerkt.`;
+  return agenda.length ? `Agenda van ${dayName(calendar.at, now)}` : null;
+}
 
 /** Without a peak there is still a most expensive hour to look out for. */
 function calmText({ ring }: Plan, now: number): string {
@@ -83,6 +90,7 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
 export function Now({ state, seen, see, answer, boost, dishes, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
+  const dated = calendarAge(state);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
@@ -155,10 +163,11 @@ export function Now({ state, seen, see, answer, boost, dishes, refresh }: { stat
           </div>
         )}
       </section></>}
-      {(finish || praised || state.agenda.length > 0) && <div className="agenda">
+      {(finish || praised || state.agenda.length > 0 || dated) && <div className="agenda">
         {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank(); dishes(t); }} />}
         {!finish && praised && <div className="finish" role="status"><Face mood="trots" /><p>{praise(state.settings.unloader)}</p></div>}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
+        {dated && <p className="dated">{dated}</p>}
       </div>}
       <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
     </div>

@@ -164,6 +164,7 @@ Alles staat in `data/meter` op je Mac:
 | Stroom op de meter, per fase | Bij elke verandering van 25 watt of meer, en anders elke minuut | 35 dagen |
 | Water, kamers en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
 | Stroomverbruik per kwartier, voor je kosten | Elk kwartier | Blijft staan |
+| Tijd en titel van je afspraken, als je je [agenda](agenda.md) koppelt | Als je iPhone ze stuurt | Tot de afspraak begint |
 
 Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.
 
@@ -186,7 +187,7 @@ Dit is nog niet op een echte Mac geprobeerd.
 | Wat je stroom nu kost, het tarief per uur en de ring | Zonder gekoppelde boiler: tips voor de boiler en het douchen. Daarvoor moet WattF de temperatuur van het water kennen |
 | Wanneer er een piek komt en hoe lang die duurt | Zonder kamertemperatuur van Daikin: advies om de verwarming een halve graad warmer of koeler te zetten. WattF verandert de verwarming nooit zelf |
 | Of je beter kunt wachten met de was, de droger en de vaatwasser. WattF rekent met een gemiddeld verbruik | Zonder gekoppelde vaatwasser: het beste tijdstip als hij klaarstaat, en wat je bespaarde |
-| De schermen Prijzen en Instellingen | De agendabalk. Die heeft nog geen echte agenda |
+| De schermen Prijzen en Instellingen | Zonder [gekoppelde agenda](agenda.md): de agendabalk en de vertrektip |
 
 ## Bijwerken
 

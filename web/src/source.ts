@@ -39,6 +39,14 @@ export async function confirmStop(device: string, washing: boolean): Promise<str
   return !res ? 'WattF antwoordt niet. Kijk op de vaatwasser of hij gestopt is.' : res.ok ? null : reason(res);
 }
 
+/** Makes the address where a phone may hand in the calendar, or forgets the calendar. Only now the address can be seen. */
+export async function linkCalendar(link: boolean): Promise<string | null> {
+  const res = await fetch('/api/agenda', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ link }), signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(await reason(res));
+  const { path } = await res.json() as { path?: string };
+  return path ? location.origin + path : null;
+}
+
 const reason = async (res: Response) => ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `WattF gaf status ${res.status}.`;
 
 /** The preview chooses from the weather it carries along. WattF itself fetches the weather of the town in its settings. */
