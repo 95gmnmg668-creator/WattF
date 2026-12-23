@@ -1,12 +1,15 @@
 // How often WattF recognises an appliance, tested on measurements of real appliances from the public tracebase dataset.
 //   git clone --depth 1 https://github.com/areinhardt/tracebase
 //   node research/recognise.ts <folder of tracebase> [recordings per appliance] [seconds between readings] [days]
+// RECORDED=late or RECORDED=any lets other things come on during the recording, after 7 minutes or at any moment.
+// STOPPED=20 stops the recording after 20 minutes.
 // The dataset (Reinhardt et al., 2012, Open Database License) is not part of WattF.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Blocks, joined, profileOf, recognise, type Block, type Profile } from '../shared/recognise.ts';
 
 const [root, recordings = '1', seconds = '5', days = '200'] = process.argv.slice(2);
+const MODE = process.env.RECORDED ?? 'clean', CUT = Number(process.env.STOPPED ?? 0);
 if (!root) throw new Error('geef de map van tracebase');
 const STEP = 5000, COUNT = 17_280, MINUTE = 60_000, LIKELY = 0.8, every = Math.max(1, Math.round(Number(seconds) / 5));
 const MACHINES = { wasmachine: 'Washingmachine', droger: 'LaundryDryer', vaatwasser: 'Dishwasher' };
@@ -75,6 +78,26 @@ function bake(oven: Oven, start: number) {
 }
 const anOven = (): Oven => ({ watts: 1800 + random() * 1200, warm: 7 + random() * 8, on: 0.7 + random() * 1.2, every: 2.5 + random() * 2.5, first: random() < 0.5 ? 1 : 1.3 });
 
+/** Records `day` of a machine on its phase, in a house where other things go on. */
+function record(day: Float32Array, name: string, phase: number, phases: number): Profile | null {
+  const own = blocksOf(day).sort((a, b) => a.start - b.start), first = Math.floor(own[0]!.start / STEP), ownRun = own.filter((b) => b.start - own[0]!.start < 180 * MINUTE);
+  const last = Math.max(...ownRun.map((b) => (b.end ?? COUNT * STEP) / STEP)), from = Math.max(0, first - 24), to = CUT ? Math.min(COUNT, first + CUT * 12) : Math.min(COUNT, last + 120);
+  const house = Array.from({ length: phases }, () => new Float32Array(COUNT));
+  const add = (d: Float32Array, p: number, shift = 0, free = 0) => { for (let i = 0; i < COUNT; i++) { const j = i - shift; if (i >= free && j >= 0 && j < COUNT) house[p % phases]![i]! += d[j]!; } };
+  add(day, phase);
+  if (MODE !== 'clean') {
+    const free = MODE === 'late' ? first + 84 : 0;
+    add(heatPump(), Math.floor(random() * 3));
+    add(load('Refrigerator', pick(others[0]!.files)), Math.floor(random() * 3));
+    // each of these goes on once somewhere in the recording
+    for (const o of others.slice(1)) if (random() < 0.4) { const d = load(o.kind, pick(o.files)), b = blocksOf(d).sort((x, y) => x.start - y.start)[0]; if (b) add(d, Math.floor(random() * 3), Math.floor((free || from) + random() * (to - (free || from)) - b.start / STEP), free); }
+    for (const k of known) if (k.name !== name && random() < 0.35) { const d = pick(pick(k.list)).day, b = blocksOf(d).sort((x, y) => x.start - y.start)[0]!; add(d, Math.floor(random() * 3), Math.floor((free || from) + random() * (to - (free || from)) - b.start / STEP), free); }
+  }
+  const blocks = new Blocks(), all = new Set<Block>();
+  for (let i = from; i < to; i++) { blocks.add(i * STEP, house.map((p) => p[i]! + (random() - 0.5) * 10)); for (const b of blocks.list) all.add(b); }
+  return profileOf([...all], phases, to * STEP);
+}
+
 const known = Object.entries(MACHINES).map(([name, kind]) => ({ name, list: machines(kind) }));
 console.log(known.map((k) => `${k.list.length} x ${k.name}`).join(', '));
 const others = OTHERS.map((kind) => ({ kind, files: files(kind).slice(0, 60) }));
@@ -87,7 +110,7 @@ for (const phases of [3, 1]) {
     for (const { name, list } of known) {
       const days = [...pick(list)].map((x) => ({ x, r: random() })).sort((a, b) => a.r - b.r).map((o) => o.x);
       const learned = days.slice(0, Math.min(Number(recordings), days.length - 1)), today = days[learned.length]!, phase = Math.floor(random() * 3);
-      profiles[name] = learned.map((l) => ({ ...l.profile, phase: phase % phases, phases }));
+      profiles[name] = learned.flatMap((l) => { const keep = seed, p = record(l.day, name, phase, phases); seed = keep; return p ? [p] : []; });
       truth.set(name, []);
       if (random() > 0.7) continue;
       const shift = Math.floor((random() - 0.5) * 1400);

@@ -83,10 +83,34 @@ export interface Recognition {
   recordings: number;
   /** Always an estimate. `likely` is false when another appliance or something unknown fits almost as well. */
   guess: { since: number; likely: boolean; busy: boolean; /** Expected end, only when a recording was ended by hand. */ ends: number | null } | null;
-  /** A recording that is going on. `begun` is null until the meter shows that the appliance is on. */
-  recording: { begun: number | null } | null;
-  /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */
+  recording: Recording | null;
+  /** How the last recording ended: `mixed` when something else big came on at the start as well, `nothing` when there was too little to see. */
   result: 'learned' | 'mixed' | 'nothing' | null;
+  /** What the meter showed during the last recording. Forgotten when WattF restarts. */
+  last: Trace | null;
+}
+
+/** The meter during a recording. */
+export interface Trace {
+  /** Watts of the whole house, a limited number of points in which every peak is kept. */
+  line: { at: number; watts: number }[];
+  /** When the appliance itself was heating, as far as WattF can tell. */
+  heats: { from: number; to: number }[];
+  /** What the appliance adds while it heats, an estimate. null as long as WattF has not seen it. */
+  watts: number | null;
+}
+
+/** A recording that is going on. */
+export interface Recording extends Trace {
+  /** null until the meter shows that the appliance is on. */
+  begun: number | null;
+  /** `waiting` for the appliance, `alone`: nothing else big should come on yet, `free`: anything may, `enough`: it can be stopped and kept. */
+  stage: 'waiting' | 'alone' | 'free' | 'enough';
+  /** From when anything may come on. */
+  freeAt: number | null;
+  heating: boolean;
+  /** Something else big came on at the start as well. */
+  doubt: boolean;
 }
 
 /** One program that the start button can start. */
