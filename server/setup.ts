@@ -7,6 +7,7 @@ import { CommandLog } from './control/log.ts';
 import { Engine, type Sources } from './engine.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
+import { Recogniser } from './recogniser.ts';
 import { Savings } from './savings.ts';
 import { SettingsStore } from './settings.ts';
 import { startFakeHome, type FakeHome } from './sim/devices.ts';
@@ -37,8 +38,10 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   const fake = demo ? await startFakeHome(() => engine.house()) : null;
   const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
+  if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
   if (!demo) allowControl(config, engine, hub, tokens, new CommandLog(dir));
   await engine.start();
-  hub.start(awake);
+  // a recording that someone started goes on when the phone locks
+  hub.start(awake && (() => awake() || !!engine.recogniser?.recording));
   return { engine, fake, access: demo ? null : new Access(dir), async stop() { hub.stop(); engine.stop(); await fake?.close(); } };
 }

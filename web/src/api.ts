@@ -3,6 +3,8 @@ import type { Settings, State } from '../../shared/types.ts';
 import { Locked } from './access.ts';
 import { request } from './source.ts';
 
+export type Learn = 'start' | 'finish' | 'cancel' | 'forget';
+
 const EVERY = 5000;
 
 /** Keeps the state fresh. `lost` is true when WattF itself does not answer. */
@@ -47,6 +49,7 @@ export function useWattf() {
     change: (patch: Partial<Settings>) => void run('/api/settings', patch),
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
     refresh: () => void run('/api/state'),
+    learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }

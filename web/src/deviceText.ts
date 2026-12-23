@@ -24,6 +24,9 @@ const COMMAND: Record<CommandStatus, string> = { requested: 'nog niet verstuurd'
 const OCCASIONAL = new Set<Kind>(['airfryer', 'console', 'computer', 'laptop', 'tv', 'oldtv', 'mediaplayer', 'syncbox', 'washer', 'dryer']);
 
 export function status(d: Device): string {
+  const guess = d.recognise?.guess;
+  if (d.recognise?.recording) return 'Wordt opgenomen';
+  if (guess) return `${guess.likely ? 'Waarschijnlijk' : 'Misschien'} ${guess.busy ? 'bezig' : 'gedraaid'}`;
   if (d.availability === 'unlinked') return 'Niet gekoppeld';
   if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
   const { report } = d;
@@ -47,6 +50,7 @@ export function details(d: Device, state: State): [string, string][] {
   const { report } = d, out: [string, string][] = [], add = (label: string, value: string | null | undefined | false) => { if (value) out.push([label, value]); };
   const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' || d.kind === 'boiler' ? d.kind : d.id));
   add('Nu', status(d));
+  add('Begonnen', d.recognise?.guess && `Rond ${clock(d.recognise.guess.since)}, geschat uit de meter`);
   add('Let op', d.problem);
   add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
   add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
@@ -55,7 +59,7 @@ export function details(d: Device, state: State): [string, string][] {
   add('Ingesteld', report.target != null && degrees(report.target));
   add('Start vanzelf', report.startsAt != null && moment(report.startsAt, state.now));
   add('Nog bezig', report.minutesLeft != null && `${report.minutesLeft} minuten`);
-  if (advice) {
+  if (advice && !(d.recognise?.guess?.likely && d.recognise.guess.busy)) {
     const tip = state.plan.tips.find((t) => t.id === advice.id);
     add('Advies', tip ? `Goedkoopst ${at(tip.at, state.now)}, scheelt ${euro(tip.gain)}. Nu kan ook` : advice.wait && advice.bestAt != null ? `Wacht tot ${moment(advice.bestAt, state.now)}, scheelt ${euro(advice.gain)}` : advice.gain >= 0.005 ? `Kan nu, wachten scheelt ${euro(advice.gain)}` : 'Kan nu');
     add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));

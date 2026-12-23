@@ -15,6 +15,7 @@ import { QUARTER, type History } from './history.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Hub } from './hub.ts';
+import { LEARNABLE, type Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
@@ -63,6 +64,8 @@ export class Engine {
   /** The dishwasher tip that is on the screen: what starting would have cost when it first appeared, and what it costs now. */
   private waiting: { from: number; first: number; at: number; last: number; seen: number } | null = null;
   private imagined: { key: string; month: number; since: number } | null = null;
+  /** Learns and recognises appliances in the readings of the meter. Not in the imagined household. */
+  recogniser: Recogniser | null = null;
   private momentFor: Moment = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
 
@@ -84,7 +87,7 @@ export class Engine {
   attach(config: Config, hub: Hub) {
     this.config = config;
     this.hub = hub;
-    if (this.history) hub.onRead((d) => { if (d.kind === 'grid') this.record(); });
+    if (this.history) hub.onRead((d) => { if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
   }
 
   start() {
@@ -310,7 +313,7 @@ export class Engine {
       return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, awake: d.kind === 'dryer', ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
     });
 
-    const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' ? d.report.power?.value ?? 0 : 0));
+    const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' || d.recognise?.guess ? d.report.power?.value ?? 0 : 0));
     const contract = findContract(settings.contract), year = yearOf(now), plan = makePlan(now, prices, forecast, loads, settings);
     const heat = this.heating(now, prices, forecast, sky);
     const boiler = devices.find((d) => d.kind === 'boiler' && d.availability === 'live'), water = boiler?.report;
@@ -345,7 +348,7 @@ export class Engine {
 
   private devices(now: number): Device[] {
     const devices = this.hub.devices();
-    if (!this.demo) return devices.map((d) => (this.commands && this.operated.has(d.id) ? { ...d, control: { last: this.commands.last(d.id) } } : d));
+    if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && this.operated.has(d.id) ? { ...d, control: { last: this.commands.last(d.id) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
     const since = new Map(this.house().rooms.map((r) => [r.name, r.since]));
@@ -353,6 +356,21 @@ export class Engine {
       const hour = since.get(r.name);
       return { ...r, since: r.on && hour != null ? startOfDay(now) + hour * HOUR : null };
     }) } }, now));
+  }
+
+  /** Adds what the meter tells about appliances without a link. An appliance that reports its own state is always believed over an estimate. */
+  private recognised(devices: Device[], now: number): Device[] {
+    const { recogniser } = this;
+    if (!recogniser || !devices.some((d) => d.kind === 'grid' && d.availability !== 'unlinked')) return devices;
+    const speaks = (d: Device) => d.availability === 'live' && d.report.activity != null;
+    const fresh = devices.some((d) => d.kind === 'grid' && d.availability === 'live');
+    const matches = fresh ? recogniser.matches(now, devices.filter((d) => speaks(d) && d.report.activity !== 'running').map((d) => d.id)) : [];
+    return devices.map((d) => {
+      if (!LEARNABLE.has(d.kind)) return d;
+      const match = speaks(d) ? undefined : matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
+      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy } : null };
+      return { ...d, recognise, report: likely && match.heating ? { ...d.report, power: { value: match.watts, quality: 'estimated' as const } } : d.report };
+    });
   }
 
   private money(now: number, prices: PriceSlot[], forecast: Forecast, perHour: number | null, exporting: boolean): Money {

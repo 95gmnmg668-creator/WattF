@@ -17,6 +17,8 @@ export interface Report {
   activity?: Activity;
   /** Watts. For the grid meter: import is positive, export negative. */
   power?: Reading;
+  /** Grid meter only: watts per phase, when the meter tells. */
+  phases?: number[];
   /** Lifetime counters in kWh. */
   importKwh?: number;
   exportKwh?: number;
@@ -49,6 +51,19 @@ export interface Device {
   report: Report;
   /** Only for a device that WattF may operate, with the last thing it asked. */
   control?: { last: Command | null };
+  /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
+  recognise?: Recognition;
+}
+
+export interface Recognition {
+  /** Number of recorded runs. */
+  recordings: number;
+  /** Always an estimate. `likely` is false when another appliance or something unknown fits almost as well. */
+  guess: { since: number; likely: boolean; busy: boolean } | null;
+  /** A recording that is going on. `begun` is null until the meter shows that the appliance is on. */
+  recording: { begun: number | null } | null;
+  /** How the last recording ended: `mixed` when something else big was on as well, `nothing` when there was too little to see. */
+  result: 'learned' | 'mixed' | 'nothing' | null;
 }
 
 /** `sent` means that the device accepted it, `confirmed` that the device itself reports the new state. */
