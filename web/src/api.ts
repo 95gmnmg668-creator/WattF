@@ -3,6 +3,7 @@ import type { Settings, State } from '../../shared/types.ts';
 import { Locked } from './access.ts';
 import { request } from './source.ts';
 
+export type Wish = { on: boolean } | { target: number };
 export type Learn = 'start' | 'finish' | 'cancel' | 'forget';
 
 const EVERY = 5000;
@@ -52,6 +53,8 @@ export function useWattf() {
     learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
     /** Resolves once WattF knows whether it worked. */
     lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
+    /** Resolves once it is sent. Whether it worked shows in the state later. */
+    climate: (device: string, wish: Wish) => run('/api/climate', { device, ...wish }),
     /** Tapped away: the dishwasher is done and someone knows. */
     dismiss: (at: number) => void run('/api/finish', { at }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })

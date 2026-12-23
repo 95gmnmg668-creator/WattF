@@ -1,0 +1,79 @@
+import { mkdtempSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { createApp } from '../server/app.ts';
+import { startMeter } from '../server/meter.ts';
+import { startFakeHome } from '../server/sim/devices.ts';
+import { houseAt } from '../server/sim/house.ts';
+import { fileTokens } from '../server/tokens.ts';
+import { daikinToken, startDaikin } from '../tests/daikin.ts';
+
+test.use({ deviceScaleFactor: 2 });
+
+for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
+  test(`operates the Daikin with a tap on a ${name}, once someone turned that on`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const home = await startFakeHome(() => houseAt(20, { temperature: 7, sun: 0 })), daikin = await startDaikin(), dir = mkdtempSync(join(tmpdir(), 'wattf-'));
+    fileTokens(join(dir, 'tokens.json')).set('onecta', daikinToken());
+    const running = await startMeter((home.config.devices.find((d) => d.id === 'p1')!.link as { host: string }).host, { dir, boiler: daikin.options, aircos: [{ gateway: 'ab-12', name: 'Zolder' }, { gateway: 'cd-34', name: 'Logeerkamer' }] });
+    const server = createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const go = (to: string) => page.getByRole('navigation').getByRole('button', { name: to }).click(), open = (device: RegExp) => page.locator('.list').getByRole('button', { name: device }).click();
+    const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${what}-${name}.png` }); };
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+      await go('Apparaten');
+      await open(/^Boiler/);
+      await expect(page.getByText('Zet het aan bij Instellingen')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole('button', { name: 'Hoger' })).toHaveCount(0);
+      await go('Instellingen');
+      const choice = page.getByRole('group', { name: 'Daikin bedienen' });
+      await choice.getByRole('button', { name: 'Aan' }).click();
+      await choice.scrollIntoViewIfNeeded();
+      await shot('instelling');
+      await go('Apparaten');
+
+      await open(/^Boiler/);
+      const lower = page.getByRole('button', { name: 'Lager' });
+      await lower.click();
+      await lower.click();
+      await expect(lower).toBeDisabled();
+      await expect(page.getByText('vanwege legionella')).toBeVisible();
+      await shot('boiler');
+      expect(daikin.writes).toEqual([]);
+      await page.getByRole('button', { name: 'Laat op 52 °C' }).click();
+
+      await open(/^Verwarming/);
+      await page.getByRole('button', { name: 'Hoger' }).click();
+      await shot('verwarming');
+      await page.getByRole('button', { name: 'Zet op 20,5 °C' }).click();
+      await expect(page.locator('.climate [role=status]')).toContainText('Verstuurd');
+      expect(daikin.writes.length).toBe(1);
+      await expect(page.locator('.detail').getByText('bevestigd door het apparaat')).toBeVisible({ timeout: 25_000 });
+
+      await open(/^Airco Zolder/);
+      await expect(page.getByText('Gaat verwarmen als je hem aanzet')).toBeVisible();
+      const toggle = page.getByRole('switch', { name: 'Airco Zolder' });
+      await toggle.click();
+      await expect(toggle).toBeDisabled();
+      await expect(toggle).toBeChecked({ timeout: 25_000 });
+      await page.getByRole('button', { name: 'Hoger' }).click();
+      await shot('airco');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      daikin.airco.up = false;
+      await toggle.click();
+      await expect(page.getByRole('alert')).toContainText('offline');
+      await open(/^Airco Logeerkamer/);
+      await expect(page.getByRole('switch')).toHaveCount(0);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      await running.stop();
+      await daikin.close();
+      await home.close();
+    }
+  });
+}

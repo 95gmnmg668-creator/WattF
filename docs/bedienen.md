@@ -92,9 +92,10 @@ De HomeHub vraagt op het bedienpaneel firmware 7.8.0 of hoger. Voor de slimme co
 
 ### Grenzen die in de code horen
 
-- **Legionella:** de wekelijkse cyclus loopt bij Daikin door, ook als het warme water uitstaat. Schakelt iemand het water uit tijdens die cyclus, dan volgt storing AH. WattF schakelt het warme water daarom niet uit, maar verlaagt alleen de gewenste temperatuur, en doet niets tijdens de cyclus.
+- **Legionella:** de wekelijkse cyclus loopt bij Daikin door, ook als het warme water uitstaat. Schakelt iemand het water uit tijdens die cyclus, dan volgt storing AH. WattF schakelt het warme water daarom niet uit, maar verandert alleen de gewenste temperatuur. Daikin schrijft niet wat er gebeurt als die tijdens de cyclus verandert. Is het water minstens 58 °C en ruim warmer dan ingesteld, dan loopt de cyclus mogelijk en weigert WattF de opdracht.
 - **Moment van de cyclus:** Milieu Centraal raadt aan om die tussen 10:00 en 16:00 of tussen 21:00 en 07:00 te zetten. Dat is een eenmalige instelling op de warmtepomp, geen taak voor WattF.
 - **Ondergrens:** Milieu Centraal noemt 50 tot 55 °C voor dagelijks gebruik en wekelijks boven 60 °C. Een vergelijkbaar project gebruikt 50 °C normaal, 45 °C verlaagd en 43 °C als bodem. Lager dan dat is geen goed idee zonder dat de cyclus aantoonbaar werkt.
+- **Gekozen: WattF gaat niet onder 50 °C.** Techniek Nederland noemt onder 48 °C een groeigebied voor legionella, en bij minder dan 55 °C minimaal wekelijks boven 60 °C opwarmen, volgens de norm NEN 1006 ([presentatie, maart 2024](https://technieknederland.nl/media/gvnna1cz/warmtepompen-en-legionella-20-maart-2024pdf-1.pdf)). Het [RIVM](https://www.rivm.nl/vragen-en-antwoorden-legionellose) is strenger en noemt voor een boiler minstens 60 °C. De 50 °C klopt dus alleen als de wekelijkse cyclus aanstaat. Bij Daikin staat die [standaard aan](https://www.daikin.eu/en_us/faq/how-does-the-anti-legionella-function-work.html), maar de installateur kan dat veranderen en via Onecta is het niet gevonden. Kijk het dus na op de warmtepomp.
 - **Versneld opwarmen is de dure stand.** Volgens de handleiding helpt het elektrische element dan mee. Voor "even goedkoop bijwarmen" dus gewoon de temperatuur hoger zetten, niet versneld opwarmen.
 - **Boven 55 °C helpt het element mee, bij kou al boven 50 °C.** Dat schrijft Daikin in de [installateurshandleiding](https://www.daikin.nl/content/dam/document-library/Installer-reference-guide/heat/EHBH-D6V,%20EHBH-D9W,%20EHBX-D6V,%20EHBX-D9W,%20ERGA04-08DV,%20ERGA04-08DVA_4PNL496758-1B_2019_10_Installer%20reference%20guide_Dutch.pdf) van de `-D`-serie, die daarom een instelling onder 55 °C aanraadt. De handleiding van de `-E`-serie was niet te openen. WattF warmt bij kou dus niet verder op dan 50 °C.
 - **Losse boiler met eigen element.** De EKHWS-D3V3-boilers hebben een element van 3 kW in het vat zelf, op een eigen groep. Het vat mag tot 75 °C, maar dat haalt de warmtepomp niet alleen. Springt het element bij, dan is dat op de P1-meter te zien als een sprong van ongeveer 3 kW *(afgeleid)*. WattF kan zo waarschuwen dat er duur wordt opgewarmd.
@@ -135,7 +136,7 @@ Welke weg kan, hangt af van het wifi-deel:
 
 **Bedienen:** aan, uit, verwarmen, koelen, drogen, temperatuur, ventilator, zuinige stand. Bij de oude lokale verbinding moet elke opdracht alle waarden bevatten, dus altijd eerst lezen. Anders verandert WattF ongemerkt de ventilatorstand.
 
-**Grenzen:** minstens tien minuten tussen aan en uit, en nooit tegelijk koelen en verwarmen met de warmtepomp.
+**Grenzen:** voor alles wat WattF ooit vanzelf doet minstens tien minuten tussen aan en uit. Iemand die zelf tikt, mag een vergissing meteen herstellen. Verder nooit vanzelf tegelijk koelen en verwarmen met de warmtepomp.
 
 **Wat jij moet doen:** in Onecta bij de airco het type wifi-deel en de firmware opzoeken. Zelf niet updaten in de hoop op lokale toegang: in mei 2026 meldden gebruikers dat units na een update onbereikbaar werden.
 

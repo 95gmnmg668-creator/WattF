@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { degrees } from '../../shared/format.ts';
+import type { Device } from '../../shared/types.ts';
+import type { Wish } from './api.ts';
+
+const KINDS: Partial<Record<Device['kind'], string>> = { airco: 'Temperatuur', heatpump: 'In huis', boiler: 'Water' };
+const RESUMES = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen', auto: 'Gaat automatisch', dry: 'Gaat ontvochtigen', fanOnly: 'Gaat ventileren' };
+/** Longer than WattF waits for Daikin. After that nothing follows any more, for example because WattF restarted. */
+const PENDING = 3 * 60_000;
+const FAILED = 5 * 60_000;
+
+/** Operates an air conditioner, the heating or the boiler. What stands here is what Daikin reports, never what was only asked. */
+export function Climate({ device, now, set }: { device: Device; now: number; set: (wish: Wish) => Promise<void> }) {
+  const { report } = device, { range, target } = report, last = device.control?.last;
+  const [draft, setDraft] = useState<number | null>(null), [sending, setSending] = useState(false);
+  const label = KINDS[device.kind], switches = device.kind === 'airco' && (report.activity === 'on' || report.activity === 'off');
+  const pending = last && last.status === 'sent' && now - last.at < PENDING, busy = sending || !!pending;
+  const wrong = !busy && last && (last.status === 'failed' || last.status === 'expired') && now - last.at < FAILED ? last : null;
+  if (!label || device.availability !== 'live' || (!switches && !wrong && (!range || target == null))) return null;
+
+  const ask = async (wish: Wish) => { setSending(true); await set(wish); setDraft(null); setSending(false); };
+  const wanted = pending && last.action === 'set' ? last.value! : draft ?? target;
+  const move = (by: number) => {
+    const next = Math.min(range!.max, Math.max(range!.min, wanted! + by));
+    setDraft(next === target ? null : next);
+  };
+  return (
+    <div className="climate">
+      {switches && (
+        <div className="line">
+          <div><strong>{report.activity === 'on' ? 'Aan' : 'Uit'}</strong>{report.resumes && <span>{RESUMES[report.resumes]} als je hem aanzet</span>}</div>
+          <button type="button" className="toggle" role="switch" aria-label={device.name} aria-checked={report.activity === 'on'} disabled={busy} onClick={() => void ask({ on: report.activity !== 'on' })} />
+        </div>
+      )}
+      {range && target != null && wanted != null && (
+        <>
+          <div className="line">
+            <span>{label}</span>
+            <div className="step">
+              <button type="button" aria-label="Lager" disabled={busy || wanted <= range.min} onClick={() => move(-range.step)}>−</button>
+              <output data-draft={wanted !== target}>{degrees(wanted)}</output>
+              <button type="button" aria-label="Hoger" disabled={busy || wanted >= range.max} onClick={() => move(range.step)}>+</button>
+            </div>
+          </div>
+          {device.kind === 'boiler' && wanted <= range.min && <p>Lager kan niet via WattF, vanwege legionella.</p>}
+          {device.kind === 'boiler' && wanted > 55 && <p>Boven 55 °C helpt het elektrische element mee. Dat kost meer stroom.</p>}
+          {draft != null && !busy && (
+            <div className="sure">
+              <button type="button" onClick={() => void ask({ target: draft })}>Zet op {degrees(draft)}</button>
+              <button type="button" className="second" onClick={() => setDraft(null)}>Laat op {degrees(target)}</button>
+            </div>
+          )}
+        </>
+      )}
+      {busy && <p role="status">{pending ? 'Verstuurd. WattF wacht op bevestiging, dat kan twee minuten duren' : 'Bezig met versturen'}.</p>}
+      {wrong && <p role="alert">Niet gelukt. {wrong.reason}.</p>}
+    </div>
+  );
+}

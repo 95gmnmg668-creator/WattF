@@ -5,7 +5,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 ## Wat WattF wel en niet doet
 
 - WattF leest alleen de P1-meter, en de vaatwasser, de boiler en je lampen als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
-- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, kan de vaatwasser in deze stand niet starten en bevat geen code om de boiler, verwarming of airco's te veranderen. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt.
+- WattF vraagt alleen gegevens op. Het verandert niets aan de meter, kan de vaatwasser in deze stand niet starten en laat de boiler, verwarming en airco's met rust, tot je [bedienen](#daikin-bedienen) zelf aanzet. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt.
 - De meter en wat je via Daikin koppelt, leest WattF ook als er geen scherm openstaat. Dat staat bij Instellingen onder **Blijven lezen** en is daar uit te zetten. Dan stopt het lezen twee minuten nadat het laatste scherm dicht is. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt dan nog door tot hij klaar is.
 - De vaatwasser en de lampen leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet.
@@ -56,7 +56,7 @@ Het koppelen in deze stand en de melding zijn alleen met een nagebootste vaatwas
 
 ## Je boiler erbij
 
-Voor een boiler aan een Daikin-warmtepomp die al in de Onecta-app staat. WattF kijkt alleen mee: hoe warm het water is, op hoeveel graden het staat ingesteld en of de warmtepomp vanzelf of op vaste tijden opwarmt. Bij Apparaten komt ook **Verwarming** te staan, met de temperatuur in huis en de ingestelde temperatuur. Staan er airco's in je Onecta-app, dan verschijnen die ook: aan of uit, de stand, de temperatuur in de kamer en de ingestelde temperatuur. Een airco zonder verbinding staat er als *Offline*. Alles komt uit hetzelfde antwoord van Daikin, dus dat kost geen extra verzoeken. Regelt je warmtepomp op watertemperatuur in plaats van op de kamer, dan geeft Daikin de kamertemperatuur niet door. Dan staat dat er.
+Voor een boiler aan een Daikin-warmtepomp die al in de Onecta-app staat. WattF kijkt mee: hoe warm het water is, op hoeveel graden het staat ingesteld en of de warmtepomp vanzelf of op vaste tijden opwarmt. Bij Apparaten komt ook **Verwarming** te staan, met de temperatuur in huis en de ingestelde temperatuur. Staan er airco's in je Onecta-app, dan verschijnen die ook: aan of uit, de stand, de temperatuur in de kamer en de ingestelde temperatuur. Een airco zonder verbinding staat er als *Offline*. Alles komt uit hetzelfde antwoord van Daikin, dus dat kost geen extra verzoeken. Regelt je warmtepomp op watertemperatuur in plaats van op de kamer, dan geeft Daikin de kamertemperatuur niet door. Dan staat dat er.
 
 **Bij Daikin, één keer**
 
@@ -79,12 +79,32 @@ Daarna start WattF gewoon door en staan de boiler en de verwarming bij Apparaten
 
 Goed om te weten:
 
-- Daikin vraagt ook toestemming om te bedienen. Een recht om alleen te kijken is niet gevonden. WattF gebruikt het niet.
-- WattF kijkt hooguit elk kwartier. Daikin staat 200 verzoeken per dag toe voor al je Daikin-apparaten samen.
+- Daikin vraagt ook toestemming om te bedienen. Een recht om alleen te kijken is niet gevonden. WattF gebruikt het pas als je [bedienen](#daikin-bedienen) aanzet.
+- WattF kijkt hooguit elk kwartier. Daikin staat 200 verzoeken per dag toe voor al je Daikin-apparaten samen. Zijn er minder dan 40 over, dan kijkt WattF nog eens per uur, zodat bedienen blijft werken.
 - Gebruik deze koppeling op één computer tegelijk. Daikin geeft bij elke verlenging een nieuwe sleutel, dus twee computers loggen elkaar uit. Ga je naar een andere computer, stop WattF dan eerst op de oude.
 - De sleutels staan in `data/meter`. Wil je de koppeling weg, verwijder de app dan bij *My Apps*.
 
-Met deze stappen is een echte boiler gekoppeld. De kamertemperatuur en de airco's zijn alleen met een nagebootste Daikin getest. De stappen bij Daikin komen uit handleidingen van andere projecten ([1](https://www.npmjs.com/package/homebridge-daikin-cloud), [2](https://github.com/VarletNL/daikin-onecta-domoticz-bridge), [3](https://github.com/Cyberjamming/Domoticz-DaikinOnecta), [4](https://support.dobiss.com/books/nl-dobiss-nxt/page/daikin-integratie)), want de uitleg van Daikin zelf staat achter een pagina die niet te lezen was. Namen van knoppen kunnen dus iets anders zijn.
+Met deze stappen zijn een echte boiler, verwarming en airco's gekoppeld om mee te kijken. De stappen bij Daikin komen uit handleidingen van andere projecten ([1](https://www.npmjs.com/package/homebridge-daikin-cloud), [2](https://github.com/VarletNL/daikin-onecta-domoticz-bridge), [3](https://github.com/Cyberjamming/Domoticz-DaikinOnecta), [4](https://support.dobiss.com/books/nl-dobiss-nxt/page/daikin-integratie)), want de uitleg van Daikin zelf staat achter een pagina die niet te lezen was. Namen van knoppen kunnen dus iets anders zijn.
+
+## Daikin bedienen
+
+Dit staat uit. Zet het aan bij **Instellingen**, onder **Daikin bedienen**. Bij Apparaten verschijnen dan knoppen:
+
+| Apparaat | Wat kan | Grenzen van WattF |
+|---|---|---|
+| Airco | Aan, uit en temperatuur | 16 tot 30 °C |
+| Verwarming | Temperatuur in huis, per halve graad | 16 tot 23 °C |
+| Boiler | Temperatuur van het water, per graad | 50 tot 60 °C, zie [legionella](bedienen.md#grenzen-die-in-de-code-horen) |
+
+Laat Daikin minder toe, dan gelden de grenzen van Daikin.
+
+- Er verandert alleen iets als iemand tikt, op een toestel met de code of op de computer zelf. WattF doet het nooit vanzelf.
+- WattF zet de verwarming en het warme water nooit uit. Een airco die offline is, kun je niet bedienen.
+- Kiest iemand een temperatuur, dan verandert er pas iets na een tik op **Zet op**.
+- WattF kijkt vlak voor elke opdracht hoe het apparaat staat, en daarna tot drie keer of het is gelukt. Dat kan anderhalve minuut duren. Zolang Daikin het niet bevestigt, blijft de oude stand staan. Lukt het niet, dan staat dat er.
+- Een opdracht kost Daikin hooguit vijf verzoeken.
+
+Bedienen is alleen met een nagebootste Daikin getest.
 
 ## Wat WattF bewaart
 
