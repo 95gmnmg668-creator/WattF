@@ -21,6 +21,13 @@ export const at = (ms: number, now: number) => moment(ms, now).replace(/(?=\d\d:
 /** Something that is over, after "sinds": "14:10" or "gisteren 23:40". */
 export const ago = (ms: number, now: number) => `${ms < startOfDay(now) ? 'gisteren ' : ''}${clock(ms)}`;
 
+/** "3 uur" or "2 dagen", rounded down. */
+export function lasting(ms: number): string {
+  const minutes = Math.floor(ms / 60_000), hours = Math.floor(minutes / 60);
+  if (hours >= 48) return `${Math.floor(hours / 24)} dagen`;
+  return hours ? `${hours} uur` : `${minutes} ${minutes === 1 ? 'minuut' : 'minuten'}`;
+}
+
 /** "van 13:00 tot 16:00" or "morgen van 05:00 tot 09:00". */
 export const period = ({ start, end }: { start: number; end: number }, now: number) => `${moment(start, now).replace(/(?=\d\d:)/, 'van ')} tot ${clock(end)}`;
 

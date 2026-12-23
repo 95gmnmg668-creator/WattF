@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,8 @@ import { createApp } from '../server/app.ts';
 import { startMeter } from '../server/meter.ts';
 import { startFakeHome, type FakeHome } from '../server/sim/devices.ts';
 import { houseAt, type HouseState } from '../server/sim/house.ts';
-import { ago } from '../shared/format.ts';
+import { moodOf } from '../shared/dishes.ts';
+import { ago, lasting } from '../shared/format.ts';
 import type { Report, State } from '../shared/types.ts';
 import { fileTokens } from '../server/tokens.ts';
 import { HOUR } from '../shared/time.ts';
@@ -23,9 +24,9 @@ const off: Report = { activity: 'off', door: 'closed' }, finished: Report = { ac
 describe('the dishwasher is done', () => {
   it('says so when the machine reports it, and once', () => {
     expect(see(0, run(3))).toBeNull();
-    expect(see(4, finished)).toEqual({ name: 'Vaatwasser', at: T + 3 * MIN, sure: true });
+    expect(see(4, finished)).toEqual({ name: 'Vaatwasser', at: T + 3 * MIN, sure: true, seen: false, told: false });
     expect(see(8, off)?.at).toBe(T + 3 * MIN);
-    watch.dismiss(T + 3 * MIN);
+    watch.emptied(T + 3 * MIN);
     expect(watch.done).toBeNull();
     expect(see(12, off)).toBeNull();
   });
@@ -46,7 +47,7 @@ describe('the dishwasher is done', () => {
     see(4, finished);
     watch = new FinishWatch(dir);
     expect(watch.done).not.toBeNull();
-    watch.dismiss(watch.done!.at);
+    watch.emptied(watch.done!.at);
     watch = new FinishWatch(dir);
     expect(see(8, finished)).toBeNull();
     expect(see(200, off)).toBeNull();
@@ -54,7 +55,7 @@ describe('the dishwasher is done', () => {
   it('ignores a tap on an older message', () => {
     see(0, run(3));
     see(4, off);
-    watch.dismiss(T);
+    watch.emptied(T);
     expect(watch.done).not.toBeNull();
   });
   it('is quiet when someone stops the program, and after a day', () => {
@@ -73,32 +74,47 @@ describe('the dishwasher is done', () => {
     expect(see(4, { activity: 'unknown' })).toBeNull();
     expect(see(8, off)).not.toBeNull();
   });
-  it('is not fooled by a door that opens by itself to dry', () => {
+  it('stays until the dishes are out, whatever the door does', () => {
     see(0, run(3));
     see(4, finished);
-    expect(see(8, { activity: 'off', door: 'open' })).not.toBeNull();
-    expect(see(60, { activity: 'off', door: 'open' })).not.toBeNull();
-    expect(see(64, off)).toBeNull();
+    watch.know(T + 3 * MIN);
+    expect(watch.done).toMatchObject({ seen: true });
+    for (const [minute, door] of [[8, 'open'], [60, 'closed'], [64, 'open'], [5000, 'closed']] as const) expect(see(minute, { activity: 'off', door })).toMatchObject({ seen: true, at: T + 3 * MIN });
+    watch = new FinishWatch(dir);
+    expect(watch.done?.seen).toBe(true);
+    watch.emptied(T);
+    expect(watch.done).not.toBeNull();
+    watch.emptied(T + 3 * MIN);
+    expect(watch.done).toBeNull();
   });
-  it('goes away when the door opens later, or when a new run starts', () => {
+  it('goes away when a new run starts', () => {
     see(0, run(3));
     see(4, finished);
-    expect(see(40, { activity: 'on', door: 'open' })).toBeNull();
-    see(100, run(3));
-    see(104, finished);
     expect(see(108, run(100))).toBeNull();
-    expect(see(208, finished)).not.toBeNull();
+    expect(see(208, finished)).toMatchObject({ seen: false });
+  });
+  it('believes someone who says that it is still full, but not while it runs', () => {
+    see(0, { activity: 'on', door: 'open' });
+    watch.full('Vaatwasser', T);
+    expect(see(4, off)).toEqual({ name: 'Vaatwasser', at: T, sure: true, seen: true, told: true });
+    see(8, run(60));
+    watch.full('Vaatwasser', T + 9 * MIN);
+    expect(watch.done).toBeNull();
+  });
+  it('reads what an older version kept', () => {
+    writeFileSync(join(dir, 'finish.json'), JSON.stringify({ run: null, done: { name: 'Vaatwasser', at: T, sure: true }, told: false, door: 'open' }));
+    expect(new FinishWatch(dir).done).toMatchObject({ at: T, seen: false });
   });
   it('is less sure when the machine stops answering', () => {
     const silent = (minute: number) => { watch.silent({ name: 'Vaatwasser' }, T + minute * MIN); return watch.done; };
     see(0, run(30));
     expect(silent(20)).toBeNull();
     expect(silent(35)).toBeNull();
-    expect(silent(41)).toEqual({ name: 'Vaatwasser', at: T + 30 * MIN, sure: false });
+    expect(silent(41)).toEqual({ name: 'Vaatwasser', at: T + 30 * MIN, sure: false, seen: false, told: false });
     // it turns out to be still busy
     expect(see(44, run(10))).toBeNull();
     expect(silent(70)?.sure).toBe(false);
-    watch.dismiss(watch.done!.at);
+    watch.emptied(watch.done!.at);
     expect(silent(80)).toBeNull();
     expect(see(84, off)).toBeNull();
   });
@@ -107,9 +123,19 @@ describe('the dishwasher is done', () => {
     expect(see(60, run(60))).toBeNull();
     expect(see(124, off)?.at).toBe(T + 120 * MIN);
   });
+  it('looks angrier the longer it waits, but not at night', () => {
+    expect([0, 0.9, 1, 1.9, 2, 3.9, 4, 8].map((h) => moodOf(T, T + h * HOUR))).toEqual(['blij', 'blij', 'neutraal', 'neutraal', 'boos', 'boos', 'woest', 'woest']);
+    // done at night: it starts to count at seven
+    expect([26, 31, 31.9, 32, 33, 35].map((h) => moodOf(at(25), at(h)))).toEqual(['blij', 'blij', 'blij', 'neutraal', 'boos', 'woest']);
+    // two hours in the evening, calm at night, and on from there in the morning
+    expect([22.9, 23, 30, 31].map((h) => moodOf(at(20.5), at(h)))).toEqual(['boos', 'neutraal', 'neutraal', 'boos']);
+    expect(moodOf(at(14), at(31))).toBe('woest');
+    expect(moodOf(T - 40 * 24 * HOUR, T)).toBe('woest');
+  });
   it('names the time', () => {
     expect(ago(at(14), at(15))).toBe('14:00');
     expect(ago(at(-1), at(8))).toBe('gisteren 23:00');
+    expect([1, 59, 60, 47 * 60, 48 * 60].map((m) => lasting(m * MIN))).toEqual(['1 minuut', '59 minuten', '1 uur', '47 uur', '2 dagen']);
   });
 });
 
@@ -137,11 +163,13 @@ describe('from the machine to the screen', () => {
     const { finish } = await get();
     expect(finish).toMatchObject({ name: 'Vaatwasser', sure: true });
     expect((await tap({ at: 'nu' })).status).toBe(400);
-    expect((await tap({ at: finish!.at }, { origin: 'http://ergens.nl' })).status).toBe(403);
+    expect((await tap({ at: finish!.at, action: 'emptied' }, { origin: 'http://ergens.nl' })).status).toBe(403);
     expect((await get()).finish).not.toBeNull();
-    expect(((await (await tap({ at: finish!.at })).json()) as State).finish).toBeNull();
+    expect(((await (await tap({ at: finish!.at, action: 'seen' })).json()) as State).finish).toMatchObject({ seen: true });
+    expect(((await (await tap({ at: finish!.at, action: 'emptied' })).json()) as State).finish).toBeNull();
     await running.engine.hub.poll(true);
     expect((await get()).finish).toBeNull();
+    expect(((await (await tap({ action: 'full' })).json()) as State).finish).toMatchObject({ name: 'Vaatwasser', told: true });
     expect(existsSync(join(dir, 'finish.json'))).toBe(true);
     expect(home.requests.filter((r) => r.device === 'bosch' && r.method !== 'GET')).toEqual([]);
   });
