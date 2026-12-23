@@ -155,17 +155,22 @@ export async function startFakeHome(house: () => HouseState): Promise<FakeHome> 
   await new Promise<void>((r) => ps5.bind(0, '127.0.0.1', r));
   closers.push(() => new Promise<void>((r) => ps5.close(r)));
 
-  const television = new WebSocketServer({ host: '127.0.0.1', port: 0 });
-  television.on('connection', (ws) => ws.on('message', (raw) => {
-    const m = JSON.parse(raw.toString()) as { id: string; type: string; uri?: string; payload?: Record<string, unknown> };
-    requests.push({ device: 'tv', method: m.type, path: m.uri ?? '' });
-    const answer = (type: string, payload: object) => ws.send(JSON.stringify({ type, id: m.id, payload }));
-    if (m.type === 'register') answer('registered', { 'client-key': 'voorbeeld' });
-    else if (m.uri === 'ssap://com.webos.service.tvpower/power/getPowerState') answer('response', { returnValue: true, state: house().tv ? 'Active' : 'Active Standby' });
-    else answer('error', { returnValue: false });
-  }));
-  await new Promise<void>((r) => television.once('listening', r));
-  closers.push(() => new Promise((r) => { television.clients.forEach((c) => c.terminate()); television.close(r); }));
+  /** An LG television. Only reading works: switching off in the imagined household never reaches it. */
+  const television = async (device: string, on: () => boolean) => {
+    const tv = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    tv.on('connection', (ws) => ws.on('message', (raw) => {
+      const m = JSON.parse(raw.toString()) as { id: string; type: string; uri?: string; payload?: Record<string, unknown> };
+      requests.push({ device, method: m.type, path: m.uri ?? '' });
+      const answer = (type: string, payload: object) => ws.send(JSON.stringify({ type, id: m.id, payload }));
+      if (m.type === 'register') answer('registered', { 'client-key': 'voorbeeld' });
+      else if (m.uri === 'ssap://com.webos.service.tvpower/power/getPowerState') answer('response', { returnValue: true, state: on() ? 'Active' : 'Active Standby' });
+      else answer('error', { returnValue: false });
+    }));
+    await new Promise<void>((r) => tv.once('listening', r));
+    closers.push(() => new Promise((r) => { tv.clients.forEach((c) => c.terminate()); tv.close(r); }));
+    return tv;
+  };
+  const tv1 = await television('tv', () => house().tv), tv2 = await television('tv-2', () => false);
 
   const port = (s: { address(): unknown }) => (s.address() as AddressInfo).port;
   const fromHa = (entities: object) => ({ type: 'homeassistant', url: ha, token: 'voorbeeld', entities });
@@ -182,8 +187,8 @@ export async function startFakeHome(house: () => HouseState): Promise<FakeHome> 
       { id: 'washer', kind: 'washer', name: 'Wasmachine', link: { type: 'homewizard', host: washer } },
       { id: 'dryer', kind: 'dryer', name: 'Droger', link: { type: 'homewizard', host: dryer } },
       { id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', host: hueBridge, key: 'voorbeeld' } },
-      { id: 'tv-1', kind: 'tv', name: 'Tv 1', link: { type: 'webos', host: '127.0.0.1', port: port(television), secure: false } },
-      { id: 'tv-2', kind: 'tv', name: 'Tv 2' },
+      { id: 'tv-1', kind: 'tv', name: 'Tv 1', link: { type: 'webos', host: '127.0.0.1', port: port(tv1), secure: false } },
+      { id: 'tv-2', kind: 'tv', name: 'Tv 2', link: { type: 'webos', host: '127.0.0.1', port: port(tv2), secure: false } },
       { id: 'tv-3', kind: 'oldtv', name: 'Oude tv' },
       { id: 'apple-tv-1', kind: 'mediaplayer', name: 'Apple TV 1', link: fromHa({ state: 'media_player.apple_tv_1' }) },
       { id: 'apple-tv-2', kind: 'mediaplayer', name: 'Apple TV 2', link: fromHa({ state: 'media_player.apple_tv_2' }) },
