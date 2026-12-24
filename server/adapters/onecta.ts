@@ -120,7 +120,6 @@ export function parseAirco(body: unknown, gateway?: string): Report {
   const report: Report = { activity: on ? 'on' : onOffMode ? 'off' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value };
   const set = mode && temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature;
   if (on && mode) report.mode = mode;
-  if (onOffMode?.value === 'off' && mode) report.resumes = mode;
   if (on && set) aim(report, set, 'airco');
   return report;
 }
@@ -137,6 +136,8 @@ export interface Target {
   /** false when Daikin has no connection to the device. */
   up: boolean;
   on: { value: boolean; settable: boolean } | null;
+  /** What it does while it is on: heating, cooling and so on. `can` is empty when Daikin does not say what is possible. */
+  mode?: { value: string; settable: boolean; can: string[] };
   /** null when there is no temperature to set now, for example because it is off. */
   set: (Setpoint & { path: string }) | null;
   /** Boiler only: how warm the water is. */
@@ -151,8 +152,8 @@ export function targetIn(body: unknown, part: Part, gateway?: string): Target | 
   if (!found) return null;
   const up = found.isCloudConnectionUp?.value !== false;
   if (!raw) return { gateway: found.id, point: '', up, on: null, set: null };
-  const { embeddedId, onOffMode } = z.object({ embeddedId: z.string(), onOffMode: z.object({ value: z.string(), settable: z.boolean().default(false) }).optional() }).parse(raw);
-  const on = onOffMode ? { value: onOffMode.value === 'on', settable: onOffMode.settable } : null, base = { gateway: found.id, point: embeddedId, up, on };
+  const { embeddedId, onOffMode, operationMode: does } = z.object({ embeddedId: z.string(), operationMode: z.object({ value: z.string(), settable: z.boolean().default(false), values: z.array(z.string()).default([]) }).optional(), onOffMode: z.object({ value: z.string(), settable: z.boolean().default(false) }).optional() }).parse(raw);
+  const on = onOffMode ? { value: onOffMode.value === 'on', settable: onOffMode.settable } : null, base = { gateway: found.id, point: embeddedId, up, on, ...(does && { mode: { value: does.value, settable: does.settable, can: does.values } }) };
   if (part === 'tank') {
     const { sensoryData, temperatureControl } = tank.parse(raw), set = temperatureControl?.value.operationModes.heating?.setpoints.domesticHotWaterTemperature;
     return { ...base, water: sensoryData?.value.tankTemperature?.value, set: set && on?.value ? { ...set, path: '/operationModes/heating/setpoints/domesticHotWaterTemperature' } : null };

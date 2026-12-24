@@ -70,8 +70,10 @@ export class StartButton {
       const all = offers.sort((a, b) => order(a.key) - order(b.key)).map((o) => ({ key: o.key, program: this.show(o, onMachine) }));
       const eco = all.find((p) => isEco(p.key))?.program, auto = all.find((p) => isAuto(p.key))?.program;
       const suggested = (isNight(this.now()) ? eco : auto) ?? all.find((p) => p.key === onMachine?.key)?.program ?? all[0]!.program;
+      // whatever else is set on the machine is not part of the promise of the round button
+      const plain = offers.find((o) => isAuto(o.key) && o.possible.some(isDry));
       return {
-        obstacle: null, programs: all.map((p) => p.program), suggested: suggested.id, machine: onMachine && programName(onMachine.key),
+        obstacle: null, programs: all.map((p) => p.program), suggested: suggested.id, quick: !plain ? null : auto?.dry && auto.extras.length === 1 ? auto.id : this.show({ ...plain, possible: plain.possible.filter(isDry) }, onMachine).id, machine: onMachine && programName(onMachine.key),
         tonight: eco && eco !== suggested && suggested.later && eco.later && isNight(suggested.later.at) && isNight(eco.later.at) ? eco.id : null
       };
     } catch (e) { throw inWords(e); }

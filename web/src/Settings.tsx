@@ -4,17 +4,23 @@ import { EXTREME } from '../../shared/plan.ts';
 import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
-import type { Settings, State } from '../../shared/types.ts';
+import { aircoMode, MOST, picks, possible } from '../../shared/shortcuts.ts';
+import type { AircoMode, Settings, State } from '../../shared/types.ts';
 import { CalendarRow } from './CalendarRow.tsx';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
+import { Toggle } from './Toggle.tsx';
+
+/** When a round button stands on the first screen. */
+type When = 'never' | 'summer' | 'always';
 
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
-  const { settings: s, contract, demo } = state;
+  const { settings: s, contract, demo } = state, round = possible(state.devices), shown = picks(state.devices, s);
+  const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
   return (
     <div className="settings">
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
@@ -31,6 +37,26 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
             <option value="">Midden van Nederland</option>
             {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}
           </select>
+        </Row>
+      )}
+      {round.length > 0 && (
+        <Row name="Knoppen op Nu" note={`Zet aan wat je op het eerste scherm wilt zien, hooguit ${MOST}.${round.some((x) => x.kind === 'airco') ? ' Zomer is van mei tot en met september.' : ''}`}>
+          <div className="switches" role="group" aria-label="Knoppen op Nu">
+            {round.map(({ id, kind, name }) => {
+              const on = shown.all.includes(id), full = !on && shown.all.length >= MOST;
+              return (
+                <div key={id}><span>{name}</span>{kind === 'airco'
+                  ? <Choice<When> name={name} able={!full} value={!on ? 'never' : shown.summer.includes(id) ? 'summer' : 'always'} pick={(when) => place(id, when)} options={[{ value: 'never', label: 'Uit' }, { value: 'summer', label: 'Zomer' }, { value: 'always', label: 'Altijd' }]} />
+                  : <Toggle name={name} on={on} wish={null} able={!full} tap={(to) => place(id, to ? 'always' : 'never')} />}
+                </div>
+              );
+            })}
+          </div>
+        </Row>
+      )}
+      {round.some((x) => x.kind === 'airco') && (
+        <Row name="Airco aanzetten" note={s.aircoMode ? `Hij gaat altijd ${s.aircoMode === 'heating' ? 'verwarmen' : 'koelen'}.` : `Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Nu dus ${aircoMode(s, state.now) === 'heating' ? 'verwarmen' : 'koelen'}.`}>
+          <Choice<AircoMode | null> name="Airco aanzetten" value={s.aircoMode} pick={(aircoMode) => change({ aircoMode })} options={[{ value: null, label: 'Seizoen' }, { value: 'heating', label: 'Verwarmen' }, { value: 'cooling', label: 'Koelen' }]} />
         </Row>
       )}
       <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh in ${yearOf(state.now)}.` : 'Elk uur dezelfde prijs.'}>

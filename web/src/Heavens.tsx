@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { heavensAt, moonsOfJupiter, type Heavens, type Light, type Name, type Spot } from '../../shared/heavens.ts';
 import { clock } from '../../shared/format.ts';
 import type { State } from '../../shared/types.ts';
 import { Globe, Meteor } from './Globe.tsx';
+import { SolarSystem } from './SolarSystem.tsx';
 import { momentAt, starlight, sunlight } from './Sky.tsx';
 
 /** The screen closes by itself, so the one on the wall goes back to the costs. */
-const IDLE = 120_000, STEP = 5 * 60_000;
+export const IDLE = 120_000;
+const STEP = 5 * 60_000;
 
 let last: { at: number; heavens: Heavens | null } | undefined;
 /** Only when the sky is clear, and never next to bad weather. The sky hardly moves in five minutes. */
@@ -66,7 +68,7 @@ function Moons({ date }: { date: number }) {
   );
 }
 
-function howFar(km: number): string {
+export function howFar(km: number): string {
   const nl = (n: number) => n.toLocaleString('nl-NL', { maximumSignificantDigits: 3 });
   return km < 1e6 ? `${nl(km)} km` : `${nl(km / 1e6)} miljoen km`;
 }
@@ -75,7 +77,7 @@ function lightTime(km: number): string {
   return seconds < 60 ? `${seconds.toFixed(1).replace('.', ',')} seconden` : minutes < 60 ? `${minutes} ${minutes === 1 ? 'minuut' : 'minuten'}` : `${Math.floor(minutes / 60)} uur en ${minutes % 60} min`;
 }
 
-export function HeavenScreen({ heavens, date, close }: { heavens: Heavens; date: number; close: () => void }) {
+function HeavenScreen({ heavens, date, close }: { heavens: Heavens; date: number; close: () => void }) {
   const { lights, about } = heavens, first = about.at(-1) ?? null;
   const [picked, pick] = useState<Name | null>(first);
   // what has set in the meantime cannot stay chosen
@@ -101,4 +103,10 @@ export function HeavenScreen({ heavens, date, close }: { heavens: Heavens; date:
       <p className="credit">Beelden: Solar System Scope, CC BY 4.0</p>
     </section>
   );
+}
+
+/** What opens after a tap: a flight to it through the solar system. Shooting stars and eclipses are not to be seen from there, and neither is anything on a screen without 3D. */
+export function Gaze({ heavens, date, close }: { heavens: Heavens; date: number; close: () => void }) {
+  const [flat, setFlat] = useState(!heavens.about.length || !!heavens.red || !!heavens.bite), failed = useCallback(() => setFlat(true), [setFlat]);
+  return flat ? <HeavenScreen heavens={heavens} date={date} close={close} /> : <SolarSystem heavens={heavens} date={date} close={close} failed={failed} />;
 }

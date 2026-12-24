@@ -1,5 +1,11 @@
+import type { Command } from '../../shared/types.ts';
+
 /** What someone just asked for, as long as the device has not confirmed it. */
 export const going = (on: boolean) => (on ? 'Gaat aan' : 'Gaat uit');
+
+/** Longer than a bridge or a television takes. After that nothing follows any more, for example because WattF restarted. */
+const PENDING = 20_000;
+export const waits = (last: Command | null | undefined, now: number) => !!last && (last.status === 'requested' || last.status === 'sent') && now - last.at < PENDING;
 
 /**
  * Turns over at the tap itself. `wish` is what was asked and is not confirmed yet: until then the switch stays in that

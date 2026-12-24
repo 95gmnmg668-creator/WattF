@@ -163,7 +163,7 @@ describe('what Daikin tells', () => {
   });
   it('reads an air conditioner, and nothing of one that is offline', () => {
     expect(parseAirco(answer(), 'AB-12')).toEqual({ activity: 'on', mode: 'cooling', temperature: 26, outside: 30, target: 23, adjustable: true, range: { min: 16, max: 30, step: 0.5 } });
-    expect(parseAirco(answer({ airco: 'off' }), 'AB-12')).toEqual({ activity: 'off', resumes: 'cooling', temperature: 26, outside: 30 });
+    expect(parseAirco(answer({ airco: 'off' }), 'AB-12')).toEqual({ activity: 'off', temperature: 26, outside: 30 });
     expect(parseAirco(answer(), 'cd-34')).toEqual({ activity: 'offline' });
     expect(() => parseAirco(answer(), 'weg')).toThrow('niet meer');
   });
