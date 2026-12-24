@@ -1,0 +1,8 @@
+[Unit]
+Description=Waits until someone approves a new version of WattF on the screen
+
+[Path]
+PathExists=/var/lib/wattf/update-request
+
+[Install]
+WantedBy=multi-user.target

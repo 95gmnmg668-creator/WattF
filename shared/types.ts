@@ -429,7 +429,8 @@ export interface SourceStatus { id: string; name: string; ok: boolean; at: numbe
 export interface Background { missed: number; mac: boolean; awake: boolean }
 
 /** The version of WattF itself. `newest` is null while nobody knows whether there is a newer one. */
-export interface Version { at: number; newest: boolean | null }
+export interface Version { at: number; newest: boolean | null; /** When the newer version was made. */ next: number | null; /** null when this computer cannot install one by itself. */ update: Update | null }
+export interface Update { phase: 'ready' | 'busy' | 'failed'; /** Why the last attempt failed. */ problem: string }
 
 /** `at`: when a phone last delivered the list. `count`: appointments still to come. `problem`: why the last delivery was refused. */
 export interface Calendar { linked: boolean; at: number | null; count: number; age: 'fresh' | 'old' | 'expired'; problem: string | null }
@@ -478,4 +479,6 @@ export interface State {
   sources: SourceStatus[];
   /** null when WattF does not know its own version. */
   version: Version | null;
+  /** When someone last fetched a copy of the readings. null where there is nothing to keep. */
+  backup: { at: number | null } | null;
 }
