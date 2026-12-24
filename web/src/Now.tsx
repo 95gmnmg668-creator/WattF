@@ -16,7 +16,7 @@ import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
 import { Shortcuts } from './Shortcuts.tsx';
 
-const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.'];
+const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.', 'Oefenen jullie voor Schiphol?', 'De bank leest niet, dat heb ik gevraagd.', 'De planten vinden het gezellig, de meter ook.', 'Zelfs de maan neemt weleens een nacht vrij.'];
 
 const CLOUD = 'M7 15a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 6.5 4.3 4.3 0 0 1 17.5 15z';
 const OUTSIDE: Record<Outside, string> = {

@@ -582,7 +582,7 @@ export class Engine {
 
   private lights(now: number, devices: Device[], prices: PriceSlot[]): LightNote | null {
     const names = this.settings.current.roomNames;
-    const rooms = devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? [])
+    const rooms = devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => (d.report.rooms ?? []).filter((r) => !d.report.groups?.some((g) => g.id === r.id && g.outside)))
       .filter((r) => r.since != null && now - r.since >= LIGHTS_TOO_LONG * HOUR);
     if (!rooms.length) return null;
     const from = Math.min(...rooms.map((r) => r.since!)), kw = rooms.reduce((n, r) => n + r.watts, 0) / 1000;

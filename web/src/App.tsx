@@ -16,7 +16,7 @@ const SCREENS = [
 ] as const;
 
 export function App() {
-  const { state, lost, locked, change, example, answer, dishes, learn, lamp, climate, boost, tvOff, refresh } = useWattf();
+  const { state, lost, locked, change, example, answer, dishes, learn, lamp, look, scene, climate, boost, tvOff, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu'), [device, open] = useState<string | null>(null);
   const recording = state?.devices.find((d) => d.recognise?.recording);
 
@@ -27,7 +27,7 @@ export function App() {
   if (locked) return <Enter done={refresh} />;
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
-      <main className={screen === 'nu' ? 'tablet dark' : 'tablet'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
+      <main className={screen === 'nu' ? 'tablet dark' : state?.settings.look === 'light' ? 'tablet' : 'tablet night'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
         {moment && screen === 'nu' && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
@@ -40,7 +40,7 @@ export function App() {
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} refresh={refresh} />
-          : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} refresh={refresh} />}
       </main>

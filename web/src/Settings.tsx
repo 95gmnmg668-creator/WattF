@@ -39,6 +39,9 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
           </select>
         </Row>
       )}
+      <Row name="Weergave" note="Op al je schermen. Nu houdt altijd de kleuren van de lucht.">
+        <Choice<'dark' | 'light'> name="Weergave" value={s.look} pick={(look) => change({ look })} options={[{ value: 'dark', label: 'Donker' }, { value: 'light', label: 'Licht' }]} />
+      </Row>
       {round.length > 0 && (
         <Row name="Knoppen op Nu" note={`Zet aan wat je op het eerste scherm wilt zien, hooguit ${MOST}.${round.some((x) => x.kind === 'airco') ? ' Zomer is van mei tot en met september.' : ''}`}>
           <div className="switches" role="group" aria-label="Knoppen op Nu">
