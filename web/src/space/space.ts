@@ -1,18 +1,17 @@
 import { GeoVector, HelioVector, JupiterMoons, MakeTime, RotateVector, Rotation_EQJ_ECL, RotationAxis, Body, Vector } from 'astronomy-engine';
 import * as THREE from 'three';
-import ringMap from '../planets/ring.png';
 import { BODIES, type Id, type Info } from './bodies.ts';
-import { corona, glow, milkyWay, pebble, planet, rings, starDots, sun } from './shaders.ts';
+import { corona, glow, milkyWay, pebble, planet, RING, rings, starDots, sun } from './shaders.ts';
 import { shipIn } from './ship.ts';
 import stars from './stars.json';
 
-const MAPS = import.meta.glob<string>('./maps/*.jpg', { eager: true, query: '?url', import: 'default' });
+const MAPS = import.meta.glob<string>('./maps/*.{jpg,webp,png}', { eager: true, query: '?url', import: 'default' });
+/** The sharp ones are large, so only the planet in front of you gets them. */
+const SHARPER = import.meta.glob<string>('./maps/fine/*.{jpg,webp}', { eager: true, query: '?url', import: 'default' });
 const V3 = THREE.Vector3, RAD = Math.PI / 180, KM = 149_597_870.7, DAY = 86_400_000, FOV = 50, TAN = Math.tan((FOV / 2) * RAD);
-/** Ring from and to, in radii of Saturn. */
-const RING = [1.15, 2.27] as const;
 /** Sharpest and coarsest picture, in dots per pixel. */
 const SHARP = 2, COARSE = 0.75;
-const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
 interface Place { at: THREE.Vector3; label: HTMLElement }
 interface Thing extends Info { group: THREE.Group; ball: THREE.Mesh; look: THREE.ShaderMaterial; rings?: THREE.ShaderMaterial; pole: THREE.Vector3; scale: number; pixels: number; label: HTMLElement; wide: number; marks: Place[] }
@@ -60,6 +59,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
   const thing = (id: Id) => things.get(id)!, halo = corona();
 
   function release() {
+    blur();
     scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Points) { (o.geometry as THREE.BufferGeometry).dispose(); for (const m of [o.material].flat() as THREE.Material[]) m.dispose(); } });
     for (const t of [...textures, ...targets]) t.dispose();
     renderer.dispose();
@@ -68,7 +68,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
 
   // ---------------------------------------------------------------- what there is to see
   let loaded = 0;
-  const wanted = Object.keys(MAPS).length + 1;
+  const wanted = Object.keys(MAPS).length;
   async function load(url: string | undefined) {
     if (!url) return null;
     const t = await loader.loadAsync(url);
@@ -121,17 +121,18 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
   }
 
   async function make(info: Info) {
-    const { id, size, air, year } = info, key = id.toLowerCase(), earth = id === 'Earth', saturn = id === 'Saturn', url = (name: string) => MAPS[`./maps/${name}.jpg`];
-    const [map, relief, water, clouds, ring] = await Promise.all([load(url(key)), load(info.relief ? url(`${key}-relief`) : undefined), load(earth ? url('earth-water') : undefined), load(earth ? url('earth-clouds') : undefined), load(saturn ? ringMap : undefined)]);
+    const { id, size, air, year } = info, key = id.toLowerCase(), earth = id === 'Earth', saturn = id === 'Saturn', url = (name: string, kind = 'webp') => MAPS[`./maps/${name}.${kind}`];
+    const [map, relief, water, clouds, lights, ring] = await Promise.all([load(url(key)), load(info.relief ? url(`${key}-relief`, 'jpg') : undefined), load(earth ? url('earth-water') : undefined), load(earth ? url('earth-clouds') : undefined), load(earth ? url('earth-night') : undefined), load(saturn ? url('rings', 'png') : undefined)]);
     if (signal.aborted) return;
     const group = new THREE.Group();
     if (id === 'Moon') group.position.copy(placeOf('Earth', now)).addScaledVector(fromVector(GeoVector(Body.Moon, now, true)).normalize(), 1.75);
     else if (year) { group.position.copy(placeOf(id, now)); orbit(id, year); }
-    const ball = new THREE.Mesh(sphere), pole = turn(ball, id), centre = group.position.clone(), look = id === 'Sun' ? sun(map) : planet({ map, relief, water, clouds, ring }, air, size, pole, centre);
+    const ball = new THREE.Mesh(sphere), pole = turn(ball, id), centre = group.position.clone(), look = id === 'Sun' ? sun(map) : planet({ map, relief, water, clouds, lights, ring }, air, info.wind, size, pole, centre);
+    if (ring) Object.assign(ring, { wrapS: THREE.ClampToEdgeWrapping, anisotropy: 1, needsUpdate: true });
     ball.material = look;
-    ball.scale.setScalar(size);
+    ball.scale.set(size, size * (1 - (info.flat ?? 0)), size);
     group.add(ball);
-    const made: Thing = { ...info, group, ball, look, pole, scale: 1, pixels: 0, label: label('', info.name), wide: 0, marks: (info.places ?? []).map(([name, more, lat, lon]) => ({ at: new V3(Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.sin(lat * RAD), -Math.cos(lat * RAD) * Math.sin(lon * RAD)), label: label('place', name, more) })) };
+    const made: Thing = { ...info, group, ball, look, pole, scale: 1, pixels: 0, label: label('', info.name), wide: 0, marks: (info.places ?? []).map(([name, more, lat, lon]) => ({ at: new V3(Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.sin(lat * RAD) * (1 - (info.flat ?? 0)), -Math.cos(lat * RAD) * Math.sin(lon * RAD)), label: label('place', name, more) })) };
     if (id === 'Sun') {
       const light = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), halo);
       light.scale.setScalar(size * 7);
@@ -142,12 +143,13 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     }
     if (air) {
       const reach = earth || id === 'Venus' ? 1.07 : 1.045, edge = new THREE.Mesh(sphere, glow(air, reach));
-      edge.scale.setScalar(size * reach);
+      edge.scale.copy(ball.scale).multiplyScalar(reach);
+      edge.quaternion.copy(ball.quaternion);
       group.add(edge);
     }
     if (ring) {
       made.rings = rings(ring, size, pole, centre);
-      const flat = new THREE.Mesh(new THREE.RingGeometry(...RING, 192, 1), made.rings);
+      const flat = new THREE.Mesh(new THREE.RingGeometry(...RING, 256, 1), made.rings);
       flat.scale.setScalar(size);
       flat.quaternion.setFromUnitVectors(new V3(0, 0, 1), pole);
       flat.renderOrder = 1;
@@ -156,6 +158,49 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     if (id === 'Jupiter') moonsOf(made);
     things.set(id, made);
     scene.add(group);
+  }
+
+  // ---------------------------------------------------------------- sharper when you are there
+  let sharpest: { of: Thing; since: number; maps: THREE.Texture[] } | null = null;
+  function blur() {
+    if (!sharpest) return;
+    const u = sharpest.of.look.uniforms;
+    u.fine!.value = 0;
+    u.sharp!.value = u.sharpRelief!.value = null;
+    for (const t of sharpest.maps) { t.dispose(); (t.image as ImageBitmap | null)?.close(); }
+    sharpest = null;
+  }
+  /** Reads a picture beside the drawing, so the movement goes on meanwhile. */
+  async function sharp(url: string) {
+    const picture = new Image();
+    picture.src = url;
+    await picture.decode();
+    const t = new THREE.Texture(await createImageBitmap(picture, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+    t.flipY = false;
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }
+  /** One planet at a time has its sharp maps, so an ordinary tablet has room enough for them. */
+  async function sharpen(of: Thing) {
+    if (sharpest?.of === of) return;
+    blur();
+    if (!of.sharp || renderer.capabilities.maxTextureSize < 4096) return;
+    const mine: NonNullable<typeof sharpest> = { of, since: 0, maps: [] }, key = of.id.toLowerCase(), gone = () => sharpest !== mine || signal.aborted;
+    sharpest = mine;
+    try {
+      for (const [name, uniform] of [[`${key}.webp`, 'sharp'], [`${key}-relief.jpg`, 'sharpRelief']] as const) {
+        const url = SHARPER[`./maps/fine/${name}`];
+        if (!url) { of.look.uniforms[uniform]!.value = of.look.uniforms.relief!.value; continue; }
+        const t = await sharp(url);
+        if (gone()) { (t.image as ImageBitmap).close(); return; }
+        mine.maps.push(t);
+        renderer.initTexture(t);
+        of.look.uniforms[uniform]!.value = t;
+      }
+      mine.since = performance.now();
+    } catch { /* then the ordinary maps stay */ }
   }
 
   function sky() {
@@ -210,17 +255,17 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     for (const m of companions) m.wide = m.label.offsetWidth;
   }
 
-  /** A good side to look from: at an angle to the sunlight. */
+  /** A good side to look from: at an angle to the sunlight, and rather on the side from where the slow turning brings more of it into view. */
   function angle(t: Thing): Omit<View, 'far'> {
     if (t.id === 'Sun') return { turn: eye.turn + 0.5, high: 0.12 };
     const p = t.group.position, toSun = Math.atan2(-p.x, -p.z), sunny = p.clone().negate().normalize();
-    let best = { turn: toSun + 0.78, high: 0.13 };
+    let best = { turn: toSun - 0.9, high: 0.13 };
     if (t.rings) {
       // on the lit side of the rings, and not right along their edge
       const side = Math.sign(sunny.dot(t.pole)) || 1;
       let worst = Infinity;
       for (let a = -1.15; a <= 1.15; a += 0.05) for (let h = -0.6; h <= 0.6; h += 0.05) {
-        const c = Math.cos(h), d = new V3(Math.sin(toSun + a) * c, Math.sin(h), Math.cos(toSun + a) * c), off = Math.abs(d.dot(t.pole) * side - 0.33) * 3 + Math.abs(d.angleTo(sunny) - 0.85) + Math.abs(h) * 0.3;
+        const c = Math.cos(h), d = new V3(Math.sin(toSun + a) * c, Math.sin(h), Math.cos(toSun + a) * c), off = Math.abs(d.dot(t.pole) * side - 0.33) * 3 + Math.abs(d.angleTo(sunny) - 0.9) + (a > 0 ? 0.06 : 0) + Math.abs(h) * 0.3;
         if (off < worst) { worst = off; best = { turn: toSun + a, high: h }; }
       }
       return best;
@@ -229,7 +274,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     let most = 0.35;
     for (let a = -1.25; a <= 1.25; a += 0.05) {
       const d = new V3(Math.sin(toSun + a) * 0.99, 0.13, Math.cos(toSun + a) * 0.99);
-      let score = -Math.abs(Math.abs(a) - 0.78) * 0.5;
+      let score = -Math.abs(Math.abs(a) - 0.9) * 0.5 - (a > 0 ? 0.06 : 0);
       t.marks.forEach(({ at }, i) => { const w = at.clone().applyQuaternion(t.ball.quaternion), seen = w.dot(d); if (seen > 0.4 && w.dot(sunny) > 0.12) score += (i ? 0.35 : 0.9) * Math.min(seen, 0.85); });
       if (score > most) { most = score; best = { turn: toSun + a, high: 0.13 }; }
     }
@@ -253,6 +298,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     // first a bit up on the way, so that you see where you are going
     const arc = !id || eye.far > 40 ? 0 : Math.log(Math.max(1, (eye.aim.distanceTo(aim) * 1.1) / Math.max(eye.far, to.far)));
     flight = { t: 0, lasts: calm ? 0.01 : lasts ?? clamp(1.9 + arc * 0.5, 1.9, 3.4), from: { aim: eye.aim.clone(), turn: eye.turn, high: eye.high, far: eye.far }, to, aim, arc };
+    if (t !== focus) blur();
     focus = t;
     overview = !id;
     tell(id);
@@ -332,7 +378,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
       eye.turn = from.turn + (to.turn - from.turn) * k;
       eye.high = from.high + (to.high - from.high) * k;
       Object.assign(wish, { turn: eye.turn, high: eye.high, far: eye.far });
-      if (t >= 1) flight = null;
+      if (t >= 1) { flight = null; if (!overview) void sharpen(focus); }
     } else {
       if (!fingers.size) { wish.turn += speed; speed *= Math.exp(-dt * 3.5); }
       if (!calm && performance.now() - touched > 2500) wish.turn += dt * (overview ? 0.012 : 0.022);
@@ -365,9 +411,12 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
       t.pixels = real * t.scale;
       const u = t.look.uniforms;
       u.time!.value = seconds;
+      if (u.near) u.near.value = t === focus && !overview ? smooth(110, 330, t.pixels) : 0;
+      if (t.rings) t.rings.uniforms.near!.value = u.near!.value;
       if (u.night) u.night.value = clamp((t.scale - 1) * 0.3, 0, 0.42);
       for (const l of [u, t.rings?.uniforms]) if (l?.radius) l.radius.value = t.size * t.scale;
     }
+    if (sharpest?.since) sharpest.of.look.uniforms.fine!.value = smooth(0, 700, performance.now() - sharpest.since);
     halo.uniforms.time!.value = seconds;
     halo.uniforms.strength!.value = overview || focus === star ? 1 : 0.8;
     star.group.visible = true;
@@ -388,11 +437,13 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
   const put = (e: HTMLElement, x: number, y: number, on: boolean) => { e.style.opacity = on ? '1' : '0'; if (on) e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
   function placeNames() {
     const taken: { x: number; y: number; w: number }[] = [], line = rem * 0.45, top = rem * 4.4;
+    const front = overview ? null : onScreen(focus.group.position);
     // from important to less important; what does not fit goes without its name
     for (const id of ['Jupiter', 'Saturn', 'Earth', 'Mars', 'Venus', 'Neptune', 'Uranus', 'Mercury', 'Moon', 'Sun'] as const) {
       const t = thing(id), s = onScreen(t.group.position), beside = (t.rings ? 2.2 : 1) * t.pixels + 7, w = t.wide, y = s.y - line, x = s.x + beside + w < width ? s.x + beside : s.x - beside - w;
       const mine = overview ? id !== 'Moon' : t !== focus && focus.id !== 'Sun' && t.pixels < 40 && (id !== 'Moon' || focus.id === 'Earth') && (!tall() || y < height * 0.52);
-      const on = mine && t.group.visible && s.front && s.x < width && x > (overview || tall() ? 0 : width * 0.45) && y > top && y < height - rem * 6.25 && !taken.some((o) => x < o.x + o.w && o.x < x + w && Math.abs(o.y - y) < rem * 1.05);
+      const hidden = front && Math.hypot(clamp(front.x, x, x + w) - front.x, s.y - front.y) < focus.pixels + 4;
+      const on = mine && !hidden && t.group.visible && s.front && s.x < width && x > (overview || tall() ? 0 : width * 0.45) && y > top && y < height - rem * 6.25 && !taken.some((o) => x < o.x + o.w && o.x < x + w && Math.abs(o.y - y) < rem * 1.05);
       if (on) taken.push({ x, y, w });
       put(t.label, x, y, on);
     }

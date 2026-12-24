@@ -65,6 +65,8 @@ Echt: de richting van elke planeet vanaf de zon, het zonlicht, de stand van de a
 - Een scherm krijgt `{ heavens, date, close }` en vult het vlak van zijn ouder, met `position: absolute`. Gebruik geen vaste vensterhoogte, geen eigen `html`- of `body`-stijl en ruim bij het sluiten alles op.
 - Na twee minuten zonder aanraking sluit het scherm vanzelf, want de tablet aan de muur moet terug naar de kosten.
 - Bedoeld voor een iPhone en een tablet aan de muur van ongeveer 11 inch, Android of iPad. Leg niets vast op één toestel. Een traag scherm krijgt vanzelf een iets grover beeld, en zonder aanraking wordt er half zo vaak getekend.
+- De scherpe kaarten zijn groot. Alleen de planeet die je bekijkt krijgt ze, na aankomst, en bij het wegvliegen worden ze opgeruimd.
+- Bergen, kraters en ringen zijn gemeten. Het allerfijnste van dichtbij, en het wervelen van de wolken op Venus en de grote planeten, is getekend.
 - Zonder 3D opent het platte scherm.
 - Bij "minder beweging" op het toestel vallen vluchten en langzaam draaien weg.
 
@@ -74,7 +76,7 @@ Nog niet getest op een echte tablet, en van de versie in WattF ook niet op een e
 
 - Rekenwerk: astronomy-engine (MIT).
 - 3D: three.js (MIT).
-- Kaarten: Solar System Scope, CC BY 4.0. De naamsvermelding moet op het scherm blijven staan. Zie `web/src/planets/README.md` en `web/src/space/README.md`.
+- Kaarten: Solar System Scope (CC BY 4.0), NASA en USGS (publiek domein) en de maan van Ruslan Kabatsayev (CC BY-SA 4.0, ook na bewerken). De naamsvermelding moet op het scherm blijven staan. Zie `web/src/planets/README.md` en `web/src/space/README.md`.
 - Sterren: d3-celestial, © Olaf Frohn, BSD 3-Clause.
 - Data van zwermen: kalender 2027 van de International Meteor Organization. In augustus zijn het de Perseïden, de Leoniden vallen in november.
 - Noorderlicht: nog geen bron gekozen. De ruimteweerdienst van NOAA is een kandidaat; zoek uit vanaf welke sterkte het in Nederland echt te zien is.

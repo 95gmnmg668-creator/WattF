@@ -8,66 +8,125 @@ float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float cloud(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+7.1;a*=.5;}return s+.015;}`;
 
+/** The same noise with its slope in yzw, for the small bumps that no map holds. */
+const SLOPE = `
+vec4 slope(vec3 x){vec3 i=floor(x),f=fract(x),u=f*f*(3.-2.*f),d=6.*f*(1.-f);
+ float a=hash(i),b=hash(i+vec3(1,0,0)),c=hash(i+vec3(0,1,0)),e=hash(i+vec3(1,1,0)),g=hash(i+vec3(0,0,1)),h=hash(i+vec3(1,0,1)),j=hash(i+vec3(0,1,1)),k=hash(i+vec3(1,1,1));
+ float p=b-a,q=c-a,r=g-a,s=a-b-c+e,t=a-c-g+j,v=a-b-g+h,w=-a+b+c-e+g-h-j+k;
+ return vec4(a+p*u.x+q*u.y+r*u.z+s*u.x*u.y+t*u.y*u.z+v*u.z*u.x+w*u.x*u.y*u.z,d*vec3(p+s*u.y+v*u.z+w*u.y*u.z,q+t*u.z+s*u.x+w*u.z*u.x,r+v*u.x+t*u.y+w*u.x*u.y));}`;
+
 const BALL = `
 varying vec2 vUv;varying vec3 vN,vW,vT,vL;
-void main(){vUv=uv;vL=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);
- vT=normalize(mat3(modelMatrix)*vec3(normal.z,0.,-normal.x)+1e-5);gl_Position=projectionMatrix*viewMatrix*w;}`;
+void main(){vUv=uv;vL=position;vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;mat3 m=mat3(modelMatrix);
+ // the large planets are flattened, and then the normal does not follow the same scale
+ vN=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+ vT=normalize(m*vec3(normal.z,0.,-normal.x)+1e-5);gl_Position=projectionMatrix*viewMatrix*w;}`;
 
 type Air = readonly [number, number, number, number];
 type Map = THREE.Texture | null;
+export interface Maps { map: Map; relief: Map; water: Map; clouds: Map; lights: Map; ring: Map }
+/** Ring from and to, in radii of Saturn: exactly the piece that the picture of the rings holds. */
+export const RING = [1.241, 2.274] as const;
+const RINGS = `vec4 ringAt(sampler2D ring,float d){return texture2D(ring,vec2((d-${RING[0]})/${(RING[1] - RING[0]).toFixed(4)},.5));}`;
 
-/** A planet, lit by the sun in the middle. */
-export function planet(maps: { map: Map; relief: Map; water: Map; clouds: Map; ring: Map }, air: Air | undefined, radius: number, pole: THREE.Vector3, centre: THREE.Vector3) {
+/**
+ * A planet, lit by the sun in the middle. `fine` fades in the sharp maps, `near` the small detail that is drawn on top of them.
+ * `wind` is for planets where only clouds can be seen: how strongly they swirl.
+ */
+export function planet(maps: Maps, air: Air | undefined, wind: number | undefined, radius: number, pole: THREE.Vector3, centre: THREE.Vector3) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...Object.fromEntries(Object.entries(maps).map(([name, value]) => [name, { value }])), time: { value: 0 }, night: { value: 0 }, radius: { value: radius }, pole: { value: pole }, centre: { value: centre }, air: { value: new THREE.Vector4(...(air ?? [0, 0, 0, 0])) } },
-    defines: { ...(maps.relief && { RELIEF: 1 }), ...(maps.water && { WATER: 1 }), ...(maps.ring && { RING: 1 }) },
+    uniforms: {
+      ...Object.fromEntries(Object.entries(maps).map(([name, value]) => [name, { value }])), sharp: { value: null }, sharpRelief: { value: null }, fine: { value: 0 }, near: { value: 0 },
+      time: { value: 0 }, night: { value: 0 }, wind: { value: wind ?? 0 }, radius: { value: radius }, pole: { value: pole }, centre: { value: centre }, air: { value: new THREE.Vector4(...(air ?? [0, 0, 0, 0])) }
+    },
+    defines: { ...(wind ? { WIND: 1 } : { ROCK: 1 }), ...(maps.water && { EARTH: 1 }), ...(maps.ring && { RING: 1 }) },
     vertexShader: BALL,
     fragmentShader: `
-varying vec2 vUv;varying vec3 vN,vW,vT,vL;uniform sampler2D map,relief,water,clouds,ring;uniform vec4 air;uniform float time,radius,night;uniform vec3 pole,centre;
+varying vec2 vUv;varying vec3 vN,vW,vT,vL;uniform sampler2D map,relief,water,clouds,lights,ring,sharp,sharpRelief;uniform vec4 air;uniform float time,radius,night,fine,near,wind;uniform vec3 pole,centre;
+${NOISE}${SLOPE}${RINGS}
+float grey(vec3 c){return dot(c,vec3(.35,.5,.15));}
 void main(){
- vec3 N=normalize(vN),V=normalize(cameraPosition-vW),S=normalize(-vW),G=N;
- #ifdef RELIEF
- vec3 r=texture2D(relief,vUv).xyz*2.-1.;vec3 T=normalize(vT-N*dot(vT,N)),B=cross(N,T);N=normalize(T*r.x*.55+B*r.y*.55+N*r.z);
+ vec3 N=normalize(vN),V=normalize(cameraPosition-vW),S=normalize(-vW),G=N,q=normalize(vL);
+ vec3 T=normalize(vT-N*dot(vT,N)),B=cross(N,T);
+ float level=max(length(q.xz),.08),flat_=dot(G,S),facing=max(dot(G,V),0.);
+ // a step over the ground towards the sun and towards the eye, on the map
+ vec2 toMap=vec2(.15915/level,.31831),toSun=vec2(dot(S,T),dot(S,B))*toMap,toEye=vec2(dot(V,T),dot(V,B))*toMap;
+ vec3 c;float light;
+ #ifdef ROCK
+ c=texture2D(map,vUv).rgb;vec3 r=texture2D(relief,vUv).xyz;
+ if(fine>0.){r=mix(r,texture2D(sharpRelief,vUv).xyz,fine);c=mix(c,texture2D(sharp,vUv).rgb,fine);}
+ r=r*2.-1.;float land=1.;
+ #ifdef EARTH
+ float sea=texture2D(water,vUv).r;land=1.-sea;r.xy*=land;
  #endif
- float sun=dot(N,S),flat_=dot(G,S),light=smoothstep(-.06,.5,sun)*(.45+.6*max(sun,0.))*smoothstep(-.12,.06,flat_);
- vec3 c=texture2D(map,vUv).rgb;
- #ifdef WATER
- float sea=texture2D(water,vUv).r;c*=mix(1.12,.95,sea);
- float cover=texture2D(clouds,vUv+vec2(time*.00025,0.)).r,shade=texture2D(clouds,vUv+vec2(time*.00025+.004,0.)).r;
- vec3 H=normalize(S+V);c+=sea*vec3(1.,.86,.62)*pow(max(dot(G,H),0.),70.)*.75;
- c*=1.-shade*.45;c=mix(c,vec3(1.),smoothstep(.08,.85,cover)*.95);
+ if(near>0.){
+  vec4 k=slope(q*71.)+slope(q*163.+4.)*vec4(.6,vec3(.9))+slope(q*370.+9.)*vec4(.35,vec3(.9));vec3 e=k.yzw-q*dot(k.yzw,q);
+  vec3 east=normalize(vec3(q.z,0.,-q.x)+1e-5);r.xy-=vec2(dot(e,east),dot(e,cross(q,east)))*(.022+.09*min(length(r.xy),.6))*near*land;c*=1.+(k.x-.97)*.16*near*land;}
+ N=normalize(T*r.x+B*r.y+G*max(r.z,.2));
+ light=pow(max(dot(N,S),0.),.74)*1.42*smoothstep(-.05,.12,flat_);
  #endif
+ #ifdef WIND
+ // the clouds of neighbouring belts pass each other. Two copies take turns, so nothing ever gets torn apart
+ float belt=sin(q.y*21.)+.6*sin(q.y*47.+1.),one=fract(time*.012),two=fract(one+.5);vec2 curl=vec2(0.);
+ if(near>0.){vec3 p=vec3(q.x*13.,q.y*34.,q.z*13.);float a=cloud(p+vec3(0.,time*.01,0.)),b=cloud(p*2.1+a*3.+20.);curl=(vec2(a,b)-.47)*vec2(.02,.009)*wind*near;}
+ vec2 at=vUv+curl,go=vec2(belt*.007*wind,0.);
+ vec3 c1=texture2D(map,at+go*(one-.5)).rgb,c2=texture2D(map,at+go*(two-.5)).rgb;c=mix(c1,c2,abs(one*2.-1.));
+ float high=grey(c)-grey(texture2D(map,at+toSun*.012).rgb);
+ if(near>0.){vec3 p=vec3(q.x*11.,q.y*46.,q.z*11.);float a=cloud(p+vec3(curl*150.,time*.012)),b=cloud(p*2.3+a*4.+5.);float streak=(a*.65+b*.35-.47)*near*wind;c*=1.+streak*.4;high+=streak*.05;}
+ light=pow(max(flat_+high*.9*(1.-.5*flat_),0.),.78)*1.1*smoothstep(-.05,.1,flat_)*(.42+.58*pow(facing,.45));
+ #endif
+ vec3 warm=mix(vec3(1.,.5,.27),vec3(1.),smoothstep(-.03,.34,flat_)),lit=mix(vec3(1.),warm,min(1.,air.w))*light;
+ #ifdef EARTH
+ // the clouds float above the ground: they shift when you look from the side, and their shadow falls beside them
+ vec2 drift=vec2(time*.00025,0.),up=vUv+drift+toEye*.011/max(facing,.3);
+ float cover=texture2D(clouds,up).r,shade=texture2D(clouds,vUv+drift+toSun*.017/max(flat_,.25)).r,rise=cover-texture2D(clouds,up+toSun*.012).r;
+ if(near>0.){vec3 p=q*30.;float a=cloud(p+time*.01),b=cloud(p*3.4+a*3.);float f=(a*.45+b*.55-.47)*near;cover=clamp(cover+f*1.5*smoothstep(.03,.35,cover)*(1.1-cover),0.,1.);rise+=f*.35;}
+ cover=smoothstep(.05,.66,cover);
+ vec3 H=normalize(S+V);float glint=pow(max(dot(G,H),0.),110.)*.7+pow(max(dot(G,H),0.),16.)*.05;
+ c=c*lit*(1.-smoothstep(.1,.9,shade)*.6)+sea*vec3(1.,.84,.6)*glint*(1.-shade)*smoothstep(0.,.2,flat_);
+ float top=pow(max(flat_+rise*.75,0.),.75)*1.12*smoothstep(-.09,.1,flat_);
+ c=mix(c,mix(vec3(.62,.72,.9),vec3(1.),smoothstep(.1,.75,top))*warm*top,cover*.94);
+ c+=vec3(1.,.66,.3)*texture2D(lights,vUv).r*smoothstep(.02,-.16,flat_)*(1.-cover*.8)*1.1;
+ c+=night*texture2D(map,vUv).rgb;
+ #else
  #ifdef RING
  vec3 p=vW-centre;float t=-dot(p,pole)/dot(S,pole);
- if(t>0.){float d=length(p+S*t)/radius;if(d>1.15&&d<2.27)light*=1.-.75*texture2D(ring,vec2(d/2.27,.5)).a;}
+ if(t>0.){float d=length(p+S*t)/radius;if(d>${RING[0]}&&d<${RING[1]})lit*=1.-.86*ringAt(ring,d).a;}
  #endif
- float rim=1.-max(dot(G,V),0.);
- vec3 warm=mix(vec3(1.,.55,.32),vec3(1.),smoothstep(-.05,.32,flat_));
- c=c*(light*1.02*mix(vec3(1.),warm,min(1.,air.w))+.012+night);
- c+=air.rgb*air.w*pow(rim,3.2)*smoothstep(-.25,.45,flat_)*.75;
+ c*=lit+.006+night;
+ #endif
+ // the air: a thin veil over the disc, thicker towards the edge
+ float rim=1.-facing,day=smoothstep(-.2,.4,flat_);
+ c=mix(c,air.rgb*day*.8,min(.85,air.w*(.05+.6*pow(rim,3.6)))*day);c+=air.rgb*warm*air.w*pow(rim,6.)*day*.35;
  gl_FragColor=vec4(c,1.);}`
   });
 }
 
-/** The light in the atmosphere just outside the edge. */
+/** The light in the atmosphere just outside the edge: bright against the ground, and quickly gone. */
 export const glow = (air: Air, reach: number) => new THREE.ShaderMaterial({
   uniforms: { air: { value: new THREE.Vector4(...air) }, reach: { value: reach } },
   side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: BALL,
   fragmentShader: `varying vec3 vN,vW;uniform vec4 air;uniform float reach;
 void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vW),S=normalize(-vW);
- float along=-dot(N,V),b=sqrt(1.-1./(reach*reach)),a=pow(clamp(along/b,0.,1.),2.6)*smoothstep(-.35,.5,dot(N,S));
- gl_FragColor=vec4(air.rgb*a*air.w*.62,1.);}`
+ float along=clamp(-dot(N,V)/sqrt(1.-1./(reach*reach)),0.,1.),low=dot(N,S),a=(pow(along,3.)*.45+pow(along,9.)*.5)*smoothstep(-.3,.45,low);
+ vec3 c=mix(vec3(1.,.5,.25),air.rgb,smoothstep(-.2,.25,low));
+ gl_FragColor=vec4(c*a*air.w*.7,1.);}`
 });
 
 export const rings = (ring: Map, radius: number, pole: THREE.Vector3, centre: THREE.Vector3) => new THREE.ShaderMaterial({
-  uniforms: { ring: { value: ring }, centre: { value: centre }, radius: { value: radius }, pole: { value: pole } },
+  uniforms: { ring: { value: ring }, centre: { value: centre }, radius: { value: radius }, pole: { value: pole }, near: { value: 0 } },
   side: THREE.DoubleSide, transparent: true, depthWrite: false, vertexShader: BALL,
-  fragmentShader: `varying vec3 vW,vL;uniform sampler2D ring;uniform vec3 centre,pole;uniform float radius;
-void main(){float d=length(vL.xy);if(d<1.15||d>2.27)discard;vec4 k=texture2D(ring,vec2(d/2.27,.5));
+  fragmentShader: `varying vec3 vW,vL;uniform sampler2D ring;uniform vec3 centre,pole;uniform float radius,near;${NOISE}${RINGS}
+void main(){float d=length(vL.xy);vec4 k=ringAt(ring,d);
  vec3 p=vW-centre,S=normalize(-vW),V=normalize(cameraPosition-vW);float along=dot(p,S),off=length(p-S*along)/radius;
- float shade=along<0.?smoothstep(.96,1.03,off):1.;
- float same=step(0.,dot(S,pole)*dot(V,pole)),fine=.9+.1*sin(d*190.)*sin(d*71.);
- gl_FragColor=vec4(k.rgb*vec3(2.05,1.9,1.62)*fine*mix(.45,1.,same)*(shade*.96+.04),k.a*1.1);}`
+ // the shadow of the planet, a little softer further away
+ float soft=.012+.02*max(-along/radius,0.),shade=along<0.?smoothstep(.965-soft,.965+soft,off):1.;
+ float same=step(0.,dot(S,pole)*dot(V,pole)),fine=1.;
+ // thinner ringlets than the picture holds, as far as the screen can show them
+ float w=fwidth(d);if(near>0.)fine+=((noise(vec3(d*420.,3.,1.))-.5)*smoothstep(.5,.15,w*420.)+(noise(vec3(d*1100.,7.,2.))-.5)*.7*smoothstep(.5,.15,w*1100.))*.34*near;
+ // seen from the dark side only the thin parts let light through
+ float light=mix(k.a*(1.-k.a)*1.7+.06,.12+k.a*1.05,same);
+ gl_FragColor=vec4(k.rgb*fine*light*(shade*.985+.015),smoothstep(0.,.62,k.a*mix(1.,fine,.6)));}`
 });
 
 /** The surface of the sun churns slowly. */

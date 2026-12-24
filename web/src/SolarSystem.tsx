@@ -59,7 +59,7 @@ export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens
         : <header onClick={knock}><h1>Zonnestelsel van nu</h1><p>{new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' }).format(first.date)}</p></header>}
       <button type="button" className="shut" aria-label="Sluiten" onClick={close}><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2L2 14" /></svg></button>
       {ready && body && <div className={near ? 'about near' : 'about'} key={body.id} aria-live="polite"><h1>{body.name}</h1><div className="more"><div><p>{text}</p><dl>{facts!.map(([what, value]) => <div key={what}><dt>{what}</dt><dd>{value}</dd></div>)}</dl></div></div></div>}
-      {ready && !focus && <p className="credit">Plekken zijn echt, afstanden en maten zijn aangepast. Kaarten: Solar System Scope, CC BY 4.0. Sterren: d3-celestial.</p>}
+      {ready && !focus && <p className="credit">Plekken zijn echt, afstanden en maten zijn aangepast. Kaarten: NASA, USGS, Solar System Scope (CC BY 4.0) en Ruslan Kabatsayev (maan, CC BY-SA 4.0). Sterren: d3-celestial.</p>}
       <nav ref={row} aria-label="Kies een hemellichaam">{pictures && BODIES.map((b) => <button key={b.id} type="button" aria-current={b.id === focus ? 'true' : undefined} onClick={() => { if (b.id !== focus) space.current?.fly(b.id); }}><img src={pictures[b.id]} alt="" draggable={false} />{b.name}</button>)}</nav>
       <p className={ready ? 'loading done' : 'loading'} role="status">{!ready && 'De planeten komen eraan'}<i style={{ transform: `scaleX(${part})` }} /></p>
     </section>
