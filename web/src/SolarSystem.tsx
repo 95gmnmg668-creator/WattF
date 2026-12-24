@@ -49,7 +49,7 @@ export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens
   const text = body && (body.id === first.id ? `${heavens.title} ${heavens.text}` : light ? `${light.title} ${body.text}` : body.text);
   const facts = body && [...(light && Number.isFinite(light.until) ? [...body.facts.slice(0, 2), [light.name === 'Zon' ? 'Gaat onder' : 'Te zien tot', clock(light.until)]] : body.facts), ...(distances && body.id !== 'Ship' ? [[body.id === 'Earth' ? 'Nu tot de zon' : 'Nu van ons vandaan', howFar(distances[body.id])]] : [])];
   /** Three quick taps on the title. */
-  const knock = () => { const now = performance.now(); taps.current = [...taps.current.filter((t) => now - t < 1200), now]; if (taps.current.length > 2) { taps.current = []; space.current?.salute(); } };
+  const knock = ({ timeStamp: now }: { timeStamp: number }) => { taps.current = [...taps.current.filter((t) => now - t < 1200), now]; if (taps.current.length > 2) { taps.current = []; space.current?.salute(); } };
 
   return (
     <section className="space" aria-label="Zonnestelsel" data-on={focus ?? undefined}>
