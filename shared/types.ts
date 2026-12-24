@@ -270,6 +270,8 @@ export interface Settings {
   summerShortcuts: string[];
   /** What the air conditioners do when someone turns them on, or null for what suits the season. */
   aircoMode: AircoMode | null;
+  /** Of every screen except the first, which takes its colours from the sky. */
+  look: 'dark' | 'light';
   /** Person per room id. */
   roomNames: Record<string, string>;
 }

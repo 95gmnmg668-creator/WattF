@@ -27,7 +27,7 @@ export function App() {
   if (locked) return <Enter done={refresh} />;
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
-      <main className={screen === 'nu' ? 'tablet dark' : 'tablet'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
+      <main className={screen === 'nu' ? 'tablet dark' : state?.settings.look === 'light' ? 'tablet' : 'tablet night'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
         {moment && screen === 'nu' && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
