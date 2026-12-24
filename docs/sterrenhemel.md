@@ -11,9 +11,9 @@ WattF is een open source scherm (MIT) voor een kleine tablet aan de muur, en dez
 | Wens | Stand |
 | --- | --- |
 | Interessante hemelverschijnselen op Nu, heel minimaal, en alleen als ze er zijn | Gebouwd |
-| Geen regel tekst op Nu ("echt totaal niet subtiel"), maar een kleine realistische afbeelding zonder woorden | Gebouwd, nog geen reactie op deze versie |
-| Een tik opent een gedetailleerd scherm | Gebouwd |
-| Een zonnestelsel waarin je vloeiend inzoomt, details erbij krijgt en op planeten tikt, "visueel echt fantastisch" | Proef enthousiast ontvangen, daarna in WattF gebouwd |
+| Geen regel tekst op Nu ("echt totaal niet subtiel"), maar een kleine realistische afbeelding zonder woorden | Gebouwd en goedgekeurd |
+| Een tik opent een gedetailleerd scherm | Gebouwd en goedgekeurd |
+| Een zonnestelsel waarin je vloeiend inzoomt, details erbij krijgt en op planeten tikt, "visueel echt fantastisch" | Gebouwd en goedgekeurd: "fantastisch" |
 | De sfeer van de oude BBC-app Wonders of the Universe, met de mogelijkheden van nu | Alleen als inspiratie, geen beeld of tekst overnemen |
 | Heel af en toe vliegt de Enterprise NCC-1701-D voorbij, als eerbetoon aan Jean-Luc Picard | Gebouwd, nog niet door de gebruiker gezien |
 | Bijzondere verschijnselen (samenstand, verduistering, vallende sterren) ook vanuit de ruimte bekijken | Open, de gewenste volgende stap |
@@ -23,6 +23,8 @@ WattF is een open source scherm (MIT) voor een kleine tablet aan de muur, en dez
 | De hemel boven je hoofd, van daaruit uitzoomen naar het zonnestelsel | Open, voorstel van Claude |
 
 Nog te beantwoorden door de gebruiker: mag het beeldje er op elke heldere avond staan, zoals nu, of alleen als er iets bijzonders is?
+
+Niets mag de 3D-weergave storen: een witte balk met keuzes erboven werd afgekeurd als lelijk. Knoppen zijn klein, donker en doorzichtig.
 
 Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf spreekt, niets op Nu dat van de kosten afleidt. Diep zwart, echte beelden, zonlicht van de goede kant. Verzin geen feiten: zeg op het scherm wat echt is en wat is aangepast.
 
