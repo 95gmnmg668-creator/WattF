@@ -22,7 +22,11 @@ const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const stopBody = z.object({ device: z.string().max(100), washing: z.boolean() }).strict();
 const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);
-const lampBody = z.object({ device: z.string().max(100), lamp: z.string().max(100), on: z.boolean() }).strict();
+const part = z.number().min(0).max(1);
+const look = z.union([z.object({ brightness: z.number().min(1).max(100) }).strict(), z.object({ mirek: z.number().int().min(153).max(500) }).strict(), z.object({ color: z.object({ x: part, y: part }).strict() }).strict()]);
+const which = { device: z.string().max(100), lamp: z.string().max(100) };
+const lampBody = z.union([z.object({ ...which, on: z.boolean() }).strict(), z.object({ ...which, look }).strict()]);
+const sceneBody = z.object({ device: z.string().max(100), scene: z.string().max(100), moving: z.boolean() }).strict();
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean(), mode: z.enum(['heating', 'cooling']).optional() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
@@ -134,7 +138,7 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/climate', '/api/tv', '/api/finish', '/api/boost'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -150,12 +154,20 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
         } else if (path === '/api/lamp') {
           const wish = lampBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
-          const { device, lamp, on } = wish.data, lamps = engine.lamps.get(device);
+          const { device, lamp } = wish.data, lamps = engine.lamps.get(device);
           if (!lamps) return json(404, { error: 'WattF mag hier geen lampen schakelen' });
           // only what the screen shows
-          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = lamp === DOWNSTAIRS ? downstairs(groups, engine.settings.current.downstairs) : null;
+          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = 'on' in wish.data && lamp === DOWNSTAIRS ? downstairs(groups, engine.settings.current.downstairs) : null;
           if (!rooms && !engine.hub.devices().some((d) => d.id === device && [...d.report.lamps ?? [], ...d.report.groups ?? []].some((l) => l.id === lamp))) return json(409, { error: 'Deze lamp staat niet op het scherm' });
-          if ((await (rooms ? lamps[on ? 'back' : 'off'](lampsOf(groups, rooms), lamp, 'person') : lamps.set(lamp, on, 'person'))).status === 'confirmed') await engine.hub.refresh(device);
+          const done = 'look' in wish.data ? lamps.look(lamp, wish.data.look, 'person') : rooms ? lamps[wish.data.on ? 'back' : 'off'](lampsOf(groups, rooms), lamp, 'person') : lamps.set(lamp, wish.data.on, 'person');
+          if ((await done).status === 'confirmed') await engine.hub.refresh(device);
+        } else if (path === '/api/scene') {
+          const wish = sceneBody.safeParse(body);
+          if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+          const { device, scene, moving } = wish.data, lamps = engine.lamps.get(device);
+          if (!lamps) return json(404, { error: 'WattF mag hier geen lampen schakelen' });
+          if (!engine.hub.devices().some((d) => d.id === device && d.report.scenes?.some((s) => s.id === scene))) return json(409, { error: 'Dit thema staat niet op het scherm' });
+          if ((await lamps.scene(scene, moving, 'person')).status === 'confirmed') await engine.hub.refresh(device);
         } else if (path === '/api/climate') {
           const wish = climateBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });

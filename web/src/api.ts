@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AircoMode, Dishes, Settings, State } from '../../shared/types.ts';
+import type { Look } from '../../shared/light.ts';
 import { Locked } from './access.ts';
 import { request } from './source.ts';
 
@@ -57,6 +58,8 @@ export function useWattf() {
     learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
     /** Resolves once WattF knows whether it worked. */
     lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
+    scene: (device: string, scene: string, moving: boolean) => run('/api/scene', { device, scene, moving }),
+    look: (device: string, lamp: string, look: Look) => run('/api/lamp', { device, lamp, look }),
     /** Resolves once it is sent. Whether it worked shows in the state later. */
     climate: (device: string, wish: Wish) => run('/api/climate', { device, ...wish }),
     /** Plans heating the water once more, stops it, or answers the question about it. */
