@@ -8,7 +8,7 @@ export async function startBridge() {
     /** What kind of room it is in the Hue app, by name. */
     kinds: {} as Record<string, string>,
     /** How lamps shine, by id. Without an entry a lamp can only dim. */
-    looks: {} as Record<string, { brightness?: number; mirek?: number | null; xy?: { x: number; y: number } }>,
+    looks: {} as Record<string, { brightness?: number; mirek?: number | null; xy?: { x: number; y: number }; /** For a strip that shows several colours. */ along?: { x: number; y: number }[] }>,
     /** Themes, with the lamp they are about, or the whole room when there is none. */
     scenes: [] as { id: string; name: string; group: string; now?: string; colors?: { x: number; y: number }[]; targets?: string[]; daily?: boolean }[],
     lamps: [{ id: 'a', name: 'Lamp B', on: true, status: 'connected', room: 'Woonkamer', archetype: 'sultan_bulb' }, { id: 'b', name: 'Lamp A', on: false, status: 'connected', room: 'Woonkamer', archetype: 'sultan_bulb' }, { id: 'c', name: 'Lamp C', on: true, status: 'connectivity_issue', room: 'Kamer A', archetype: 'sultan_bulb' }],
@@ -37,7 +37,7 @@ export async function startBridge() {
         if (b.onSwitch === 'error') return send({ errors: [{ description: 'device has communication issues' }], data: [] }, 207);
         if (b.onSwitch !== 'ignore') for (const l of aim) if (l.status === 'connected') {
           l.on = on.on;
-          if (dimming || white || color) b.looks[l.id] = { ...b.looks[l.id], ...(dimming && { brightness: dimming.brightness }), ...(white && { mirek: white.mirek }), ...(color && { xy: color.xy, mirek: null }) };
+          if (dimming || white || color) b.looks[l.id] = { ...b.looks[l.id], ...(dimming && { brightness: dimming.brightness }), ...(white && { mirek: white.mirek, along: [] }), ...(color && { xy: color.xy, mirek: null, along: [] }) };
         }
         return b.onSwitch === 'lose answer' ? req.socket.destroy() : send({ errors: [], data: [{ rid: id, rtype: 'light' }] });
       }
@@ -46,7 +46,8 @@ export async function startBridge() {
       if (req.url === '/clip/v2/resource/zone') return send({ errors: [], data: b.zones.map((z) => ({ id: `z-${z.name}`, metadata: { name: z.name, archetype: z.kind ?? 'other' }, services: services(z.name), children: z.lamps.map((rid) => ({ rid, rtype: 'light' })) })) });
       if (req.url === '/clip/v2/resource/light') return send({ errors: [], data: b.lamps.map((l) => ({ id: l.id, owner: { rid: `d-${l.id}`, rtype: 'device' }, metadata: { name: l.name, archetype: l.archetype }, on: { on: l.on }, ...(l.archetype === 'plug' ? {} : { dimming: { brightness: b.looks[l.id]?.brightness ?? 80, min_dim_level: 2 } }),
         ...(b.looks[l.id]?.mirek !== undefined && { color_temperature: { mirek: b.looks[l.id]!.mirek, mirek_valid: b.looks[l.id]!.mirek != null, mirek_schema: { mirek_minimum: 153, mirek_maximum: 500 } } }),
-        ...(b.looks[l.id]?.xy && { color: { xy: b.looks[l.id]!.xy, gamut_type: 'C', gamut: { red: { x: 0.6915, y: 0.3083 }, green: { x: 0.17, y: 0.7 }, blue: { x: 0.1532, y: 0.0475 } } } }) })) });
+        ...(b.looks[l.id]?.xy && { color: { xy: b.looks[l.id]!.xy, gamut_type: 'C', gamut: { red: { x: 0.6915, y: 0.3083 }, green: { x: 0.17, y: 0.7 }, blue: { x: 0.1532, y: 0.0475 } } } }),
+        ...(b.looks[l.id]?.along && { gradient: { points: b.looks[l.id]!.along!.map((xy) => ({ color: { xy } })), mode: 'interpolated_palette', points_capable: 5 } }) })) });
       if (req.url === '/clip/v2/resource/scene') return send({ errors: [], data: b.scenes.filter((s) => !s.daily).map((s) => ({ id: s.id, metadata: { name: s.name }, group: { rid: s.group, rtype: 'room' }, status: { active: s.now ?? 'inactive' }, actions: (s.targets ?? []).map((rid) => ({ target: { rid, rtype: 'light' }, action: { on: { on: true }, color_temperature: { mirek: 366 } } })), palette: { color: (s.colors ?? []).map((xy) => ({ color: { xy }, dimming: { brightness: 80 } })), dimming: [], color_temperature: [] } })) });
       if (req.url === '/clip/v2/resource/smart_scene') return send({ errors: [], data: b.scenes.filter((s) => s.daily).map((s) => ({ id: s.id, metadata: { name: s.name }, group: { rid: s.group, rtype: 'room' }, state: s.now ?? 'inactive', week_timeslots: [{ timeslots: (s.targets ?? []).map((rid) => ({ target: { rid, rtype: 'scene' } })) }] })) });
       if (req.url === '/clip/v2/resource/zigbee_connectivity') return send({ errors: [], data: b.lamps.map((l) => ({ owner: { rid: `d-${l.id}`, rtype: 'device' }, status: l.status })) });

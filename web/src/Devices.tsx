@@ -199,7 +199,7 @@ function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Devic
             <Themes name={g.name} scenes={(device.report.scenes ?? []).filter((s) => s.group === g.id)} busy={busyWith} able={live} start={(to, moving) => void start(to, moving)} trouble={trouble} />
             {!only && <ul>{own.map(tile)}</ul>}
             {!only && about.lamps.some((l) => l.color || l.white || chosen) && <p className="about">{chosen?.name ?? 'Alle lampen'}</p>}
-            {chosen && <Dim {...about} />}
+            {chosen && <div className="bare" style={{ '--light': glow([chosen])?.['--light'] } as React.CSSProperties}><Dim {...about} /></div>}
             <Wheel key={chosen?.id ?? id} {...about} />
           </div>
         )}

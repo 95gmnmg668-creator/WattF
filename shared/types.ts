@@ -25,8 +25,8 @@ export interface Lamp { id: string; name: string; on: boolean; /** false when th
   dimmest?: number;
   /** For lamps that make cold and warm white, in mirek: a higher number is warmer. `mirek` is null while it shows a colour. */
   white?: { mirek: number | null; cold: number; warm: number };
-  /** For lamps that make colours. `gamut` holds the corners of what it can make. */
-  color?: { point: Point; gamut?: Point[] };
+  /** For lamps that make colours. `gamut` holds the corners of what it can make, `along` the colours from one end to the other of a strip that shows several at once. */
+  color?: { point: Point; gamut?: Point[]; along?: Point[] };
 }
 
 /** A zone or room as someone made it in the Hue app. A lamp can be in several zones. */

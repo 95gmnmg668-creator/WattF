@@ -9,7 +9,8 @@ const reference = z.object({ rid: z.string(), rtype: z.string() });
 const point = z.object({ x: z.number(), y: z.number() });
 const lights = z.object({ data: z.array(z.object({ id: z.string(), owner: reference, metadata: z.object({ name: z.string(), archetype: z.string().optional() }).optional(), on: z.object({ on: z.boolean() }), dimming: z.object({ brightness: z.number(), min_dim_level: z.number().optional() }).optional(),
   color_temperature: z.object({ mirek: z.number().nullish(), mirek_valid: z.boolean().optional(), mirek_schema: z.object({ mirek_minimum: z.number(), mirek_maximum: z.number() }).optional() }).optional(),
-  color: z.object({ xy: point, gamut: z.object({ red: point, green: point, blue: point }).optional() }).optional()
+  color: z.object({ xy: point, gamut: z.object({ red: point, green: point, blue: point }).optional() }).optional(),
+  gradient: z.object({ points: z.array(z.object({ color: z.object({ xy: point }) })) }).nullish().catch(undefined)
 })) });
 const rooms = z.object({ data: z.array(z.object({ id: z.string(), metadata: z.object({ name: z.string() }), children: z.array(reference) })) });
 const radio = z.object({ data: z.array(z.object({ owner: z.object({ rid: z.string() }), status: z.string() })) });
@@ -43,13 +44,14 @@ const groups = z.object({ data: z.array(z.object({ id: z.string(), metadata: z.o
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'nl', { numeric: true });
 
 /** What this lamp can do besides on and off, and how it shines now. */
-function looks({ dimming, color_temperature: white, color }: z.infer<typeof lights>['data'][number]): Partial<Lamp> {
+function looks({ dimming, color_temperature: white, color, gradient }: z.infer<typeof lights>['data'][number]): Partial<Lamp> {
   // some lamps of other makes report 0 and 65535 as their limits
+  const points = white?.mirek != null && white.mirek_valid !== false ? [] : gradient?.points.map((p) => p.color.xy) ?? [];
   const { mirek_minimum: cold, mirek_maximum: warm } = white?.mirek_schema ?? { mirek_minimum: 0, mirek_maximum: 0 };
   return {
     ...(dimming && { brightness: dimming.brightness, ...(dimming.min_dim_level != null && { dimmest: dimming.min_dim_level }) }),
     ...(white && { white: { mirek: white.mirek_valid === false ? null : white.mirek ?? null, cold: cold || 153, warm: warm && warm < 65_535 ? warm : 500 } }),
-    ...(color && { color: { point: color.xy, ...(color.gamut && { gamut: [color.gamut.red, color.gamut.green, color.gamut.blue] }) } })
+    ...(color && { color: { point: color.xy, ...(color.gamut && { gamut: [color.gamut.red, color.gamut.green, color.gamut.blue] }), ...(points.length > 1 && { along: points }) } })
   };
 }
 

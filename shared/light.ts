@@ -29,14 +29,19 @@ const part = (v: number) => Math.round(255 * Math.min(1, v <= 0.0031308 ? 12.92 
 const channels = (hex: string) => [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255));
 const bright = (rgb: number[]) => 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
 
+/** More colours than this next to each other turn into a rainbow. */
+const MOST = 6;
+
 /** What the light of these lamps looks like on a card, with words on it that stay readable. null when nothing burns. */
-export function glow(lamps: Lamp[]): { background: string; color: string } | null {
-  const lit = lamps.filter((l) => l.on && l.reachable).map((l) => (l.color && l.white?.mirek == null ? hexOf(l.color.point) : l.white?.mirek != null ? whiteHex(l.white.mirek) : '#ffdca8'));
+export function glow(lamps: Lamp[]): { background: string; color: string; '--light': string } | null {
+  const lit = lamps.filter((l) => l.on && l.reachable).flatMap((l) => (l.color && l.white?.mirek == null ? (l.color.along ?? [l.color.point]).map(hexOf) : [l.white?.mirek != null ? whiteHex(l.white.mirek) : '#ffdca8']));
   if (!lit.length) return null;
-  const colors = [...new Set(lit)].slice(0, 4), light = colors.every((c) => bright(channels(c)) > 0.3);
-  // on anything darker the words are white, so every colour has to be dark enough for that
-  const shown = light ? colors : colors.map((c) => { const rgb = channels(c), less = Math.min(1, 0.17 / bright(rgb)); return `#${rgb.map((v) => part(v * less)).join('')}`; });
-  return { background: shown.length > 1 ? `linear-gradient(100deg, ${shown.join(', ')})` : shown[0]!, color: light ? '#16181d' : '#fff' };
+  const each = [...new Set(lit)], colors = each.length > MOST ? Array.from({ length: MOST }, (_, i) => each[Math.round((i * (each.length - 1)) / (MOST - 1))]!) : each, light = colors.every((c) => bright(channels(c)) > 0.3);
+  // on anything darker the words are white, so every colour has to be dark enough for that. A pale one gets fuller too, or it would turn grey
+  const shown = light ? colors : colors.map((c) => { if (bright(channels(c)) <= 0.17) return c; const { hue, full } = wheelOf(pointOf(c)), rgb = channels(hexAt(hue, full < 0.12 ? full : Math.max(full, 0.85))), less = Math.min(1, 0.17 / bright(rgb)); return `#${rgb.map((v) => part(v * less)).join('')}`; });
+  const flow = (hexes: string[], way: string) => `linear-gradient(${way} in oklab, ${(hexes.length > 1 ? hexes : [hexes[0]!, hexes[0]!]).join(', ')})`;
+  // a little darker at the bottom, so that the white of the slider shows on every colour
+  return { background: `linear-gradient(transparent 50%, ${light ? 'rgb(70 40 0 / 0.3)' : 'rgb(0 0 0 / 0.3)'}), ${flow(shown, '100deg')}`, '--light': flow(colors, '90deg'), color: light ? '#16181d' : '#fff' };
 }
 
 /** Hue in degrees and saturation from 0 to 1, for a place on the colour wheel. */

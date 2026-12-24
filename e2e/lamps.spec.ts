@@ -179,7 +179,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
   test(`changes brightness, white and colour of a room and a lamp on a ${name}`, async ({ page }) => {
     const { bridge, url, close } = await atHome();
     const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/licht-${name}-${what}.png` }); };
-    bridge.looks = { Aanrecht: { mirek: 366, xy: { x: 0.45, y: 0.41 } }, 'Kookeiland-1': { mirek: 366, xy: { x: 0.45, y: 0.41 } }, 'Kookeiland-2': { mirek: 366 }, Kapstok: { mirek: 300 }, 'Eettafel-1': { mirek: null, xy: { x: 0.25, y: 0.12 } }, 'Eettafel-2': { mirek: null, xy: { x: 0.55, y: 0.33 }, brightness: 45 } };
+    bridge.looks = { Aanrecht: { mirek: 366, xy: { x: 0.45, y: 0.41 } }, 'Kookeiland-1': { mirek: 366, xy: { x: 0.45, y: 0.41 } }, 'Kookeiland-2': { mirek: 366 }, Kapstok: { mirek: 300 }, 'Eettafel-1': { mirek: null, xy: { x: 0.25, y: 0.12 }, along: [{ x: 0.25, y: 0.33 }, { x: 0.25, y: 0.12 }, { x: 0.38, y: 0.17 }] }, 'Eettafel-2': { mirek: null, xy: { x: 0.55, y: 0.33 }, brightness: 45 } };
     const targets = ['Aanrecht', 'Kookeiland-1', 'Kookeiland-2'];
     bridge.scenes = [
       { id: 'a', name: 'Avondgloed', group: 'k-Keuken', targets, colors: [{ x: 0.6, y: 0.36 }, { x: 0.5, y: 0.4 }, { x: 0.35, y: 0.2 }] }, { id: 'b', name: 'Bosrand', group: 'k-Keuken', targets, colors: [{ x: 0.25, y: 0.6 }, { x: 0.4, y: 0.5 }] },
@@ -191,6 +191,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.getByRole('navigation').getByRole('button', { name: 'Apparaten' }).click();
       await page.getByRole('button', { name: /^Verlichting/ }).click();
       await expect(page.locator('.group .card').first()).toBeVisible({ timeout: 15_000 });
+      // a strip with three colours and a lamp with another: the card shows all four
+      expect((await page.locator('.card').filter({ hasText: 'Eetkamer' }).evaluate((e) => getComputedStyle(e).getPropertyValue('--light'))).match(/#/g)).toHaveLength(4);
       await shot('kamers');
       await page.locator('.group .open').filter({ hasText: 'Keuken' }).first().click({ timeout: 15_000 });
       const dim = page.getByRole('slider', { name: 'Helderheid van Keuken' });

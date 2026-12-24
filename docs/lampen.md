@@ -24,6 +24,8 @@ Kamers die in de Hue-app buiten zijn, zoals een tuin of terras, doen nooit mee.
 
 ### Kleur, helderheid en thema's
 
+Een kamer heeft de kleur van het licht dat er brandt. Branden er meer kleuren, ook binnen één lichtstrip, dan zie je die op de kaart en de schuif in elkaar overlopen.
+
 Tik op een kamer of een lamp. Je ziet alleen wat die lampen kunnen: helderheid, wit van warm tot koel, en kleuren. Bij een kamer veranderen alleen de lampen die branden. Brandt er niets, dan gaan ze allemaal aan.
 
 Onder de kamer staan de thema's die je in de Hue-app aan die kamer hebt toegevoegd, ook de thema's die de hele dag meelopen. Een tik zet er een aan. Heeft een thema meer kleuren, dan kun je die laten bewegen.

@@ -110,6 +110,15 @@ describe('how lamps shine', () => {
     b.looks = { a: { mirek: 366, xy: { x: 0.45, y: 0.41 } }, b: { mirek: 300 } };
     return b;
   };
+  it('reads the colours along a strip, unless it shines white', async () => {
+    const b = await bulbs(), along = [{ x: 0.2, y: 0.1 }, { x: 0.6, y: 0.3 }], read = async () => (await lampsOf(b.host).read()).lamps.find((l) => l.id === 'a')!.color;
+    b.looks.a = { mirek: null, xy: along[0]!, along };
+    expect((await read())!.along).toEqual(along);
+    b.looks.a.along = [];
+    expect((await read())!.along).toBeUndefined();
+    b.looks.a = { mirek: 366, xy: along[0]!, along };
+    expect((await read())!.along).toBeUndefined();
+  });
   it('says for each lamp only what it can do', async () => {
     const b = await bulbs(), { lamps } = await lampsOf(b.host).read(), of = (id: string) => lamps.find((l) => l.id === id)!;
     expect(of('a')).toMatchObject({ brightness: 80, dimmest: 2, white: { mirek: 366, cold: 153, warm: 500 }, color: { point: { x: 0.45, y: 0.41 } } });
@@ -335,6 +344,13 @@ describe('the colours of a card', () => {
     expect(blue.color).toBe('#fff');
     expect(blue.background).toContain('linear-gradient');
     expect(blue.background).not.toContain('#ffd');
+  });
+  it('shows every colour of a strip, and of a room no more than a few', () => {
+    const point = pointOf('#2447ff'), along = ['#2447ff', '#ff1f8f', '#b01fff'].map(pointOf), count = (all: Lamp[]) => glow(all)!['--light'].match(/#/g)!.length;
+    expect(count([lamp({ color: { point, along } })])).toBe(3);
+    // one colour stays one colour
+    expect(new Set(glow([lamp({ color: { point } })])!['--light'].match(/#\w+/g)).size).toBe(1);
+    expect(count(Array.from({ length: 9 }, (_, i) => lamp({ color: { point: pointOf(hexAt(i * 40, 1)) } })))).toBe(6);
   });
   it('finds a colour back on the wheel', () => {
     for (const hue of [0, 45, 120, 200, 280, 340]) {
