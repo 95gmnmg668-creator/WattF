@@ -24,6 +24,11 @@ test('a tap on the small planet flies into the solar system and back to the cost
   await space.getByRole('button', { name: 'Zonnestelsel' }).click();
   await expect(space.getByRole('heading', { name: 'Zonnestelsel van nu' })).toBeVisible();
   await expect(space).toContainText('CC BY 4.0');
+  // three quick taps on the title bring you to a certain ship, and it leaves when you do
+  for (let i = 0; i < 3; i++) await space.getByRole('heading', { name: 'Zonnestelsel van nu' }).click();
+  await expect(space.getByRole('heading', { name: 'Zwaluw' })).toBeVisible();
+  await space.getByRole('button', { name: 'Zonnestelsel' }).click();
+  await expect(space.getByRole('heading', { name: 'Zonnestelsel van nu' })).toBeVisible();
   await space.getByRole('button', { name: 'Sluiten' }).click();
   await expect(page.locator('.dial')).toBeVisible();
   expect(errors).toEqual([]);

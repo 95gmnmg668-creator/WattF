@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Heavens, Name } from '../../shared/heavens.ts';
 import { clock } from '../../shared/format.ts';
 import { howFar, IDLE } from './Heavens.tsx';
-import { BODIES, type Id } from './space/bodies.ts';
+import { BODIES, SHIP, type Id, type Spot } from './space/bodies.ts';
 import type { Space } from './space/space.ts';
 
 const idOf = (name: Name) => BODIES.find((b) => b.name === name)!.id;
@@ -11,7 +11,7 @@ const idOf = (name: Name) => BODIES.find((b) => b.name === name)!.id;
 export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens; date: number; close: () => void; failed: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), names = useRef<HTMLDivElement>(null), row = useRef<HTMLElement>(null), space = useRef<Space>(null), taps = useRef<number[]>([]);
   const [first] = useState(() => ({ id: idOf(heavens.about.at(-1)!), date }));
-  const [focus, setFocus] = useState<Id | null>(first.id), [near, setNear] = useState(false), [part, setPart] = useState(0), [pictures, setPictures] = useState<Record<Id, string> | null>(null), [distances, setDistances] = useState<Record<Id, number> | null>(null);
+  const [focus, setFocus] = useState<Spot | null>(first.id), [near, setNear] = useState(false), [part, setPart] = useState(0), [pictures, setPictures] = useState<Record<Id, string> | null>(null), [distances, setDistances] = useState<Record<Id, number> | null>(null);
 
   useEffect(() => {
     const stopped = new AbortController();
@@ -45,9 +45,9 @@ export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens
 
   useEffect(() => { row.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, [focus, pictures]);
 
-  const body = BODIES.find((b) => b.id === focus), light = heavens.lights.find((l) => l.name === body?.name), ready = !!pictures;
+  const body = focus === 'Ship' ? SHIP : BODIES.find((b) => b.id === focus), light = heavens.lights.find((l) => l.name === body?.name), ready = !!pictures;
   const text = body && (body.id === first.id ? `${heavens.title} ${heavens.text}` : light ? `${light.title} ${body.text}` : body.text);
-  const facts = body && [...(light && Number.isFinite(light.until) ? [...body.facts.slice(0, 2), [light.name === 'Zon' ? 'Gaat onder' : 'Te zien tot', clock(light.until)]] : body.facts), ...(distances ? [[body.id === 'Earth' ? 'Nu tot de zon' : 'Nu van ons vandaan', howFar(distances[body.id])]] : [])];
+  const facts = body && [...(light && Number.isFinite(light.until) ? [...body.facts.slice(0, 2), [light.name === 'Zon' ? 'Gaat onder' : 'Te zien tot', clock(light.until)]] : body.facts), ...(distances && body.id !== 'Ship' ? [[body.id === 'Earth' ? 'Nu tot de zon' : 'Nu van ons vandaan', howFar(distances[body.id])]] : [])];
   /** Three quick taps on the title. */
   const knock = () => { const now = performance.now(); taps.current = [...taps.current.filter((t) => now - t < 1200), now]; if (taps.current.length > 2) { taps.current = []; space.current?.salute(); } };
 

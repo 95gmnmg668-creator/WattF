@@ -1,6 +1,8 @@
 import type { Body } from 'astronomy-engine';
 
 export type Id = `${Body.Sun | Body.Mercury | Body.Venus | Body.Earth | Body.Moon | Body.Mars | Body.Jupiter | Body.Saturn | Body.Uranus | Body.Neptune}`;
+/** Where you can be: at a planet, or at the ship. */
+export type Spot = Id | 'Ship';
 export interface Info {
   id: Id;
   name: string;
@@ -64,3 +66,10 @@ export const BODIES: Info[] = [
     text: 'De verste planeet. De wind haalt er ruim 2.000 kilometer per uur, harder dan waar ook in het zonnestelsel.',
     facts: [['Doorsnede', '49.244 km'], ['Eén dag', '16 uur en 7 min'], ['Eén jaar', '165 jaar']] }
 ];
+
+/** Not in the row of planets: whoever finds it, finds it. */
+export const SHIP = {
+  id: 'Ship' as const, name: 'Zwaluw',
+  text: 'Een verkenner die tussen de planeten trekt. In het wiel wonen de mensen, met tuinen onder glas. Het enige hier dat verzonnen is.',
+  facts: [['Lengte', '640 meter'], ['Aan boord', '1.200 mensen'], ['Het wiel', 'Draait rond'], ['De vleugels', 'Raken warmte kwijt']] as [string, string][]
+};

@@ -15,7 +15,7 @@ WattF is een open source scherm (MIT) voor een kleine tablet aan de muur, en dez
 | Een tik opent een gedetailleerd scherm | Gebouwd en goedgekeurd |
 | Een zonnestelsel waarin je vloeiend inzoomt, details erbij krijgt en op planeten tikt, "visueel echt fantastisch" | Gebouwd en goedgekeurd: "fantastisch" |
 | De sfeer van de oude BBC-app Wonders of the Universe, met de mogelijkheden van nu | Alleen als inspiratie, geen beeld of tekst overnemen |
-| Heel af en toe vliegt de Enterprise NCC-1701-D voorbij, als eerbetoon aan Jean-Luc Picard | Gebouwd, nog niet door de gebruiker gezien |
+| Heel af en toe vliegt er een ruimteschip voorbij, van dichtbij te bekijken | Gebouwd met een eigen ontwerp, de Zwaluw |
 | Bijzondere verschijnselen (samenstand, verduistering, vallende sterren) ook vanuit de ruimte bekijken | Open, de gewenste volgende stap |
 | Vallende sterren in de getekende lucht op Nu | Open, idee is goed ontvangen |
 | Noorderlicht in de getekende lucht | Open, idee is goed ontvangen |
@@ -46,7 +46,7 @@ Volgorde 's nachts: maansverduistering, vallende sterren, volle maan, samenstand
 
 Het zonnestelsel krijgt een moment mee (`date`), dus een andere tijd of een verschijnsel tonen past in dezelfde opzet. Verduisteringen en vallende sterren openen nu nog het platte scherm; die keuze zit in `Gaze`.
 
-De Enterprise komt in ongeveer één op de vijftien bezoeken langs. Drie snelle tikken op de titel "Zonnestelsel van nu" roepen hem op. Het schip is uit eenvoudige vormen zelf opgebouwd. Neem geen bestaand model of beeld over.
+De Zwaluw, een eigen ontwerp, komt in ongeveer één op de vijftien bezoeken langs; tik hem dan aan om erheen te vliegen. Drie snelle tikken op de titel "Zonnestelsel van nu" brengen je er meteen. Je kunt eromheen draaien en inzoomen op het deel onder je vinger. Ga je weg, dan draait hij om en verdwijnt met een flits. Alles is in code getekend (`ship.ts`). Neem geen bestaand schip, model of beeld over.
 
 ## Echt en aangepast
 

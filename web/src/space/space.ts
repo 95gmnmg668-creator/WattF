@@ -1,6 +1,6 @@
 import { GeoVector, HelioVector, JupiterMoons, MakeTime, RotateVector, Rotation_EQJ_ECL, RotationAxis, Body, Vector } from 'astronomy-engine';
 import * as THREE from 'three';
-import { BODIES, type Id, type Info } from './bodies.ts';
+import { BODIES, type Id, type Info, type Spot } from './bodies.ts';
 import { corona, glow, milkyWay, pebble, planet, RING, rings, starDots, sun } from './shaders.ts';
 import { shipIn } from './ship.ts';
 import stars from './stars.json';
@@ -15,9 +15,11 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), 
 
 interface Place { at: THREE.Vector3; label: HTMLElement }
 interface Thing extends Info { group: THREE.Group; ball: THREE.Mesh; look: THREE.ShaderMaterial; rings?: THREE.ShaderMaterial; pole: THREE.Vector3; scale: number; pixels: number; label: HTMLElement; wide: number; marks: Place[] }
+/** What you are looking at. */
+type Focus = Pick<Thing, 'group' | 'size' | 'near' | 'rings' | 'pixels' | 'marks'> & { id: Spot };
 interface Companion { mesh: THREE.Mesh; of: Thing; label: HTMLElement; wide: number }
 interface View { turn: number; high: number; far: number }
-interface Flight { t: number; lasts: number; from: View & { aim: THREE.Vector3 }; to: View; aim: THREE.Vector3; arc: number }
+interface Flight { /** Seconds to wait first, while the ship leaves. */ wait: number; t: number; lasts: number; from: View & { aim: THREE.Vector3 }; to: View; aim: THREE.Vector3; arc: number }
 
 export interface SpaceOptions {
   canvas: HTMLCanvasElement;
@@ -29,11 +31,11 @@ export interface SpaceOptions {
   progress: (part: number) => void;
   ready: (pictures: Record<Id, string>) => void;
   /** Where the flight goes, null for the whole solar system. */
-  focus: (id: Id | null) => void;
+  focus: (id: Spot | null) => void;
   /** So close that words would stand in the way. */
   close: (close: boolean) => void;
 }
-export interface Space { fly: (id: Id | null) => void; salute: () => void; stop: () => void }
+export interface Space { fly: (id: Spot | null) => void; salute: () => void; stop: () => void }
 
 const toScene = Rotation_EQJ_ECL();
 /** From directions in the sky to the drawing: the orbit of the earth lies flat. */
@@ -236,11 +238,13 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
   // ---------------------------------------------------------------- looking and moving
   /** What the camera turns around, at which angle and from how far. `wish` runs ahead of it. */
   const eye = { aim: new V3(), turn: -0.5, high: 0.3, far: 90 }, wish: View = { turn: -0.5, high: 0.3, far: 90 };
-  let focus: Thing, overview = true, flight: Flight | null = null, width = 1, height = 1, rem = 16, ratio = Math.min(devicePixelRatio, SHARP), shift = 0, speed = 0, touched = 0, near = false;
-  const dotLook = starDots(ratio), ship = shipIn(scene);
+  let focus: Focus, host: Thing, overview = true, flight: Flight | null = null, width = 1, height = 1, rem = 16, ratio = Math.min(devicePixelRatio, SHARP), shift = 0, speed = 0, touched = 0, near = false;
+  const dotLook = starDots(ratio), ship = shipIn(scene), guest: Focus = { id: 'Ship', group: ship.group, size: 0.1, pixels: 1, marks: [] };
   const tall = () => width < height, home = () => (tall() ? 27.5 / (TAN * (width / height)) : (27 / TAN) * 0.78);
-  const least = (t: Thing) => t.size * 1.9;
-  const nearby = (t: Thing) => t.rings ? (2.5 * t.size) / (TAN * Math.min(0.62, width / height)) : t.size * (t.near ?? 4.4) * (tall() ? 1.18 / Math.min(1, (width / height) * 1.9) : 1);
+  const least = (t: Focus) => t === guest ? t.size * 0.09 : t.size * 1.9;
+  /** Where to look at the ship: moves along when you zoom in on a part of it. */
+  const part = new V3();
+  const nearby = (t: Focus) => t === guest ? t.size / (TAN * (tall() ? (width / height) * 0.86 : Math.min(width / height, 1.9) * 0.43)) : t.rings ? (2.5 * t.size) / (TAN * Math.min(0.62, width / height)) : t.size * (t.near ?? 4.4) * (tall() ? 1.18 / Math.min(1, (width / height) * 1.9) : 1);
 
   function measure() {
     width = canvas.clientWidth || 1;
@@ -292,19 +296,31 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     return best;
   }
 
-  function fly(id: Id | null, lasts?: number) {
-    const t = thing(id ?? 'Sun'), to: View = id ? { ...angle(t), far: nearby(t) } : { turn: clear(), high: tall() ? 0.95 : 0.5, far: home() }, aim = id ? t.group.position : new V3();
+  /** Puts the ship in front of a planet, in the sunlight, and says from where it looks best. */
+  function moor(at: Thing): Omit<View, 'far'> {
+    const { turn: a, high } = angle(at), towards = (turn: number, h: number) => new V3(Math.sin(turn) * Math.cos(h), Math.sin(h), Math.cos(turn) * Math.cos(h)), out = towards(a, high), right = new V3(out.z, 0, -out.x).normalize();
+    const sunny = Math.sign(-at.group.position.dot(right)) || 1, place = out.clone().multiplyScalar(at.size * (at.rings ? 6 : 4)).add(at.group.position);
+    guest.size = Math.max(0.045, at.size * 0.13);
+    ship.hold(place, right.clone().multiplyScalar(sunny * 0.8).addScaledVector(out, 0.75), new V3(0, 1, 0), guest.size);
+    return { turn: a - sunny * 0.16, high: high + 0.24 };
+  }
+
+  function fly(id: Spot | null, lasts?: number) {
+    if (id === 'Ship' && focus === guest) return;
+    let wait = 0;
+    if (id === 'Ship') host = !overview && focus.id !== 'Sun' && focus.id !== 'Ship' ? thing(focus.id) : thing('Saturn'); else if (focus === guest) { ship.leave(camera); wait = 2.2; }
+    const t = id === 'Ship' ? guest : thing(id ?? 'Sun'), to: View = id === 'Ship' ? { ...moor(host), far: nearby(guest) } : id ? { ...angle(thing(id)), far: nearby(t) } : { turn: clear(), high: tall() ? 0.95 : 0.5, far: home() }, aim = id ? t.group.position : new V3();
     to.turn = eye.turn + Math.atan2(Math.sin(to.turn - eye.turn), Math.cos(to.turn - eye.turn));
     // first a bit up on the way, so that you see where you are going
     const arc = !id || eye.far > 40 ? 0 : Math.log(Math.max(1, (eye.aim.distanceTo(aim) * 1.1) / Math.max(eye.far, to.far)));
-    flight = { t: 0, lasts: calm ? 0.01 : lasts ?? clamp(1.9 + arc * 0.5, 1.9, 3.4), from: { aim: eye.aim.clone(), turn: eye.turn, high: eye.high, far: eye.far }, to, aim, arc };
-    if (t !== focus) blur();
+    flight = { wait: calm ? 0 : wait, t: 0, lasts: calm ? 0.01 : lasts ?? clamp(1.9 + arc * 0.5, 1.9, 3.4), from: { aim: eye.aim.clone(), turn: eye.turn, high: eye.high, far: wait ? Math.max(eye.far, nearby(guest)) : eye.far }, to, aim, arc };
+    if (t !== focus && !(id === 'Ship' && sharpest?.of === host)) blur();
     focus = t;
     overview = !id;
     tell(id);
   }
 
-  const onScreen = (p: THREE.Vector3, out = new V3()) => { out.copy(p).project(camera); return { x: ((out.x + 1) * width) / 2, y: ((1 - out.y) * height) / 2, front: out.z < 1 }; };
+  const spot = new V3(), onScreen = (p: THREE.Vector3, out = new V3()) => { out.copy(p).project(camera); return { x: ((out.x + 1) * width) / 2, y: ((1 - out.y) * height) / 2, front: out.z < 1 }; };
   /** The planet under or right next to a finger. */
   function under(x: number, y: number, room: number) {
     let best: Thing | null = null, nearest = room;
@@ -325,6 +341,18 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
       if (t && t.id !== 'Moon' && eye.far < home() * 0.93) return fly(t.id);
     }
     wish.far = clamp(wish.far * factor, least(focus), 190);
+    if (focus === guest) {
+      if (factor > 1) {
+        // out again: back to the whole ship, and in the end back to the planet
+        part.lerp(guest.group.position, clamp((factor - 1) * 1.5, 0, 1));
+        if (wish.far > nearby(guest) * 2.6) fly(host.id);
+      } else {
+        // in: towards the part under your finger
+        const line = new V3((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera).sub(camera.position).normalize(), hit = ship.through(camera.position, line);
+        if (hit) part.lerp(line.multiplyScalar(Math.max(0, hit.enter)).add(camera.position), 1 - factor);
+      }
+      return;
+    }
     if (!overview && factor > 1 && wish.far > Math.max(focus.size * 26, 7)) fly(null);
   }
 
@@ -360,6 +388,8 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     fingers.delete(e.pointerId);
     pinch = 0;
     if (e.type === 'pointerup' && tap && performance.now() - tap.t < 450) {
+      const s = ship.passing() ? onScreen(ship.group.position) : null;
+      if (s?.front && Math.hypot(s.x - tap.x, s.y - tap.y) < 64) { tap = null; return fly('Ship'); }
       const t = under(tap.x, tap.y, 34);
       if (t && (t !== focus || overview)) fly(t.id);
     }
@@ -368,7 +398,12 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
   const wheel = (e: WheelEvent) => { e.preventDefault(); const { x, y } = where(e); zoom(Math.exp(clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.012 : 0.0022)), x, y); };
 
   function move(dt: number) {
-    if (flight) {
+    if (flight && flight.wait > 0) {
+      // step back a little to watch it go
+      flight.wait -= dt;
+      eye.far *= (flight.from.far / eye.far) ** (1 - Math.exp(-dt * 4));
+      if (flight.wait <= 0) flight.from.far = eye.far;
+    } else if (flight) {
       flight.t = Math.min(1, flight.t + dt / flight.lasts);
       const { from, to, aim, arc, t } = flight, k = ease(t);
       // close by every step counts for more, so zooming goes in proportion
@@ -378,7 +413,8 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
       eye.turn = from.turn + (to.turn - from.turn) * k;
       eye.high = from.high + (to.high - from.high) * k;
       Object.assign(wish, { turn: eye.turn, high: eye.high, far: eye.far });
-      if (t >= 1) { flight = null; if (!overview) void sharpen(focus); }
+      if (focus === guest) part.copy(eye.aim);
+      if (t >= 1) { flight = null; if (!overview) void sharpen(focus.id === 'Ship' ? host : thing(focus.id)); }
     } else {
       if (!fingers.size) { wish.turn += speed; speed *= Math.exp(-dt * 3.5); }
       if (!calm && performance.now() - touched > 2500) wish.turn += dt * (overview ? 0.012 : 0.022);
@@ -386,20 +422,27 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
       eye.turn += (wish.turn - eye.turn) * k;
       eye.high += (wish.high - eye.high) * k;
       eye.far *= (wish.far / eye.far) ** k;
+      if (focus === guest) eye.aim.lerp(part, k);
     }
     // the words stand below or next to the planet, so it moves over a little
     shift += ((overview ? 0 : 1) - shift) * (1 - Math.exp(-dt * 2.6));
     const c = Math.cos(eye.high);
     camera.position.set(Math.sin(eye.turn) * c, Math.sin(eye.high), Math.cos(eye.turn) * c).multiplyScalar(eye.far).add(eye.aim);
+    if (focus === guest && !flight) {
+      // never through the hull
+      const room = (ship.through(eye.aim, spot.copy(camera.position).sub(eye.aim).normalize())?.exit ?? 0) + guest.size * 0.085;
+      if (eye.far < room) { camera.position.sub(eye.aim).multiplyScalar(room / eye.far).add(eye.aim); eye.far = room; wish.far = Math.max(wish.far, room); }
+    }
     camera.lookAt(eye.aim);
-    camera.near = Math.max(0.002, eye.far * 0.02);
+    camera.near = Math.max(0.0005, eye.far * 0.02);
     if (tall()) camera.setViewOffset(width, height, 0, height * 0.2 * shift, width, height); else camera.setViewOffset(width, height, -width * 0.17 * shift, height * 0.05, width, height);
     camera.updateMatrixWorld();
     for (const b of backdrop) b.position.copy(camera.position);
-    ship.move(dt);
+    ship.move(dt, performance.now() / 1000, camera, (height * ratio) / (2 * TAN) * 2);
   }
 
   function draw(seconds: number) {
+    if (focus === guest) guest.pixels = (guest.size * height * 0.6) / (eye.far * TAN * 2);
     const perPixel = (TAN * 2) / height, faint = overview ? 1 : clamp((eye.far - 4) / 30, 0.12, 1), star = thing('Sun');
     for (const o of orbits) o.opacity = faint;
     for (const t of things.values()) {
@@ -411,7 +454,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
       t.pixels = real * t.scale;
       const u = t.look.uniforms;
       u.time!.value = seconds;
-      if (u.near) u.near.value = t === focus && !overview ? smooth(110, 330, t.pixels) : 0;
+      if (u.near) u.near.value = (t === focus || (focus === guest && t === host)) && !overview ? smooth(110, 330, t.pixels) : 0;
       if (t.rings) t.rings.uniforms.near!.value = u.near!.value;
       if (u.night) u.night.value = clamp((t.scale - 1) * 0.3, 0, 0.42);
       for (const l of [u, t.rings?.uniforms]) if (l?.radius) l.radius.value = t.size * t.scale;
@@ -424,7 +467,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     for (const t of things.values()) if (t !== star) {
       const s = onScreen(t.group.position);
       // right next to the sun a planet would only be a white spot, and another large one would draw attention away
-      const lost = focus === star && !overview && Math.hypot(s.x - middle.x, s.y - middle.y) < star.pixels * 1.7, loud = t !== focus && !overview && !flight && t.pixels > focus.pixels * 0.22;
+      const lost = focus === star && !overview && Math.hypot(s.x - middle.x, s.y - middle.y) < star.pixels * 1.7, loud = t !== focus && !(focus === guest && t === host) && !overview && !flight && t.pixels > focus.pixels * 0.22;
       t.group.visible = !lost && !loud;
     }
     renderer.render(scene, camera);
@@ -433,7 +476,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     placeNames();
   }
 
-  const spot = new V3(), other = new V3();
+  const other = new V3();
   const put = (e: HTMLElement, x: number, y: number, on: boolean) => { e.style.opacity = on ? '1' : '0'; if (on) e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
   function placeNames() {
     const taken: { x: number; y: number; w: number }[] = [], line = rem * 0.45, top = rem * 4.4;
@@ -527,7 +570,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
     }
     const dt = clamp((ms - drawn) / 1000, 0, 0.05);
     drawn = ms;
-    if (ms > visit) { visit = Infinity; ship.launch(camera, eye.far); }
+    if (ms > visit) { visit = Infinity; if (focus !== guest) ship.launch(camera, eye.far); }
     move(dt);
     draw(ms / 1000);
   }
@@ -535,7 +578,7 @@ export async function openSpace({ canvas, names, date, start, progress, ready, f
 
   return {
     fly: (id) => { touched = performance.now(); fly(id); },
-    salute: () => { if (!ship.busy()) ship.launch(camera, eye.far); },
+    salute: () => { touched = performance.now(); fly('Ship'); },
     stop() {
       cancelAnimationFrame(frame);
       watch.disconnect();
