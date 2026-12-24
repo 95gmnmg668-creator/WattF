@@ -62,7 +62,7 @@ Echt: de richting van elke planeet vanaf de zon, het zonlicht, de stand van de a
 
 - Een scherm krijgt `{ heavens, date, close }` en vult het vlak van zijn ouder, met `position: absolute`. Gebruik geen vaste vensterhoogte, geen eigen `html`- of `body`-stijl en ruim bij het sluiten alles op.
 - Na twee minuten zonder aanraking sluit het scherm vanzelf, want de tablet aan de muur moet terug naar de kosten.
-- Bedoeld voor een iPhone en een tablet aan de muur, waarschijnlijk een iPad. Leg niets vast op één toestel. Een traag scherm krijgt vanzelf een iets grover beeld, en zonder aanraking wordt er half zo vaak getekend.
+- Bedoeld voor een iPhone en een tablet aan de muur van ongeveer 11 inch, Android of iPad. Leg niets vast op één toestel. Een traag scherm krijgt vanzelf een iets grover beeld, en zonder aanraking wordt er half zo vaak getekend.
 - Zonder 3D opent het platte scherm.
 - Bij "minder beweging" op het toestel vallen vluchten en langzaam draaien weg.
 
