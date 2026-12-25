@@ -1,4 +1,4 @@
-import { PLACES, type Place } from '../shared/places.ts';
+import type { Place } from '../shared/places.ts';
 import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared/time.ts';
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
@@ -25,6 +25,7 @@ import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import { BinBox } from './bins.ts';
+import type { Backup } from './backup.ts';
 import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
@@ -33,6 +34,7 @@ import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
 import type { PriceResult } from './sources/prices.ts';
+import { findPlace } from './towns.ts';
 
 /** One run of an appliance. Typical amounts; set your own in data/config.json. */
 const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
@@ -106,6 +108,8 @@ export class Engine {
   background: ((now: number) => Background) | null = null;
   /** Which version of WattF this is. */
   version: () => Version | null = () => null;
+  /** Only with readings of your own. */
+  backup: Backup | null = null;
   private momentFor: Moment = () => null;
   private cheaperFor: Cheaper = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
@@ -149,7 +153,7 @@ export class Engine {
   }
 
   /** The town in the settings, or else the middle of the country. */
-  get place(): Place { const town = this.settings.current.place; return (town && PLACES[town]) || this.config.location; }
+  get place(): Place { const town = this.settings.current.place; return (town && findPlace(town)) || this.config.location; }
 
   /** Fetches prices and weather when they are due. Tomorrow's prices appear from about 13:00. */
   async refresh() {
@@ -458,7 +462,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: Object.values(this.status), version: this.version()
+      sources: Object.values(this.status), version: this.version(), backup: this.backup && { at: this.backup.at }
     };
   }
 

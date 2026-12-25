@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
-import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import { aircoMode, MOST, picks, possible } from '../../shared/shortcuts.ts';
@@ -11,6 +10,8 @@ import { BinRow } from './BinRow.tsx';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
+import { TownPicker } from './TownPicker.tsx';
+import { UpkeepRows } from './Upkeep.tsx';
 import { Toggle } from './Toggle.tsx';
 
 /** When a round button stands on the first screen. */
@@ -19,7 +20,7 @@ type When = 'never' | 'summer' | 'always';
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
-export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
+export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {
   const { settings: s, contract, demo } = state, round = possible(state.devices), shown = picks(state.devices, s);
   const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
   return (
@@ -33,11 +34,8 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
         </Row>
       )}
       {!demo?.day && places.names().length === 0 && (
-        <Row name="Weer van" note="Kies een stad bij jou in de buurt. Meldingen over het weer zijn een verwachting, geen officiële waarschuwing.">
-          <select aria-label="Weer van" value={s.place ?? ''} onChange={(e) => change({ place: e.target.value || null })}>
-            <option value="">Midden van Nederland</option>
-            {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}
-          </select>
+        <Row name="Weer van" note="Zoek je plaats. Alleen het midden van die plaats gaat naar de weerdienst. Meldingen over het weer zijn een verwachting, geen officiële waarschuwing.">
+          <TownPicker value={s.place} pick={(place) => change({ place })} />
         </Row>
       )}
       <Row name="Weergave" note="Op al je schermen. Nu houdt altijd de kleuren van de lucht.">
@@ -116,6 +114,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
           <Choice name="Mac wakker houden" value={s.keepAwake} pick={(keepAwake) => change({ keepAwake })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
         </Row>
       )}
+      <UpkeepRows state={state} refresh={refresh} />
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
     </div>
   );

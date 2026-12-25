@@ -35,6 +35,7 @@ const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
+const updateBody = z.object({ at: z.number() }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -61,7 +62,7 @@ async function readBody(req: http.IncomingMessage): Promise<unknown> {
  * `asked` is called each time a screen asks for the current state. In your own home every other device needs a key
  * first; the computer that runs WattF does not, and the example home has nothing to protect.
  */
-export function createApp({ engine, access, station }: Pick<Running, 'engine' | 'access'> & Partial<Pick<Running, 'station'>>, webDir: string, asked?: () => void): http.Server {
+export function createApp({ engine, access, version: watch, station }: Pick<Running, 'engine' | 'access'> & Partial<Pick<Running, 'version' | 'station'>>, webDir: string, asked?: () => void): http.Server {
   const page = join(webDir, 'index.html');
   // names the files of this build, so it changes with every new version of the screen
   const version = existsSync(page) ? createHash('sha256').update(readFileSync(page)).digest('hex').slice(0, 16) : '';
@@ -102,6 +103,19 @@ export function createApp({ engine, access, station }: Pick<Running, 'engine' | 
       }
       if (path.startsWith('/api/') && access && !known && !/^(127\.|::1$)/.test(from)) return json(401, { error: 'Vul eerst de code in' });
       if (path === '/api/state' && req.method === 'GET') { asked?.(); if (version) res.setHeader('x-wattf-version', version); return json(200, engine.state()); }
+      // whoever is already in may let another device in
+      if (path === '/api/code' && access && req.method === 'GET') return json(200, { code: access.code });
+      if (path === '/api/backup' && engine.backup && req.method === 'GET') return engine.backup.send(res);
+      if (path === '/api/update' && req.method === 'PUT') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const wish = updateBody.safeParse(body);
+        if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+        // a restart would throw the recording away
+        const why = engine.recogniser?.recording ? 'Er loopt nog een opname. Rond die eerst af.' : await watch?.approve(wish.data.at);
+        return why === null ? json(200, engine.state()) : json(409, { error: why ?? 'Dat kan hier niet.' });
+      }
       if (path === '/api/station' && req.method === 'GET') { const orbit = await station?.current(); return json(200, orbit ? { orbit, place: engine.place } : null); }
       if (path === '/api/ask' && req.method === 'POST') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
