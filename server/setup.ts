@@ -22,6 +22,7 @@ import { Savings } from './savings.ts';
 import { SettingsStore } from './settings.ts';
 import { startFakeHome, type FakeHome } from './sim/devices.ts';
 import { fetchMarket } from './sources/prices.ts';
+import { StationKeeper } from './sources/station.ts';
 import { fetchWeather } from './sources/weather.ts';
 import { fileTokens, type TokenStore } from './tokens.ts';
 import type { VersionWatch } from './version.ts';
@@ -53,7 +54,7 @@ function allowControl(dir: string, config: Config, engine: Engine, hub: Hub, tok
 /** Read on while no screen is open, if someone wants that. The dishwasher and the lamps are not: nobody agreed to that. */
 const BACKGROUND = new Set<Kind>(['grid', 'boiler', 'heatpump', 'airco']);
 
-export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; version?: VersionWatch; stop(): Promise<void> }
+export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; /** The orbit of the space station. */ station: StationKeeper; version?: VersionWatch; stop(): Promise<void> }
 
 /**
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
@@ -84,5 +85,5 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   await engine.start();
   // a recording that someone started goes on when the phone locks
   hub.start(awake && ((kind) => awake() || !!engine.recogniser?.recording || (settings.current.keepReading && BACKGROUND.has(kind))));
-  return { engine, fake, version, access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
+  return { engine, fake, version, station: new StationKeeper(demo ? null : dir), access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
 }

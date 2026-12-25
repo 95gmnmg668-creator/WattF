@@ -42,6 +42,7 @@ Altijd aan, zonder je Mac? Zet WattF op een [Raspberry Pi](docs/raspberry-pi.md)
 | Familieagenda | Alleen in de voorbeeldwoning, met verzonnen mensen en afspraken. Hoe Apple Agenda later kan staat in [docs/agenda.md](docs/agenda.md) |
 | Vragen stellen | Typen of dicteren met het toetsenbord, vaste regels, geen taalmodel. Antwoorden komen uit dezelfde berekening als het scherm. Uitleg in [docs/spraak.md](docs/spraak.md) |
 | Apparaten bedienen | De Bosch-vaatwasser, standaard uit. Met een [knop op het scherm](docs/meter.md#je-vaatwasser-erbij) die je zelf bevestigt, of vanzelf. De knop is alleen met een nagebootste machine getest. Een echte machine is één keer met succes gestart, zelf het goedkoopste moment kiezen is alleen met een nagebootste machine getest. [Lampen van Philips Hue](docs/lampen.md) gaan aan en uit met een tik op het scherm, ook standaard uit. Eén lamp schakelen is met een echte bridge gelukt, de knoppen op het scherm zijn met een nagebootste bridge getest. [LG-tv's](docs/meter.md#je-lg-tvs-erbij) gaan uit met een tik op het scherm, ook standaard uit en nog niet op een echte tv getest. Aanzetten kan WattF niet. [Boiler, verwarming en airco's van Daikin](docs/meter.md#daikin-bedienen) zijn te bedienen als je dat bij Instellingen aanzet, alleen met nagebootste apparaten getest. De rest zit er niet in. [docs/bedienen.md](docs/bedienen.md) beschrijft per apparaat hoe het zou kunnen |
+| Sterrenhemel | Op een heldere avond staat er een kleine echte afbeelding van de maan of een planeet op Nu. Een tik vliegt het zonnestelsel in. Berekend, geen waarneming. Uitleg in [docs/sterrenhemel.md](docs/sterrenhemel.md) |
 | Alle apparaten samen plannen | Rekenwerk in `shared/dayplan.ts`, nog niet aan het scherm gekoppeld. Wat het in een verzonnen huis oplevert staat in [research/README.md](research/README.md) |
 
 ## Ontwikkelen
@@ -64,4 +65,4 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 
 ## Bronnen en licentie
 
-WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen.
+WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen. De baan van het ISS komt van [CelesTrak](https://celestrak.org).

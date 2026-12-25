@@ -147,6 +147,9 @@ export class Engine {
     try { this.history?.save(); } catch (e) { console.warn(`Metingen bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
+  /** The town in the settings, or else the middle of the country. */
+  get place(): Place { const town = this.settings.current.place; return (town && PLACES[town]) || this.config.location; }
+
   /** Fetches prices and weather when they are due. Tomorrow's prices appear from about 13:00. */
   async refresh() {
     const now = this.clock();
@@ -162,7 +165,7 @@ export class Engine {
         return `${result.used.join(', ')}${result.checked ? `. ${result.checked} uur vergeleken met ANWB, ${result.differs || 'geen'} afwijkend` : ''}`;
       }),
       (moved || due('weather', 60)) && this.update('weather', now, async () => {
-        const weather = await this.sources.weather((town && PLACES[town]) || this.config.location);
+        const weather = await this.sources.weather(this.place);
         // someone may have picked another town in the meantime
         if (town === this.weatherFrom) this.weather = weather;
         return 'Open-Meteo';
