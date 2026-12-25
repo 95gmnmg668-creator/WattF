@@ -11,7 +11,7 @@ import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import { Face } from './Face.tsx';
 import { praise, usePraise } from './praise.ts';
-import { Recap } from './Recap.tsx';
+import { paid } from './Recap.tsx';
 import { Shortcuts } from './Shortcuts.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.', 'Oefenen jullie voor Schiphol?', 'De bank leest niet, dat heb ik gevraagd.', 'De planten vinden het gezellig, de meter ook.', 'Zelfs de maan neemt weleens een nacht vrij.'];
@@ -89,9 +89,9 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 
-export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, open, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [back, setBack] = useState(false), [asking, setAsking] = useState(false), [praised, thank] = usePraise();
-  const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
+export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, open, lookBack, refresh }: { state: State; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
+  const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
+  const { outside, sky, remark, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
@@ -119,7 +119,6 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
-  if (back) return <Recap close={() => setBack(false)} />;
   return (
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
@@ -166,7 +165,7 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
             <button type="button" onClick={close}>{plan.mood === 'use' ? 'Mooi' : 'Regel ik'}</button>
           </div>
         )}
-        <button type="button" className="yesterday" onClick={() => setBack(true)}>Gisteren <strong>€6,84</strong><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>
+        {recap && <button type="button" className="yesterday" onClick={lookBack}>Gisteren <strong>{paid(recap)}</strong><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
       </section></>}
       {(finish || praised || state.agenda.length > 0 || dated) && <div className="agenda">
         {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank(); dishes(t); }} />}

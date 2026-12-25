@@ -12,7 +12,8 @@ import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
+import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
+import { recapOf } from '../shared/recap.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
@@ -30,7 +31,9 @@ import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
+import { imaginedYesterday } from './sim/yesterday.ts';
 import type { PriceResult } from './sources/prices.ts';
+import type { Usage } from './usage.ts';
 
 /** One run of an appliance. Typical amounts; set your own in data/config.json. */
 const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
@@ -91,6 +94,9 @@ export class Engine {
   private imagined: { key: string; month: number; since: number } | null = null;
   /** Learns and recognises appliances in the readings of the meter. Not in the imagined household. */
   recogniser: Recogniser | null = null;
+  /** What each device did, for looking back. Not in the imagined household. */
+  usage: Usage | null = null;
+  private lookedBack: { key: string; recap: Recap | null } | null = null;
   /** Heats the water once at a moment that someone chose. Not in the imagined household. */
   boost: BoostRunner | null = null;
   private boosts: { key: string; options: BoostOption[] } | null = null;
@@ -124,6 +130,7 @@ export class Engine {
   attach(config: Config, hub: Hub) {
     this.config = config;
     this.hub = hub;
+    hub.onRead((d) => { this.usage?.add(d, d.kind === 'dishwasher' ? config.devices.find((c) => c.id === d.id)?.run ?? RUNS.dishwasher : undefined); });
     if (this.history) hub.onRead((d) => { if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
   }
 
@@ -141,7 +148,7 @@ export class Engine {
 
   private saveHistory() {
     // a full disk must not stop the screen
-    try { this.history?.save(); } catch (e) { console.warn(`Metingen bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+    try { this.history?.save(); this.usage?.save(this.clock()); } catch (e) { console.warn(`Metingen bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
   /** Fetches prices and weather when they are due. Tomorrow's prices appear from about 13:00. */
@@ -441,7 +448,7 @@ export class Engine {
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
       prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
-      saved: this.saved(now, devices),
+      saved: this.saved(now, devices), recap: this.recap(now, devices, prices, plan, loads),
       agenda, calendar: this.calendar?.status(now) ?? null, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
@@ -512,6 +519,7 @@ export class Engine {
     if (!recogniser || !devices.some((d) => d.kind === 'grid' && d.availability !== 'unlinked')) return devices;
     const fresh = devices.some((d) => d.kind === 'grid' && d.availability === 'live');
     const matches = fresh ? recogniser.matches(now) : [];
+    if (fresh) this.usage?.recognised(matches, now);
     return devices.map((d) => {
       if (!recogniser.learns(d.id)) return d;
       const match = matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
@@ -554,6 +562,25 @@ export class Engine {
       if (w && advice) w = { ...w, last: advice.costNow, seen: now };
     }
     this.waiting = w;
+  }
+
+  /** What yesterday cost and why. The calculation is done again every quarter of an hour, for the advice in it. */
+  private recap(now: number, devices: Device[], prices: PriceSlot[], plan: Plan, loads: Load[]): Recap | null {
+    const settings = this.settings.current, key = JSON.stringify([Math.floor(now / QUARTER), this.demo?.day, this.market.length, plan.advice.length, settings]);
+    if (this.lookedBack?.key === key) return this.lookedBack.recap;
+    const from = startOfDay(now, -1), hours = new Map<number, PriceSlot>(), fixed = !findContract(settings.contract), day = this.example();
+    if (!day) for (const s of this.market) if (s.known && s.end > from && s.start < startOfDay(now)) hours.set(s.start, applyContract(s, settings));
+    const price = (at: number) => {
+      const start = Math.floor(at / HOUR) * HOUR;
+      // an example day follows a day just like it
+      if (day) return slotAt(prices, startOfDay(now) + (at - from));
+      return fixed ? applyContract({ start, end: start + HOUR, market: 0, known: true }, settings) : hours.get(start);
+    };
+    const past = this.demo ? imaginedYesterday(now, this.demo.day, devices)
+      : { from, passed: this.history?.quarters(localDate(from)) ?? [], devices: this.usage?.of(from, devices, settings.roomNames) ?? [] };
+    const recap = recapOf({ now, ...past, price, advice: plan.advice, loads });
+    this.lookedBack = { key, recap };
+    return recap;
   }
 
   private saved(now: number, devices: Device[]): Saved | null {

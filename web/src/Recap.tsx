@@ -1,40 +1,35 @@
 import { euro } from '../../shared/format.ts';
+import type { Recap as Day } from '../../shared/types.ts';
 
-/** Ontwerp met verzonnen gegevens: nog niets hiervan komt uit de meter. */
-const DAY = {
-  total: 6.84,
-  title: 'De droger had het druk.',
-  rows: [
-    { name: 'Verwarming', how: '9 kWh', cost: 2.45 },
-    { name: 'Droger', how: '2 beurten', cost: 1.31, top: true },
-    { name: 'Boiler', how: '1 keer', cost: 0.72 },
-    { name: 'Vaatwasser', how: '1 beurt', cost: 0.38 },
-    { name: 'Tv', how: '7 uur aan', cost: 0.24 },
-    { name: 'Lampen', how: '11 uur aan', cost: 0.2 }
-  ],
-  rest: 1.54
-};
+/** With solar panels a day can bring in money. */
+export const paid = ({ total, measured }: Day) => `${measured ? '' : '± '}${euro(Math.abs(total))}${total < -0.004 ? ' verdiend' : ''}`;
 
-export function Recap({ close }: { close: () => void }) {
-  const most = Math.max(DAY.rest, ...DAY.rows.map((r) => r.cost)), bar = (n: number) => ({ width: `${(n / most) * 100}%` });
+/** Keeps the sign and the amount on one line. */
+const about = (cost: number) => `±\u00a0${euro(cost)}`;
+
+/** What yesterday cost, what took most of it, and what to do with that today. */
+export function Recap({ recap, close }: { recap: Day; close: () => void }) {
+  const { rows, sun, rest, measured, title, text, tip, long, partial } = recap;
+  const most = Math.max(0.01, rest?.cost ?? 0, ...rows.map((r) => r.cost)), bar = (n: number) => ({ width: `${Math.max(0, n / most) * 100}%` });
   return (
     <div className="recap">
       <header>
         <button type="button" aria-label="Terug naar Nu" onClick={close}><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2L2 8l6 6" /></svg>Gisteren</button>
       </header>
-      <section className="day">
-        <p className="sum"><strong>{euro(DAY.total)}</strong></p>
+      <section className="day" aria-label="Wat gisteren kostte">
+        <p className="sum"><strong>{paid(recap)}</strong></p>
         <ul>
-          {DAY.rows.map((r) => <li key={r.name} className={r.top ? 'top' : undefined}><b>{r.name}</b><span>{r.how}</span><em>±&nbsp;{euro(r.cost)}</em><i style={bar(r.cost)} /></li>)}
-          <li className="rest"><b>Overig</b><span>niet te zien</span><em>±&nbsp;{euro(DAY.rest)}</em><i style={bar(DAY.rest)} /></li>
+          {rows.map((r) => <li key={r.id} className={r.top ? 'top' : undefined}><b>{r.name}</b><span>{r.how}</span><em>{about(r.cost)}</em><i style={bar(r.cost)} /></li>)}
+          {rest && <li className="rest"><b>{rest.name}</b><span>niet te zien</span><em>{about(rest.cost)}</em><i style={bar(rest.cost)} /></li>}
+          {sun != null && <li className="sunny"><b>Je zon</b><span>scheelde</span><em>{euro(sun)}</em></li>}
         </ul>
-        <p className="how">Het totaal is gemeten, ± is geschat. De pc zit in Overig.</p>
+        <p className="how">{measured ? 'Het totaal is gemeten, ± is geschat.' : 'Ik heb een deel van de dag gemist, dus alles is geschat.'}{rest && ' Overig is wat ik niet apart zie, zoals een pc of koelkast.'}{partial && ' Lampen en tv volg ik alleen als er een scherm openstaat.'}</p>
       </section>
       <section className="lesson">
-        <h1>{DAY.title}</h1>
-        <p>Twee beurten, allebei in de dure avond.</p>
-        <div><h2>Tip voor vandaag</h2><p>Droog na 13:00. Dat scheelt ±&nbsp;€0,40 per beurt.</p></div>
-        <div><h2>Lang aan</h2><p>De lampen in de woonkamer, 11&nbsp;uur. Een vuurtoren doet het met minder.</p></div>
+        <h1>{title}</h1>
+        {text && <p>{text}</p>}
+        {tip && <div><h2>Tip voor vandaag</h2><p>{tip}</p></div>}
+        {long && <div><h2>Lang aan</h2><p>{long}</p></div>}
       </section>
     </div>
   );

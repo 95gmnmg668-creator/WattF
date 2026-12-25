@@ -59,6 +59,17 @@ const aim = (report: Report, set: Setpoint, part: Part) => {
   if (range) report.range = range;
 };
 
+const usage = z.object({ consumptionData: value(z.object({ electrical: z.record(z.string(), z.object({ d: z.array(z.number().nullable()) }).partial()) }).partial()) });
+/**
+ * What the device used yesterday. `d` holds twelve blocks of two hours of yesterday and then twelve of today, in whole kWh for
+ * a heat pump, for each thing it does. Left out when Daikin does not tell: not every model measures this.
+ */
+function yesterdayOf(point: unknown): Pick<Report, 'yesterday'> {
+  const days = Object.values(usage.safeParse(point).data?.consumptionData.value.electrical ?? {}).flatMap((e) => (e.d?.length === 24 ? [e.d.slice(0, 12)] : []));
+  if (!days.length) return {};
+  return { yesterday: Array.from({ length: 12 }, (_, i) => (days.some((d) => d[i] == null) ? null : days.reduce((n, d) => n + d[i]!, 0))) };
+}
+
 const HEATS: Record<string, Report['heats']> = { reheatOnly: 'always', scheduleOnly: 'schedule', reheatSchedule: 'both' };
 
 /** The heat pump is the one with the hot water tank. An air conditioner in the same account has a climate control too. */
@@ -82,7 +93,7 @@ export function parseHome(body: unknown): Report {
   const point = pointOf(body, 'climateControl');
   if (!point) throw new Error('geen verwarming gevonden');
   const { onOffMode, operationMode, sensoryData, temperatureControl } = climate.parse(point), mode = operationMode?.value ?? '', off = onOffMode?.value === 'off';
-  const report: Report = { activity: off ? 'off' : onOffMode ? 'on' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value };
+  const report: Report = { activity: off ? 'off' : onOffMode ? 'on' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value, ...yesterdayOf(point) };
   // while cooling the target means something else, and the advice about heating does not apply
   const set = !off && (mode === 'auto' || mode.startsWith('heating')) ? temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature : undefined;
   if (set) aim(report, set, 'home');
@@ -90,9 +101,9 @@ export function parseHome(body: unknown): Report {
 }
 
 export function parseTank(body: unknown): Report {
-  const { onOffMode, heatupMode, sensoryData, temperatureControl } = tank.parse(pointOf(body, 'domesticHotWaterTank'));
+  const point = pointOf(body, 'domesticHotWaterTank'), { onOffMode, heatupMode, sensoryData, temperatureControl } = tank.parse(point);
   const set = temperatureControl?.value.operationModes.heating?.setpoints.domesticHotWaterTemperature, off = onOffMode?.value === 'off';
-  const report: Report = { activity: off ? 'off' : onOffMode ? 'on' : 'unknown', temperature: sensoryData?.value.tankTemperature?.value };
+  const report: Report = { activity: off ? 'off' : onOffMode ? 'on' : 'unknown', temperature: sensoryData?.value.tankTemperature?.value, ...yesterdayOf(point) };
   // without heating there is no temperature to wait for
   if (set && !off) aim(report, set, 'tank');
   const heats = heatupMode && HEATS[heatupMode.value];
@@ -117,7 +128,7 @@ export function parseAirco(body: unknown, gateway?: string): Report {
   if (found.isCloudConnectionUp?.value === false) return { activity: 'offline' };
   if (!point) throw new Error('geen gegevens van deze airco');
   const { onOffMode, operationMode, sensoryData, temperatureControl } = climate.parse(point), on = onOffMode?.value === 'on', mode = MODES.find((m) => m === operationMode?.value);
-  const report: Report = { activity: on ? 'on' : onOffMode ? 'off' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value };
+  const report: Report = { activity: on ? 'on' : onOffMode ? 'off' : 'unknown', temperature: sensoryData?.value.roomTemperature?.value, outside: sensoryData?.value.outdoorTemperature?.value, ...yesterdayOf(point) };
   const set = mode && temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature;
   if (on && mode) report.mode = mode;
   if (on && set) aim(report, set, 'airco');

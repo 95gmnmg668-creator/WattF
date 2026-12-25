@@ -24,6 +24,7 @@ import { startFakeHome, type FakeHome } from './sim/devices.ts';
 import { fetchMarket } from './sources/prices.ts';
 import { fetchWeather } from './sources/weather.ts';
 import { fileTokens, type TokenStore } from './tokens.ts';
+import { Usage } from './usage.ts';
 import type { VersionWatch } from './version.ts';
 
 /** Operates only what someone turned on, in data/config.json or in the settings, so by default nothing. */
@@ -66,6 +67,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
+  if (!demo) engine.usage = new Usage(dir);
   if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) {
     const finish = engine.finish = new FinishWatch(dir);

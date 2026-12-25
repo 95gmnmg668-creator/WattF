@@ -5,6 +5,7 @@ import { Devices } from './Devices.tsx';
 import { Enter } from './Enter.tsx';
 import { Now } from './Now.tsx';
 import { Prices } from './Prices.tsx';
+import { Recap } from './Recap.tsx';
 import { SettingsScreen } from './Settings.tsx';
 import { Sky, lookOutside, momentAt } from './Sky.tsx';
 
@@ -18,6 +19,7 @@ const SCREENS = [
 export function App() {
   const { state, lost, locked, change, example, answer, dishes, learn, lamp, look, scene, climate, boost, tvOff, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu'), [device, open] = useState<string | null>(null);
+  const [back, setBack] = useState(false), recap = back && screen === 'nu' ? state?.recap : null, sky = screen === 'nu' && !recap;
   const recording = state?.devices.find((d) => d.recognise?.recording);
 
   // the background shows the weather of the hour under someone's finger
@@ -27,11 +29,11 @@ export function App() {
   if (locked) return <Enter done={refresh} />;
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
-      <main className={screen === 'nu' ? 'tablet dark' : state?.settings.look === 'light' ? 'tablet' : 'tablet night'} data-sky={moment && screen === 'nu' ? lookOutside(moment) : undefined}>
-        {moment && screen === 'nu' && <Sky moment={moment} />}
+      <main className={sky ? 'tablet dark' : state?.settings.look === 'light' ? 'tablet' : 'tablet night'} data-sky={moment && sky ? lookOutside(moment) : undefined}>
+        {moment && sky && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
-            <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => { if (s.id !== screen) open(null); setScreen(s.id); }}>
+            <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => { if (s.id !== screen) open(null); setScreen(s.id); setBack(false); }}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d={s.icon} /></svg>{s.label}
             </button>
           ))}
@@ -39,7 +41,8 @@ export function App() {
         </nav>
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
-          : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} refresh={refresh} />
+          : recap ? <Recap recap={recap} close={() => setBack(false)} />
+          : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} lookBack={() => setBack(true)} refresh={refresh} />
           : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} refresh={refresh} />}

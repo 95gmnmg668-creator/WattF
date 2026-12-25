@@ -83,6 +83,8 @@ export interface Report {
   lamps?: Lamp[];
   groups?: LampGroup[];
   scenes?: LampScene[];
+  /** What it used yesterday in kWh, per two hours from midnight, as its maker tells. null for hours that are not known. */
+  yesterday?: (number | null)[];
 }
 
 export interface Device {
@@ -406,6 +408,32 @@ export interface Money {
 /** Euros saved by following tips, always an estimate. `since` is where counting starts: the first of the month, or later. */
 export interface Saved { today: number; month: number; since: number }
 
+/** One line of what a day cost. `cost` is an estimate, or what the maker of the device tells, times the price. */
+export interface RecapRow { id: string; name: string; /** Times it ran, hours it was on, or the energy. */ how: string; cost: number; /** What the title is about. */ top: boolean }
+
+/** A look back at yesterday. */
+export interface Recap {
+  /** YYYY-MM-DD */
+  date: string;
+  /** Euros for everything that passed the meter; negative when it brought in money. */
+  total: number;
+  /** false when part of the day was not read, so that the moments of use are a guess. */
+  measured: boolean;
+  title: string;
+  text: string;
+  /** Dearest first. */
+  rows: RecapRow[];
+  /** What the panels saved, below zero. null without panels, or when WattF cannot read them. */
+  sun: number | null;
+  /** What no device accounts for. */
+  rest: { name: string; cost: number } | null;
+  tip: string | null;
+  /** What was on for long. */
+  long: string | null;
+  /** WattF did not follow every device all day. */
+  partial: boolean;
+}
+
 /** The dishwasher is done and still full of clean dishes, as far as anyone told. `sure` is false when it stopped answering and only the expected end is known. */
 export interface Finish {
   name: string;
@@ -454,6 +482,8 @@ export interface State {
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;
+  /** null as long as the meter or the prices do not cover the whole of yesterday. */
+  recap: Recap | null;
   plan: Plan;
   shower: ShowerTip | null;
   /** What the family calendar says about the coming hours. */
