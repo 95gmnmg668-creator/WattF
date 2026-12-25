@@ -66,6 +66,7 @@ export const ask = async (text: string, previous: Previous): Promise<Reply> => (
 export const look = async (): Promise<StartLook | string> => 'Kan niet in het voorbeeld.';
 export const confirmStart = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const linkCalendar = async (): Promise<string | null> => null;
+export const saveBins = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const confirmStop = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 
 export async function request(path: string, body?: unknown): Promise<State> {
@@ -75,6 +76,7 @@ export async function request(path: string, body?: unknown): Promise<State> {
     const { id, yes } = body as { id: string; yes: boolean };
     e.answerHeating(id, yes);
   }
+  if (path === '/api/bins') e.bins.putOut((body as { out: string }).out);
   if (path === '/api/tv') await e.turnOff((body as { device: string }).device);
   if (path === '/api/demo') {
     const { day, hour } = body as { day: string | null; hour: number | null };

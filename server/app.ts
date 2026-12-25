@@ -31,6 +31,7 @@ const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boole
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
+const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
 /** Only names that belong to a home network. Keeps websites from reaching WattF through a DNS trick. */
@@ -138,7 +139,7 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -190,6 +191,16 @@ export function createApp({ engine, access }: Pick<Running, 'engine' | 'access'>
           const tap = finishBody.safeParse(body);
           if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });
           engine.dishes(tap.data);
+        } else if (path === '/api/bins') {
+          const wish = binBody.safeParse(body);
+          if (!wish.success) return json(400, { error: 'Deze lijst kan WattF niet lezen.' });
+          if ('out' in wish.data) engine.bins.putOut(wish.data.out);
+          else if (engine.demo) return json(404, { error: 'De voorbeeldwoning heeft eigen dagen' });
+          else if (wish.data.list == null) engine.bins.forget();
+          else {
+            const problem = engine.bins.replace(wish.data.list, engine.now());
+            if (problem) return json(400, { error: problem });
+          }
         } else if (path === '/api/heating') {
           const answer = heatingAnswer.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });

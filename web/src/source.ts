@@ -47,6 +47,12 @@ export async function linkCalendar(link: boolean): Promise<string | null> {
   return path ? location.origin + path : null;
 }
 
+/** Hands in the days on which the bins are emptied, or forgets them. null when it worked, otherwise what went wrong. */
+export async function saveBins(list: string | null): Promise<string | null> {
+  const res = await fetch('/api/bins', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ list }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
+}
+
 const reason = async (res: Response) => ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `WattF gaf status ${res.status}.`;
 
 /** The preview chooses from the weather it carries along. WattF itself fetches the weather of the town in its settings. */

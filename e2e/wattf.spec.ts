@@ -189,7 +189,7 @@ test('reminds someone of an appointment, below what it costs', async ({ page }) 
   await day(page, 'Veel zon');
   await expect(page.locator('.agenda')).toHaveText('Robin, je moet om 14:30 naar de kapper.');
   await day(page, 'Nacht');
-  await expect(page.locator('.agenda')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Agenda' })).toHaveCount(0);
 });
 
 test('asks before the heating changes, and takes no for an answer', async ({ page }) => {
@@ -296,8 +296,9 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
   const taps: { action: string }[] = [];
   const full = () => { finish = { name: 'Vaatwasser', sure: true, seen: false, told: false }; hours = 0; };
   const answer = async () => {
-    const state = await (await page.request.get('/api/state')).json() as { now: number; settings: object };
-    return { ...state, settings: { ...state.settings, unloader: 'Robin' }, finish: finish && { ...finish, at: state.now - hours * 3_600_000 - 60_000 } };
+    const state = await (await page.request.get('/api/state')).json() as { now: number; settings: object; bins: object };
+    // in the evening the imagined household also has a bin to put outside
+    return { ...state, bins: { ...state.bins, notice: null }, settings: { ...state.settings, unloader: 'Robin' }, finish: finish && { ...finish, at: state.now - hours * 3_600_000 - 60_000 } };
   };
   await page.route('**/api/state', async (route) => route.fulfill({ json: await answer() }));
   await page.route('**/api/finish', async (route) => {

@@ -10,6 +10,7 @@ import { remarkOf } from '../shared/remarks.ts';
 import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
+import { exampleBins } from './sim/bins.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
@@ -23,6 +24,7 @@ import type { HueLamps } from './control/hue.ts';
 import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
+import { BinBox } from './bins.ts';
 import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
@@ -98,6 +100,8 @@ export class Engine {
   finish: FinishWatch | null = null;
   /** The family calendar. Not in the imagined household, which has one of its own. */
   calendar: CalendarBox | null = null;
+  /** When the bins are emptied. Kept in memory only in the imagined household, which has days of its own. */
+  bins = new BinBox(null);
   /** Reading on while no screen is open, when that is a choice. */
   background: ((now: number) => Background) | null = null;
   /** Which version of WattF this is. */
@@ -442,7 +446,7 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices),
-      agenda, calendar: this.calendar?.status(now) ?? null, sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, boost, finish: this.finish?.done ?? null, devices,
