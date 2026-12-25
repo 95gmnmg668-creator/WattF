@@ -1,17 +1,17 @@
 import { join } from 'node:path';
 import { z } from 'zod';
-import { PLACES } from '../shared/places.ts';
 import { SKY_TIPS } from '../shared/skytips.ts';
 import { CONTRACTS } from '../shared/tariff.ts';
 import type { Settings } from '../shared/types.ts';
 import { readJson, writeSafely } from './tokens.ts';
+import { findPlace } from './towns.ts';
 
 const euros = z.number().min(0).max(5);
 const schema = z.object({
   contract: z.enum(['fixed', ...CONTRACTS.map((c) => c.id)] as [string, ...string[]]),
   fixedBuy: euros, fixedSell: euros, home: z.boolean(), worthDay: euros, worthNight: euros,
   dishwasherReady: z.number().int().min(0).max(23).nullable(), dishwasherNight: z.boolean(),
-  place: z.string().refine((name) => Object.hasOwn(PLACES, name), 'onbekende plaats').nullable(),
+  place: z.string().refine((name) => findPlace(name) !== null, 'onbekende plaats').nullable(),
   keepReading: z.boolean(), keepAwake: z.boolean(), operateDaikin: z.boolean(), tipsOff: z.array(z.enum(SKY_TIPS)).max(SKY_TIPS.length),
   unloader: z.string().trim().max(14),
   deviceOrder: z.array(z.string().max(100)).max(100),

@@ -67,6 +67,8 @@ export function useWattf() {
     /** The same for a television. */
     tvOff: (device: string) => run('/api/tv', { device }),
     dishes: (tap: Dishes) => void run('/api/finish', tap),
+    /** Someone put the bin outside for this day. */
+    binsOut: (out: string) => void run('/api/bins', { out }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }

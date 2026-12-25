@@ -24,7 +24,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 Typ in hetzelfde venster `npm run meter` en druk op Enter. De eerste keer vraagt WattF het IP-adres. Daarna staan er twee adressen: één voor je Mac en één voor je iPhone. Open dat laatste in Safari op je iPhone.
 
-Je iPhone vraagt dan om een code. Die staat ook in Terminal, achter *Code voor een nieuw toestel*. Dat hoeft per toestel maar één keer, ook als je WattF later opnieuw start. Op je Mac zelf is geen code nodig als je `localhost:4780` opent.
+Je iPhone vraagt dan om een code. Die staat ook in Terminal, achter *Code voor een nieuw toestel*. Op een toestel dat al is toegelaten, staat hij bij Instellingen onder **Nieuw toestel**. Dat hoeft per toestel maar één keer, ook als je WattF later opnieuw start. Op je Mac zelf is geen code nodig als je `localhost:4780` opent.
 
 Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen mag ontvangen, kies dan **Sta toe**. Anders kan WattF de meter niet lezen of kan je iPhone het scherm niet openen.
 
@@ -228,6 +228,8 @@ npm run meter
 Vraagt WattF om het IP-adres, dan staat de map **data** niet op de goede plek. Druk op Control en C en doe stap 4 opnieuw. Gooi **WattF-oud** weg zodra je metingen er weer zijn. In die map staan ook nog je metingen en sleutels.
 
 Staat WattF nog open op je iPhone, sluit het daar dan en open het opnieuw. Heeft je iPhone nog nooit een code ingevuld, dan vraagt WattF daar nu om.
+
+Bij Instellingen kun je ook een **reservekopie** bewaren van je metingen en instellingen, zonder inloggegevens. Terugzetten kan op een [Raspberry Pi](raspberry-pi.md#reservekopie).
 
 ## Een toestel kwijt
 

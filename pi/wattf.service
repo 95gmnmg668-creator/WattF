@@ -1,0 +1,36 @@
+[Unit]
+Description=WattF
+Wants=network-online.target
+After=network-online.target
+# after a power cut the router can take minutes: never give up
+StartLimitIntervalSec=0
+
+[Service]
+User=wattf
+Group=wattf
+Environment=WATTF_DATA=/var/lib/wattf WATTF_SERVICE=1 WATTF_STATUS=/opt/wattf/status.json NODE_ENV=production
+# getcwd gives the real folder, so server/meter.ts recognises itself behind the link
+WorkingDirectory=/opt/wattf/current
+# a Raspberry Pi forgets the time without power, and readings need the right one
+ExecStartPre=/opt/wattf/bin/wait-for-clock.sh
+ExecStart=/opt/wattf/current/node/bin/node server/meter.ts
+Restart=always
+RestartSec=10
+TimeoutStartSec=400
+TimeoutStopSec=20
+StateDirectory=wattf
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
