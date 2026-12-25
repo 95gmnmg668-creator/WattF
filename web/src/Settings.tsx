@@ -18,7 +18,7 @@ type When = 'never' | 'summer' | 'always';
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
-export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => void; example: (day: string | null, hour: number | null) => void }) {
+export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {
   const { settings: s, contract, demo } = state, round = possible(state.devices), shown = picks(state.devices, s);
   const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
   return (

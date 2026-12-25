@@ -4,9 +4,11 @@ import { searchTowns } from '../../shared/places.ts';
 const MIDDLE = 'Midden van Nederland', MOST = 6;
 
 /** Searches all towns of the Netherlands. The list is fetched from WattF itself, once someone starts to type. */
-export function TownPicker({ value, pick }: { value: string | null; pick: (name: string | null) => void }) {
+export function TownPicker({ value, pick }: { value: string | null; pick: (name: string | null) => Promise<void> }) {
   const [text, setText] = useState<string | null>(null), [towns, setTowns] = useState<string[] | null>(null), [failed, setFailed] = useState(false), [at, setAt] = useState(0);
-  const field = useRef<HTMLInputElement>(null), id = useId(), open = text !== null;
+  // what was just chosen, because WattF only answers once the weather of that town is in
+  const [chosen, setChosen] = useState<{ name: string | null } | null>(null);
+  const field = useRef<HTMLInputElement>(null), id = useId(), open = text !== null, current = chosen ? chosen.name : value;
   const found = !text?.trim() ? [null] : towns ? searchTowns(towns, text, MOST) : [];
   const start = () => {
     setText('');
@@ -14,7 +16,15 @@ export function TownPicker({ value, pick }: { value: string | null; pick: (name:
     setFailed(false);
     if (!towns) import('../../shared/towns.json').then((list) => setTowns(Object.keys(list.default)), () => setFailed(true));
   };
-  const choose = (name: string | null) => { if (name !== value) pick(name); setText(null); field.current?.blur(); };
+  const choose = (name: string | null) => {
+    if (name !== current) {
+      const mine = { name };
+      setChosen(mine);
+      void pick(name).then(() => setChosen((now) => (now === mine ? null : now)));
+    }
+    setText(null);
+    field.current?.blur();
+  };
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { setText(null); field.current?.blur(); }
     else if (e.key === 'Enter' && found.length) choose(found[at] ?? null);
@@ -26,7 +36,7 @@ export function TownPicker({ value, pick }: { value: string | null; pick: (name:
   return (
     <div className="town">
       <input ref={field} type="text" role="combobox" aria-label="Weer van" aria-expanded={open} aria-controls={id} aria-autocomplete="list" aria-activedescendant={open && found.length ? `${id}-${at}` : undefined}
-        autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="Zoek je plaats" value={text ?? value ?? MIDDLE}
+        autoComplete="off" autoCorrect="off" spellCheck={false} placeholder="Zoek je plaats" value={text ?? current ?? MIDDLE}
         onFocus={start} onBlur={() => setText(null)} onChange={(e) => { setText(e.target.value); setAt(0); }} onKeyDown={keys} />
       {open && (
         <div className="found">
