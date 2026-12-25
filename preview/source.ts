@@ -72,6 +72,8 @@ export const ask = async (text: string, previous: Previous): Promise<Reply> => (
 /** Nothing can be started in the preview. */
 export const look = async (): Promise<StartLook | string> => 'Kan niet in het voorbeeld.';
 export const confirmStart = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
+export const enterCode = async (): Promise<string | null> => null;
+export const approve = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const linkCalendar = async (): Promise<string | null> => null;
 export const confirmStop = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 

@@ -1,0 +1,57 @@
+#!/bin/bash
+# The command for what cannot be done on the screen, such as linking an appliance. Mostly not needed.
+set -euo pipefail
+
+ROOT=/opt/wattf
+HERE=http://127.0.0.1:4780
+
+root() { [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"; }
+
+wait_for() {
+  for _ in {1..120}; do
+    curl -fs --max-time 10 -o /dev/null "$HERE/api/state" && return 0
+    sleep 3
+  done
+  return 1
+}
+
+# Asks its questions in this window while WattF itself stands still: a login works in one place at a time.
+link() {
+  local running='' code=0
+  systemctl is-active -q wattf && running=1
+  if [ -n "$running" ]; then
+    trap 'systemctl start --no-block wattf' EXIT
+    systemctl stop wattf
+  fi
+  cd "$ROOT/current"
+  runuser -u wattf -- env HOME=/var/lib/wattf WATTF_DATA=/var/lib/wattf WATTF_ONCE=1 node/bin/node server/meter.ts "$@" || code=$?
+  return $code
+}
+
+case ${1-} in
+  '')
+    if curl -fs --max-time 10 -o /dev/null "$HERE/api/state"; then
+      echo "WattF draait op http://$(hostname).local:4780"
+      for address in $(hostname -I); do case $address in *:*) ;; *) echo "Of met cijfers: http://$address:4780" ;; esac; done
+      echo "Code voor een nieuw toestel: $(curl -fs --max-time 10 "$HERE/api/code" | tr -dc 0-9)"
+    else
+      echo 'WattF antwoordt niet. Kijk waarom met: wattf log'
+      exit 1
+    fi ;;
+  wacht) wait_for ;;
+  vaatwasser | boiler | lampen | tv | apparaat) root "$@"; link "$1" ;;
+  adres) root "$@"; if [ -n "${2-}" ]; then link "$2"; else link; fi ;;
+  log) root "$@"; journalctl -u wattf -u wattf-update -n "${2:-60}" --no-pager ;;
+  uitloggen)
+    root "$@"
+    systemctl stop wattf
+    rm -f /var/lib/wattf/meter/access.json
+    systemctl start --no-block wattf
+    echo 'Elk toestel moet nu opnieuw de code invullen.' ;;
+  *)
+    echo 'wattf              het adres en de code voor een nieuw toestel'
+    echo 'wattf vaatwasser   de vaatwasser koppelen. Ook: boiler, lampen, tv, apparaat'
+    echo 'wattf adres        het IP-adres van de P1-meter veranderen: zet het erachter'
+    echo 'wattf uitloggen    elk toestel moet de code opnieuw invullen'
+    echo 'wattf log          wat WattF de laatste tijd meldde' ;;
+esac

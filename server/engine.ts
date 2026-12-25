@@ -23,6 +23,7 @@ import type { HueLamps } from './control/hue.ts';
 import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
+import type { Backup } from './backup.ts';
 import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
@@ -102,6 +103,8 @@ export class Engine {
   background: ((now: number) => Background) | null = null;
   /** Which version of WattF this is. */
   version: () => Version | null = () => null;
+  /** Only with readings of your own. */
+  backup: Backup | null = null;
   private momentFor: Moment = () => null;
   private cheaperFor: Cheaper = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
@@ -454,7 +457,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: Object.values(this.status), version: this.version()
+      sources: Object.values(this.status), version: this.version(), backup: this.backup && { at: this.backup.at }
     };
   }
 

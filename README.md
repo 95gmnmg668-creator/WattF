@@ -25,6 +25,8 @@ Je eigen huis aansluiten staat in [docs/aansluiten.md](docs/aansluiten.md).
 
 Alleen je eigen verbruik zien, met de HomeWizard P1-meter? Dat staat in [docs/meter.md](docs/meter.md).
 
+Altijd aan, zonder je Mac? Zet WattF op een [Raspberry Pi](docs/raspberry-pi.md).
+
 ## Wat is echt en wat niet
 
 | Onderdeel | Stand |
@@ -57,6 +59,7 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 - `server/`: bronnen, koppelingen (`adapters/`), voorbeeldwoning (`sim/`) en de lokale server.
 - `web/`: het scherm. Kleuren en prijsgrenzen staan in `shared/bands.ts`, de vormgeving in `web/src/style.css`.
 - `preview/`: het voorbeeld zonder server, met dezelfde schermen en berekeningen. Het bevat het weer en de prijzen van het moment waarop je het maakt en ververst zichzelf niet. Daarna, of zonder internet, blijven de verzonnen voorbeelddagen over.
+- `pi/`: installeren en bijwerken op een Raspberry Pi.
 - `research/`: rekent uit wat automatismes opleveren, met `npm run research`.
 - `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
 
