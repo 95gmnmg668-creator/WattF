@@ -20,7 +20,7 @@ it('knows whether there is a newer version, and says nothing when it cannot know
   let answer: () => Promise<{ sha: string; at: number }> = async () => ({ sha, at });
   const watch = new VersionWatch({ sha, at }, () => answer()), newest = async () => { await watch.look(); return watch.current!.newest; };
   const silent = async () => { throw new Error('geen internet'); };
-  expect(watch.current).toEqual({ at, newest: null });
+  expect(watch.current).toMatchObject({ at, newest: null });
   expect(await newest()).toBe(true);
   answer = silent;
   expect(await newest()).toBeNull();

@@ -10,6 +10,7 @@ import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
 import { TownPicker } from './TownPicker.tsx';
+import { UpkeepRows } from './Upkeep.tsx';
 import { Toggle } from './Toggle.tsx';
 
 /** When a round button stands on the first screen. */
@@ -111,6 +112,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
           <Choice name="Mac wakker houden" value={s.keepAwake} pick={(keepAwake) => change({ keepAwake })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
         </Row>
       )}
+      <UpkeepRows state={state} refresh={refresh} />
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
     </div>
   );

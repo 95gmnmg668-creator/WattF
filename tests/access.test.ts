@@ -44,6 +44,10 @@ it('shows and changes nothing without the code', async () => {
   expect((await send('/api/state', { cookie: 'wattf=verzonnen' })).status).toBe(401);
   expect((await send('/api/settings', { method: 'PUT', body: { dishwasherNight: true } })).status).toBe(401);
   expect((await send('/api/ask', { method: 'POST', body: { text: 'hoi' } })).status).toBe(401);
+  // the code itself, and the readings, are only for who is already in
+  expect((await send('/api/code')).status).toBe(401);
+  expect((await send('/api/backup')).status).toBe(401);
+  expect((await send('/api/update', { method: 'PUT', body: { at: 1 } })).status).toBe(401);
   expect(running.engine.settings.current.dishwasherNight).toBe(false);
   // someone without the code does not keep WattF reading the devices either
   expect(asked).toBe(0);

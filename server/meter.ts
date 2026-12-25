@@ -15,6 +15,7 @@ import { findAircos, onecta, pairOnecta } from './adapters/onecta.ts';
 import { createAdapter } from './adapters/index.ts';
 import { createApp } from './app.ts';
 import { knownBridge, linkBridge } from './lamps.ts';
+import { Backup } from './backup.ts';
 import { DATA_DIR, parseConfig } from './config.ts';
 import { pairHomeConnect } from './connect.ts';
 import type { Sources } from './engine.ts';
@@ -22,6 +23,7 @@ import { codeLines, serve } from './serve.ts';
 import { startWattf } from './setup.ts';
 import { fileTokens, readJson, writeSafely } from './tokens.ts';
 import { linkTvs, type Tv } from './tvs.ts';
+import { Updater } from './update.ts';
 import { VersionWatch } from './version.ts';
 
 /** Without a screen that asks for this long, WattF reads only what the settings allow. */
@@ -34,6 +36,9 @@ export async function checkMeter(host: string) {
   const { product_type } = z.object({ product_type: z.string() }).parse(await localJson(`${baseUrl(host, 'http')}/api`));
   if (product_type !== 'HWE-P1') throw new Error('op dit adres zit geen P1-meter');
 }
+
+/** No answer at all, unlike an answer that is not from a P1 meter. */
+export const unreachable = (e: unknown) => e instanceof Error && ('code' in e || e.message === 'geen antwoord');
 
 /** When these run is a choice, so WattF can say when to wait. They have no link: nothing is read from them. */
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }, { id: 'oven', kind: 'oven', name: 'Oven' }];
@@ -92,6 +97,7 @@ export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), 
   const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...extra.flatMap((name) => ownAppliance(name) ?? []), ...tank, ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : []),
     ...tvs.map(({ name, ...link }, i) => ({ id: `tv-${i + 1}`, kind: 'tv', name, link: { type: 'webos', ...link } }))] });
   const running = await startWattf({ dir, sources, clock, only, version, awake: () => now() - seen < ASLEEP_AFTER });
+  running.engine.backup = new Backup(dir, { host, extra });
   return { ...running, asked: () => { seen = now(); } };
 }
 
@@ -114,14 +120,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log();
     return answer;
   };
+  /** Started by the computer itself, without anyone to answer a question. */
+  const service = !!process.env.WATTF_SERVICE;
+  if (service && !saved) { console.error('Er is nog geen P1-meter ingevuld.'); process.exit(1); }
   const host = (!linking && given) || saved?.host || await ask('IP-adres van je P1-meter: ');
   try {
     await checkMeter(host);
   } catch (e) {
     const text = e instanceof Error ? e.message : String(e);
-    console.error(`Niet gelukt, er is niets veranderd: ${text.includes('403') ? 'de lokale API van de P1-meter staat uit' : e instanceof z.ZodError || e instanceof SyntaxError ? 'op dit adres zit geen P1-meter' : text}`);
-    console.error('Ander adres proberen? Typ npm run meter -- en daarachter het adres.');
-    process.exit(1);
+    // after a power cut the meter or the wifi may come back later than WattF. An answer from something else stays wrong
+    if (service && saved && unreachable(e)) console.warn(`De P1-meter antwoordt nog niet: ${text}. WattF blijft het proberen.`);
+    else {
+      console.error(`Niet gelukt, er is niets veranderd: ${text.includes('403') ? 'de lokale API van de P1-meter staat uit' : e instanceof z.ZodError || e instanceof SyntaxError ? 'op dit adres zit geen P1-meter' : text}`);
+      console.error(process.env.WATTF_ONCE ? 'Ander adres proberen? Typ wattf adres en daarachter het adres.' : 'Ander adres proberen? Typ npm run meter -- en daarachter het adres.');
+      process.exit(1);
+    }
   }
   let dishwasher = saved?.dishwasher, boiler = saved?.boiler;
   if (given === 'vaatwasser') {
@@ -175,7 +188,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const tvs = given === 'tv' ? await linkTvs(saved?.tvs ?? [], fileTokens(join(dir, 'tokens.json')), { ask, say: console.log }) : saved?.tvs ?? [];
   const aircos = boiler && await knownAircos(boiler, dir, saved?.aircos);
   writeSafely(file, JSON.stringify({ host, dishwasher, boiler, aircos, lamps: !!bridge, extra, tvs }));
-  const running = await startMeter(host, { dishwasher, boiler, aircos, bridge, extra, tvs, version: new VersionWatch() });
+  // on the Raspberry Pi: the questions are done, the service takes it from here
+  if (process.env.WATTF_ONCE) process.exit(0);
+  const updater = service && process.env.WATTF_STATUS ? new Updater(join(DATA_DIR, 'update-request'), process.env.WATTF_STATUS) : null;
+  const running = await startMeter(host, { dishwasher, boiler, aircos, bridge, extra, tvs, version: new VersionWatch(undefined, undefined, updater) });
   const others = [dishwasher && 'je vaatwasser via Home Connect op internet', boiler && `je boiler${aircos?.length ? ', airco’s' : ''} en verwarming via Daikin op internet`, bridge && 'je lampen', tvs.length > 0 && 'je LG-tv’s'].filter((o) => !!o);
   serve(createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked), process.env.HOST ?? '0.0.0.0', [
     `WattF leest alleen ${new Intl.ListFormat('nl').format(['je P1-meter', ...others as string[]])}. Prijzen en weer komen van internet.`,

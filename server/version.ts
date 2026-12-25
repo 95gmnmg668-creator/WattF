@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { Version } from '../shared/types.ts';
 import { getJson } from './sources/http.ts';
+import type { Updater } from './update.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const LATEST = 'https://api.github.com/repos/95gmnmg668-creator/WattF/commits/main';
@@ -37,12 +38,17 @@ export class VersionWatch {
   private own: Commit | null;
   private latest: () => Promise<Commit>;
   private newest: boolean | null = null;
+  private found: Commit | null = null;
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
 
-  constructor(own = ownVersion(), latest = latestVersion) {
+  /** Only on a computer that can install a new version. */
+  private updater: Updater | null;
+
+  constructor(own = ownVersion(), latest = latestVersion, updater: Updater | null = null) {
     this.own = own;
     this.latest = latest;
+    this.updater = updater;
   }
 
   start() {
@@ -62,6 +68,7 @@ export class VersionWatch {
     try {
       const { sha, at } = await this.latest();
       this.newest = sha === this.own.sha || at <= this.own.at;
+      this.found = this.newest ? null : { sha, at };
       return true;
     } catch {
       // a newer version stays newer, but being the newest cannot be promised without an answer
@@ -70,5 +77,19 @@ export class VersionWatch {
     }
   }
 
-  get current(): Version | null { return this.own && { at: this.own.at, newest: this.newest }; }
+  /**
+   * Installs the version that someone saw on the screen and approved, made at `at`. Looks again first: that version may
+   * no longer be the newest, and nobody approved another one. A string says why nothing happens.
+   */
+  async approve(at: number): Promise<string | null> {
+    if (!this.updater) return 'Bijwerken vanaf het scherm kan op deze computer niet.';
+    if (!await this.look()) return 'GitHub antwoordt niet. Probeer het later nog eens.';
+    if (!this.found) return 'Dit is al de nieuwste versie.';
+    if (this.found.at !== at) return 'Er is intussen een nieuwere versie. Tik nog een keer.';
+    if (this.updater.state(this.found.sha).phase === 'busy') return 'WattF wordt al bijgewerkt.';
+    this.updater.ask(this.found.sha);
+    return null;
+  }
+
+  get current(): Version | null { return this.own && { at: this.own.at, newest: this.newest, next: this.found?.at ?? null, update: this.updater?.state(this.found?.sha ?? null) ?? null }; }
 }
