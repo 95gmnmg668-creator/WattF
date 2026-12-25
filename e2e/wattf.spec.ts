@@ -449,3 +449,37 @@ test('winks only when there is nothing else to say, until someone taps it away',
   await expect(page.locator('.dial .time')).toBeVisible();
   await expect(page.locator('.wink')).toHaveCount(0);
 });
+
+test('lights the windows of the house as the lamps do, and always one in the dark until late', async ({ page }) => {
+  type Lights = { kind: string; availability: string; report: { activity?: string; rooms?: { on: boolean }[] } };
+  let answer = (d: Lights): Lights => d;
+  await page.request.put('/api/demo', { data: { day: 'mist', hour: 19 } });
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch(), state = await response.json() as { devices: Lights[] };
+    await route.fulfill({ response, json: { ...state, devices: state.devices.map((d) => (d.kind === 'lights' ? answer(d) : d)) } });
+  });
+  const lit = page.locator('.window.lit');
+  await page.reload();
+  await expect(lit).toHaveCount(3);
+  answer = (d) => ({ ...d, availability: 'stale' });
+  await page.reload();
+  await expect(lit).toHaveCount(3);
+  answer = (d) => ({ ...d, report: { activity: 'off', rooms: d.report.rooms!.map((r) => ({ ...r, on: false })) } });
+  await page.reload();
+  await expect(lit).toHaveCount(1);
+  // by day and late in the evening a dark house is really dark
+  for (const [day, hour] of [['zon', 13], ['mist', 23.5]] as const) {
+    await page.request.put('/api/demo', { data: { day, hour } });
+    await page.reload();
+    await expect(page.locator('.dial .time')).toBeVisible();
+    await expect(lit).toHaveCount(0);
+  }
+  await page.request.put('/api/demo', { data: { day: 'mist', hour: 19 } });
+  // a lamp that is in no room
+  answer = (d) => ({ ...d, report: { activity: 'on', rooms: [] } });
+  await page.reload();
+  await expect(lit).toHaveCount(1);
+  answer = (d) => ({ ...d, availability: 'offline', report: {} });
+  await page.reload();
+  await expect(lit).toHaveCount(2);
+});

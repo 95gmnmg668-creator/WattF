@@ -6,7 +6,12 @@ import { Moon } from './Moon.tsx';
 import { lookOutside, momentAt, moonlight, starlight, sunlight, type Moment } from './Sky.tsx';
 import { Specks } from './Specks.tsx';
 
-const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
+/** How many rooms have the light on, by the last answer of the lamps. null when nobody knows. */
+function roomsLit({ devices }: State): number | null {
+  const known = devices.filter((d) => d.kind === 'lights' && (d.availability === 'live' || d.availability === 'stale') && d.report.rooms);
+  // a lamp that is in no room still gives light
+  return known.length ? known.reduce((n, d) => n + Math.max(d.report.activity === 'on' ? 1 : 0, d.report.rooms!.filter((r) => r.on).length), 0) : null;
+}
 
 /** A place on the roof: `along` the ridge and `down` to the gutter, both from 0 to 1. */
 const roof = (along: number, down: number) => `${(10 + 150 * along + 62 * down).toFixed(1)} ${(478 + 100 * down).toFixed(1)}`;
@@ -47,13 +52,14 @@ const move = ({ x, y }: { x: number; y: number }) => `translate(${x.toFixed(1)}p
 /** In the order in which they light up. */
 const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30 }, { x: -32, y: 598, w: 40, h: 34 }, { x: -2, y: 530, w: 24, h: 26 }];
 
-/** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
+/** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on, and at least one in the dark until 23:00. */
 export function House({ state, seen, labels }: { state: State; seen: number | null; labels: Bubble[] }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
   const falls = moment.weather && rainOf(moment.weather), blows = moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather)), bent = blows ? (blows === 'hard' ? -7 : -13) : 0;
   const { sun, moon } = lightsAt(moment, labels), night = starlight(moment);
-  // which lamps will be on later is not known, so then it is only a picture of an evening
-  const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
+  // someone is up in the dark, so there is always a light. Which lamps will be on later is not known, or now when they do not answer
+  const dark = !!moment.weather && !moment.weather.isDay && hour >= 7 && hour < 23, rooms = seen == null ? roomsLit(state) : null;
+  const lit = rooms == null ? (dark ? 2 : 0) : Math.max(rooms, dark ? 1 : 0);
   return (
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
