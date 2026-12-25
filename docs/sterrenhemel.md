@@ -45,10 +45,12 @@ Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf s
 | `web/src/space/space.ts` | Het zonnestelsel zelf: `openSpace({ canvas, names, date, start, … })` geeft `fly` en `stop` |
 | `web/src/space/bodies.ts` | Teksten, feiten, maten en plekken op het oppervlak |
 | `web/src/space/shaders.ts` | Licht en oppervlak |
-| `preview/sky/` | Klikbaar voorbeeld met zeven echte avonden: `npm run preview:sky`, resultaat in `dist-preview/` |
+| `preview/sky/` | Klikbaar voorbeeld met een gewone dag en zeven echte avonden: `npm run preview:sky`, resultaat in `dist-preview/` |
 | `tests/heavens.test.ts`, `tests/space.test.ts`, `e2e/space.spec.ts` | Tests |
 
-Volgorde 's nachts: maansverduistering, vallende sterren, volle maan, samenstand, Mercurius, beste planeet. Overdag alleen de zon, en alleen bij een verduistering, zonnewende, equinox, perihelium of aphelium. Bij bewolking of slecht weer staat er niets.
+Volgorde 's nachts: maansverduistering, vallende sterren, volle maan, samenstand, Mercurius, beste planeet. Overdag alleen de zon, en alleen bij een verduistering, zonnewende, equinox, perihelium of aphelium. Bij bewolking of slecht weer staat er geen beeldje.
+
+De hemel is er altijd, ook zonder beeldje: tik op Nu op het weer en dan op "Bekijk de hemel". `skyAbove(ms)` kiest dan waar je naar kijkt. Dat is het bijzondere als dat er is, overdag anders de zon, en 's nachts anders de hoogste planeet of de maan.
 
 Een tik op het beeldje opent eerst de hemel boven je hoofd. Het huis op Nu is het vertrekpunt: de klok en de woorden vervagen, het landschap blijft op dezelfde plek staan en beweegt mee als je omhoogkijkt of opstijgt. Bij het sluiten kijk je weer omlaag naar het huis. `house.ts` maakt daarvoor een plaatje van het getekende landschap en zet het in dezelfde 3D-tekening op de horizon, dus een andere tekening in `House.tsx` komt vanzelf mee.
 

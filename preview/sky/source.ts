@@ -4,8 +4,9 @@ import * as preview from '../source.ts';
 
 export { station, ask, look, confirmStart, confirmStop, linkCalendar, places } from '../source.ts';
 
-/** Real nights, with the sky of that night. The home, the prices and the weather are made up. */
+/** An ordinary day and real nights, with the sky of that moment. The home, the prices and the weather are made up. */
 export const NIGHTS = [
+  { label: 'Overdag', date: '2026-12-25', hour: 13, day: 'gewoon' },
   { label: 'Vannacht', date: '2026-12-23', hour: 23.5, day: 'nacht' },
   { label: 'Maan bij Jupiter', date: '2026-12-27', hour: 23, day: 'nacht' },
   { label: 'Vallende sterren', date: '2027-01-04', hour: 1, day: 'nacht' },

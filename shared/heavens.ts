@@ -75,10 +75,10 @@ function spotOf(body: Body, ms: number): Spot {
 const WINDS = ['noorden', 'noordoosten', 'oosten', 'zuidoosten', 'zuiden', 'zuidwesten', 'westen', 'noordwesten'];
 const where = ({ azimuth, altitude }: Spot) => `${altitude < 20 ? 'laag' : altitude < 45 ? 'halfhoog' : 'hoog'} in het ${WINDS[Math.round(azimuth / 45) % 8]}`;
 
-function lightAt({ name, body, text }: Known, ms: number, dawn: number): Light | null {
+function lightAt({ name, body, text }: Known, ms: number, dawn: number, always = false): Light | null {
   const spot = spotOf(body, ms), at = new Date(ms), least = name === 'Zon' ? -1 : name === 'Maan' || name === 'Mercurius' ? 4 : 8;
   const { mag, phase_fraction: lit, ring_tilt: tilt } = Illumination(body, at);
-  if (spot.altitude < least || mag > 1.5) return null;
+  if (!always && (spot.altitude < least || mag > 1.5)) return null;
   const set = SearchRiseSet(body, HERE, -1, at, 1)?.date.getTime() ?? Infinity, until = name === 'Maan' || name === 'Zon' ? set : Math.min(set, dawn);
   const { ra, dec, dist } = Equator(body, at, HERE, true, true), path = [{ ...spot, at: ms }];
   // back to where it rose and on to where it sets, and not into the next day
@@ -176,4 +176,16 @@ export function heavensAt(ms: number): Heavens | null {
     || (shower && { about: [], name: 'Vallende sterren vannacht', title: 'Vannacht vallen er veel sterren.', text: `Het zijn de ${shower.name}. Onder een perfecte hemel tot ${shower.most} per uur, in het echt minder. Kijk na middernacht, op een donkere plek.` })
     || (moon && fullMoon(ms)) || meeting(lights, ms) || best(lights, ms);
   return first ? { ...first, lights } : null;
+}
+
+/** For whoever wants to look at the sky anyway: also by day, and when nothing special is going on. */
+export function skyAbove(ms: number): Heavens {
+  const special = heavensAt(ms);
+  if (special) return special;
+  const sun = lightAt(SUN, ms, Infinity);
+  if (sun) return { about: ['Zon'], lights: [sun], name: 'De zon', title: sun.title, text: 'De sterren en planeten staan er nu ook, maar het daglicht is feller.' };
+  // at dusk, or on a night without a bright planet: whatever stands highest
+  const [first] = BODIES.map((b) => lightAt(b, ms, Infinity, true)!).sort((a, b) => b.altitude - a.altitude) as [Light];
+  const up = first.altitude > 0;
+  return { about: [first.name], lights: [up ? first : { ...first, title: `${first.name === 'Maan' ? 'De maan' : first.name} staat nu onder de horizon.` }], name: first.name === 'Maan' ? 'De maan' : first.name, title: up ? first.title : 'Er staat nu geen planeet aan de hemel.', text: up ? first.text : 'Sterren zie je wel, als het donker en helder is.' };
 }

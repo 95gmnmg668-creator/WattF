@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { heavensAt, moonsOfJupiter, type Heavens, type Light, type Name, type Spot } from '../../shared/heavens.ts';
+import { heavensAt, moonsOfJupiter, skyAbove, type Heavens, type Light, type Name, type Spot } from '../../shared/heavens.ts';
 import { clock } from '../../shared/format.ts';
 import type { State } from '../../shared/types.ts';
 import { Globe, Meteor } from './Globe.tsx';
@@ -20,8 +20,11 @@ export function heavensNow(state: State): Heavens | null {
   return last.heavens;
 }
 
+/** The sky for whoever asks for it, whatever the weather. */
+export const skyNow = (state: State): Heavens => skyAbove(Math.floor(momentAt(state, null).date / STEP) * STEP);
+
 /** What it is about, as it really looks. Of two, the nearest is the largest. */
-function Picture({ heavens, size }: { heavens: Heavens; size: number }) {
+export function Picture({ heavens, size }: { heavens: Heavens; size: number }) {
   const [a, b] = heavens.about.map((name) => heavens.lights.find((l) => l.name === name)!), wide = (l: Light) => (l.name === 'Saturnus' ? 0.45 : 1);
   if (!a) return <Meteor size={size} />;
   if (!b) return <Globe light={a} size={size * wide(a)} red={heavens.red} bite={heavens.bite} />;

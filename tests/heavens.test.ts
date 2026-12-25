@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heavensAt, moonsOfJupiter } from '../shared/heavens.ts';
+import { heavensAt, skyAbove, moonsOfJupiter } from '../shared/heavens.ts';
 
 const at = (iso: string) => heavensAt(Date.parse(iso));
 
@@ -32,4 +32,23 @@ describe('the sky at night', () => {
     expect(path.slice(1, -1).every((p) => p.altitude > -4)).toBe(true);
   });
   it('finds the partial eclipse of 28 August 2026', () => expect(at('2026-08-28T03:00Z')!.name).toBe('Maansverduistering'));
+});
+
+describe('the sky for whoever asks', () => {
+  it('always shows something that can be drawn, by day and by night', () => {
+    for (let ms = Date.parse('2027-01-01T00:00Z'); ms < Date.parse('2027-12-31T00:00Z'); ms += 53 * 3_600_000 + 17 * 60_000) {
+      const sky = skyAbove(ms);
+      expect(sky.title).toMatch(/\.$/);
+      for (const name of sky.about) expect(sky.lights.map((l) => l.name)).toContain(name);
+    }
+  });
+  it('shows the sun on an ordinary day, when there is no picture on the first screen', () => {
+    const noon = Date.parse('2026-12-25T12:08Z');
+    expect(heavensAt(noon)).toBeNull();
+    expect(skyAbove(noon)).toMatchObject({ about: ['Zon'], title: 'De zon staat laag in het zuiden.' });
+  });
+  it('keeps what is special', () => {
+    const night = Date.parse('2027-01-08T21:30Z');
+    expect(skyAbove(night)).toEqual(heavensAt(night));
+  });
 });
