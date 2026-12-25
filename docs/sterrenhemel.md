@@ -15,11 +15,15 @@ WattF is een open source scherm (MIT) voor een kleine tablet aan de muur, en dez
 | Een tik opent een gedetailleerd scherm | Gebouwd en goedgekeurd |
 | Een zonnestelsel waarin je vloeiend inzoomt, details erbij krijgt en op planeten tikt, "visueel echt fantastisch" | Gebouwd en goedgekeurd: "fantastisch" |
 | De sfeer van de oude BBC-app Wonders of the Universe, met de mogelijkheden van nu | Alleen als inspiratie, geen beeld of tekst overnemen |
-| Bijzondere verschijnselen (samenstand, verduistering, vallende sterren) ook vanuit de ruimte bekijken | Open, de gewenste volgende stap |
+| Bijzondere verschijnselen ook vanuit de ruimte bekijken | Samenstand en volle maan gebouwd, nog geen reactie. Verduistering en vallende sterren zijn open |
 | Vallende sterren in de getekende lucht op Nu | Open, idee is goed ontvangen |
 | Noorderlicht in de getekende lucht | Open, idee is goed ontvangen |
 | Door de tijd schuiven | Open, voorstel van Claude |
-| De hemel boven je hoofd, van daaruit uitzoomen naar het zonnestelsel | Open, voorstel van Claude |
+| De hemel boven je hoofd, van daaruit uitzoomen naar het zonnestelsel | Gebouwd, nog geen reactie |
+| Sterrenbeelden | Twaalf bekende gebouwd, nog geen reactie. Er omheen vliegen (Orion valt uiteen) is open: daarvoor zijn afstanden van sterren nodig |
+| Alle planeten in de rij, in de volgorde vanaf de zon, met onder de naam of ze nu boven de horizon staan of wanneer ze opkomen | Gebouwd; op verzoek niet meer doorzichtig |
+| Nevels en sterrenstelsels, uit te klappen achter een stapeltje aan het eind van de rij | Gebouwd als "Ver weg". Orion, Krab, Ring, Helix en de Zuilen van de Schepping met scherpe foto's van Hubble en ESO, die de gebruiker aanleverde. Een scherpere foto ligt op zijn echte plek over de ruimere (`layers` in `far.ts`) |
+| Pluto, zwart gat | Open, voorstellen van Claude |
 
 Nog te beantwoorden door de gebruiker: mag het beeldje er op elke heldere avond staan, zoals nu, of alleen als er iets bijzonders is?
 
@@ -33,6 +37,9 @@ Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf s
 | --- | --- |
 | `shared/heavens.ts` | Rekent uit wat er nu te zien is en kiest één onderwerp: `heavensAt(ms)`. Geen internet of adres nodig, het rekent met het midden van Nederland |
 | `web/src/Heavens.tsx` | Het beeldje op Nu (`HeavenSign`), wanneer het er mag staan (`heavensNow`), en de keuze tussen het zonnestelsel en het platte scherm (`Gaze`) |
+| `web/src/space/overhead.ts` | De hemel boven je hoofd: lucht, horizon, sterren, maan, planeten en sterrenbeelden |
+| `web/src/space/far.ts` | Nevels en sterrenstelsels: teksten, plek aan de hemel en naamsvermelding |
+| `web/src/space/constellations.ts` | Namen en teksten van twaalf sterrenbeelden |
 | `web/src/Globe.tsx` | Tekent een kleine bol uit een echte kaart, zonder 3D |
 | `web/src/SolarSystem.tsx` | Het scherm om het zonnestelsel heen: teksten, knoppen, de rij planeten |
 | `web/src/space/space.ts` | Het zonnestelsel zelf: `openSpace({ canvas, names, date, start, … })` geeft `fly` en `stop` |
@@ -43,7 +50,20 @@ Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf s
 
 Volgorde 's nachts: maansverduistering, vallende sterren, volle maan, samenstand, Mercurius, beste planeet. Overdag alleen de zon, en alleen bij een verduistering, zonnewende, equinox, perihelium of aphelium. Bij bewolking of slecht weer staat er niets.
 
+Een tik op het beeldje opent eerst de hemel boven je hoofd. Het huis op Nu is het vertrekpunt: de klok en de woorden vervagen, het landschap blijft op dezelfde plek staan en beweegt mee als je omhoogkijkt of opstijgt. Bij het sluiten kijk je weer omlaag naar het huis. `house.ts` maakt daarvoor een plaatje van het getekende landschap en zet het in dezelfde 3D-tekening op de horizon, dus een andere tekening in `House.tsx` komt vanzelf mee.
+
+Bewegingen lopen in elkaar over: begint de volgende terwijl je blik nog draait, dan draait het restant vanzelf uit (`carryOn` in `space.ts`). Laat een beweging dus niet eerst stilvallen. Van daaruit stijg je op naar een planeet, of je ziet van opzij waarom een samenstand of volle maan er zo uitziet. Alles zit in één tekening, zodat de sterren op hun plek blijven als je vertrekt. De maan zie je bij aankomst vanaf de aarde, dus een volle maan is ook echt vol.
+
 Het zonnestelsel krijgt een moment mee (`date`), dus een andere tijd of een verschijnsel tonen past in dezelfde opzet. Verduisteringen en vallende sterren openen nu nog het platte scherm; die keuze zit in `Gaze`.
+
+De uitleg staat op een glazen kaart (`Card.tsx`). Sleep hem omlaag of tik op de bovenkant, dan blijft alleen de naam staan en krijgt het beeld de ruimte. Zo blijft hij ook bij het volgende hemellichaam. Zoom je ver in, dan gaat hij vanzelf omlaag.
+
+Onder "Ruimtevaart" staan elf bekende toestellen, van de zon naar buiten: Parker, ISS, Artemis II, Hubble, James Webb, Roman, MRO, Juno, Cassini, Voyager 2 en Voyager 1. De gegevens staan in `craft.ts`, het laden en tekenen in `hangar.ts`; elk model wordt pas opgehaald als je erheen gaat. De Voyagers staan in hun echte richting ver buiten de planeten, ook aan te tikken als je uitzoomt. "Kijk terug naar huis" draait je achter hen, met de zon en de planeten klein in de verte. Van de andere is de plek bij hun planeet niet live.
+
+Het ISS staat op zijn echte plek van dit moment en beweegt mee, met de aarde altijd onder. Op de kaart staat wanneer je hem zelf kunt zien vanaf de plaats bij Instellingen: hoger dan 10 graden, zelf nog in de zon, en bij jou donker. Bewolking telt niet mee. Komt hij over terwijl "Boven je hoofd" open is, dan zie je hem daar als stip. Zonder baan, of met een baan ouder dan 14 dagen, blijft het vaste beeld van eerst staan.
+
+Bij Artemis II vlieg je het rondje om de maan van april 2026 mee, tien dagen in ruim veertig seconden (`artemis.ts`). De baan, dagen, afstanden en snelheden komen uit vluchtgegevens van NASA; de eerste vijf uur ontbreken daarin. De maan staat stil en de aarde, de maan en Orion zijn te groot, dus dicht bij de aarde en de maan loopt de getekende baan ruimer. De zon staat ten opzichte van de aarde en de maan zoals op 6 april.
+
 
 ## Echt en aangepast
 
@@ -74,6 +94,8 @@ Nog niet getest op een echte tablet, en van de versie in WattF ook niet op een e
 - Rekenwerk: astronomy-engine (MIT).
 - 3D: three.js (MIT).
 - Kaarten: Solar System Scope (CC BY 4.0), NASA en USGS (publiek domein) en de maan van Ruslan Kabatsayev (CC BY-SA 4.0, ook na bewerken). De naamsvermelding moet op het scherm blijven staan. Zie `web/src/planets/README.md` en `web/src/space/README.md`.
+- Ruimtevaart: modellen van NASA, vrij te gebruiken met naamsvermelding; de logo's zijn eraf gehaald. Orion is zelf getekend, de baan van Artemis II komt van NASA.
+- Nevels en stelsels: ESA/Hubble, ESO, NOIRLab, NASA (Roman) en Stellarium, met per foto de maker op het scherm. Zie `web/src/space/README.md`.
 - Sterren: d3-celestial, © Olaf Frohn, BSD 3-Clause.
 - Data van zwermen: kalender 2027 van de International Meteor Organization. In augustus zijn het de Perseïden, de Leoniden vallen in november.
 - Noorderlicht: nog geen bron gekozen. De ruimteweerdienst van NOAA is een kandidaat; zoek uit vanaf welke sterkte het in Nederland echt te zien is.

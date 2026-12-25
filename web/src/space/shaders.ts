@@ -168,8 +168,8 @@ void main(){float f=vUv.x*6.2831853,t=(1.-vUv.y)*3.1415927;vec3 d=vec3(-cos(f)*s
 });
 
 export const starDots = (ratio: number) => new THREE.ShaderMaterial({
-  uniforms: { ratio: { value: ratio } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: 'attribute vec3 tint;attribute float wide;uniform float ratio;varying vec3 vK;void main(){vK=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=max(wide*ratio*1.25,2.);}',
+  uniforms: { ratio: { value: ratio }, gain: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'attribute vec3 tint;attribute float wide;uniform float ratio,gain;varying vec3 vK;void main(){vK=tint*gain;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_PointSize=max(wide*ratio*1.25*(.6+.4*gain),2.);}',
   fragmentShader: 'varying vec3 vK;void main(){float r=length(gl_PointCoord-.5)*2.;float a=exp(-r*r*5.)*1.25*smoothstep(1.,.7,r);gl_FragColor=vec4(vK*a,1.);}'
 });
 
@@ -178,4 +178,42 @@ export const pebble = (color: number) => new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color().setHex(color, THREE.LinearSRGBColorSpace) } },
   vertexShader: 'varying vec3 vN,vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader: 'varying vec3 vN,vW;uniform vec3 color;void main(){gl_FragColor=vec4(color*(smoothstep(-.05,.6,dot(normalize(vN),normalize(-vW)))+.02),1.);}'
+});
+
+/**
+ * What stands between you and the stars when you are outside: the air, and the ground with its hills. By day the blue lies over the stars like a veil.
+ * `out` goes from 0 to 1 while you rise: the horizon sinks away and bends, and the air becomes a thin line.
+ */
+export const outside = (up: THREE.Vector3, sunny: THREE.Vector3, hills: THREE.Color, field: THREE.Color) => new THREE.ShaderMaterial({
+  uniforms: { up: { value: up }, sunny: { value: sunny }, out_: { value: 0 }, through: { value: 0 }, lens: { value: 0 }, hill: { value: hills }, field: { value: field } }, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+  vertexShader: 'varying vec3 vL;void main(){vL=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec3 vL;uniform vec3 up,sunny,hill,field;uniform float out_,through,lens;${NOISE}
+void main(){vec3 d=normalize(vL),flat_=normalize(d-up*dot(d,up)+1e-5);float alt=dot(d,up),sun=dot(sunny,up),here=1.-out_;
+ float day=smoothstep(-.12,.1,sun),low=smoothstep(-.32,-.06,sun)*(1.-smoothstep(.08,.35,sun)),edge=-sin(out_*1.2);
+ float h=clamp(alt,0.,1.),side=.5+.5*dot(flat_,normalize(sunny-up*sun+1e-5));
+ // the air: thick above the horizon, thin overhead
+ vec3 sky=mix(mix(vec3(.13,.17,.27),vec3(.035,.055,.12),smoothstep(0.,.3,h)),mix(vec3(.56,.74,.94),vec3(.1,.27,.6),pow(h,.45)),day);
+ float a=mix(.1+.72*exp(-h*7.),mix(.93,.8,h),day);
+ float dusk=low*pow(side,2.5)*exp(-h*5.);sky=mix(sky,mix(vec3(.95,.42,.16),vec3(.32,.3,.5),smoothstep(0.,.35,h)),dusk*.85);a=max(a,dusk*.85);
+ sky+=vec3(1.,.9,.7)*pow(max(dot(d,sunny),0.),90.)*day*.6+vec3(1.,.97,.9)*pow(max(dot(d,sunny),0.),2600.)*day;a*=here*here;
+ // a thin blue line where the air ends, once you are above it
+ float limb=exp(-max(alt-edge,0.)*46.)*smoothstep(0.,.25,out_);sky=mix(sky,mix(vec3(.2,.42,.85),vec3(.55,.78,1.),day),limb);a=max(a,limb*.7);
+ // two rows of hills, the nearest is the darkest
+ float far_=edge+(.012+.05*noise(flat_*4.+3.)+.012*noise(flat_*17.))*here,near_=edge+(-.035+.06*noise(flat_*2.6+9.)+.007*noise(flat_*70.))*here;
+ float soft=max(fwidth(alt),.0008);
+ float one=smoothstep(far_+soft,far_-soft,alt),two=smoothstep(near_+soft,near_-soft,alt);
+ vec3 c=mix(mix(sky,hill,one),field,two);a=max(a,one);
+ // looking through the ground, or through a telescope
+ a*=1.-max(through*.88,lens*.94);
+ gl_FragColor=vec4(c,a*(1.-smoothstep(.72,1.,out_)));}`
+});
+
+/**
+ * A photograph in its real place in the sky. `light` lets it come up, and towards its edges it becomes the sky around it.
+ * A sharper one on top covers what is under it, where the first one only adds its light to the stars.
+ */
+export const photo = (top: boolean) => new THREE.ShaderMaterial({
+  uniforms: { map: { value: null }, light: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: top ? THREE.NormalBlending : THREE.AdditiveBlending,
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec2 vUv;uniform sampler2D map;uniform float light;void main(){vec2 p=abs(vUv*2.-1.);float r=pow(pow(p.x,4.)+pow(p.y,4.),.25),e=smoothstep(1.,${top ? '.7' : '.8'},r);vec3 c=texture2D(map,vUv).rgb;gl_FragColor=${top ? 'vec4(c,e*min(light,1.))' : 'vec4(c*e*light,1.)'};}`
 });

@@ -36,13 +36,15 @@ export interface Heavens {
   about: Name[];
   /** The moon is in the shadow of the earth. */
   red?: boolean;
+  /** It is full moon, so the sun, the earth and the moon stand in one line. */
+  full?: boolean;
   /** Place of the moon in front of the sun, in radii of the sun: to the right and up. */
   bite?: { x: number; y: number; size: number };
   lights: Light[];
 }
 
 /** The middle of the country. Anywhere in the Netherlands the difference is about one degree, so no address is needed. */
-const HERE = new Observer(52.1, 5.3, 0);
+export const HERE = new Observer(52.1, 5.3, 0);
 const KM = 149_597_870.7, KM_MOON = 1737.4, FORTNIGHT = 14 * 24 * HOUR, MINUTE = 60_000;
 
 interface Known { name: Name; body: Body; text: string }
@@ -93,7 +95,7 @@ type Headline = Omit<Heavens, 'lights'>;
 function fullMoon(ms: number): Headline | null {
   const full = fullAfter(ms - 14 * HOUR), distance = away(full);
   if (full - ms > 14 * HOUR) return null;
-  const usual = { about: ['Maan'] as Name[], name: 'Volle maan', title: 'Het is volle maan.', text: 'Hij staat tegenover de zon en is de hele nacht op.' };
+  const usual = { full: true, about: ['Maan'] as Name[], name: 'Volle maan', title: 'Het is volle maan.', text: 'Hij staat tegenover de zon en is de hele nacht op.' };
   if (distance > 360_000) return usual;
   let since = full;
   const first = Date.UTC(new Date(full).getUTCFullYear() - 10, 0, 1);

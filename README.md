@@ -62,4 +62,4 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 
 ## Bronnen en licentie
 
-WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen.
+WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen. De baan van het ISS komt van [CelesTrak](https://celestrak.org).

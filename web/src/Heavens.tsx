@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { heavensAt, moonsOfJupiter, type Heavens, type Light, type Name, type Spot } from '../../shared/heavens.ts';
 import { clock } from '../../shared/format.ts';
 import type { State } from '../../shared/types.ts';
@@ -70,7 +70,7 @@ function Moons({ date }: { date: number }) {
 
 export function howFar(km: number): string {
   const nl = (n: number) => n.toLocaleString('nl-NL', { maximumSignificantDigits: 3 });
-  return km < 1e6 ? `${nl(km)} km` : `${nl(km / 1e6)} miljoen km`;
+  return km < 1e6 ? `${nl(km)} km` : km < 1e10 ? `${nl(km / 1e6)} miljoen km` : `${nl(km / 1e9)} miljard km`;
 }
 function lightTime(km: number): string {
   const seconds = km / 299_792.458, minutes = Math.round(seconds / 60);
@@ -105,8 +105,10 @@ function HeavenScreen({ heavens, date, close }: { heavens: Heavens; date: number
   );
 }
 
-/** What opens after a tap: a flight to it through the solar system. Shooting stars and eclipses are not to be seen from there, and neither is anything on a screen without 3D. */
-export function Gaze({ heavens, date, close }: { heavens: Heavens; date: number; close: () => void }) {
-  const [flat, setFlat] = useState(!heavens.about.length || !!heavens.red || !!heavens.bite), failed = useCallback(() => setFlat(true), [setFlat]);
+/** Whether it opens on the flat screen, instead of over the landscape on the Nu screen. */
+export const isFlat = (heavens: Heavens) => !heavens.about.length || !!heavens.red || !!heavens.bite;
+
+/** What opens after a tap: the sky above you, and from there a flight to it. Shooting stars and eclipses are not to be seen from there, and neither is anything on a screen without 3D. */
+export function Gaze({ heavens, date, flat, failed, close }: { heavens: Heavens; date: number; flat: boolean; failed: () => void; close: () => void }) {
   return flat ? <HeavenScreen heavens={heavens} date={date} close={close} /> : <SolarSystem heavens={heavens} date={date} close={close} failed={failed} />;
 }
