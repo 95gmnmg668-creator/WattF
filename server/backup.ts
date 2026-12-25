@@ -8,7 +8,7 @@ import { localDate } from '../shared/time.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
 /** What cannot be made again. Logins, keys, admitted devices and the calendar stay out: a copy on a phone must not open anything. */
-const KEEP = ['settings.json', 'savings.json', 'finish.json', 'kliko.json', 'history', 'readings', 'recognise'];
+const KEEP = ['settings.json', 'savings.json', 'finish.json', 'kliko.json', 'history', 'readings', 'usage', 'recognise'];
 const file = z.object({ at: z.number() });
 
 /** A copy of the readings and settings, to keep on another device. pi/install.sh puts it back. */

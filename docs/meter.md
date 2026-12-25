@@ -164,11 +164,29 @@ Alles staat in `data/meter` op je Mac:
 | Stroom op de meter, per fase | Bij elke verandering van 25 watt of meer, en anders elke minuut | 35 dagen |
 | Water, kamers en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
 | Stroomverbruik per kwartier, voor je kosten | Elk kwartier | Blijft staan |
+| Hoe lang lampen en tv aan waren, en wanneer vaatwasser, was, droger, oven en Daikin stroom gebruikten | Elke minuut bijgewerkt | 35 dagen |
 | Tijd en titel van je afspraken, als je je [agenda](agenda.md) koppelt | Als je iPhone ze stuurt | Tot de afspraak begint |
 
-Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.
+Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Wat elk apparaat deed, gebruikt WattF voor de [terugblik op gisteren](#gisteren). Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.
 
 Las WattF een tijd niet, dan blijft dat een gat. Bij Instellingen staat hoeveel er vandaag gemist is.
+
+## Gisteren
+
+Op het scherm Nu staat wat je stroom gisteren kostte. Tik erop voor een terugblik: wat het meeste kostte, wat lang aanstond en soms een tip voor vandaag.
+
+| Wat | Hoe WattF het weet |
+|---|---|
+| Het totaal | Gemeten door de P1-meter, met het tarief van elk uur |
+| Lampen en tv | WattF ziet of ze aan zijn en schat het vermogen. Alleen als er een scherm openstaat. Was dat niet de hele dag zo, dan staat er *minstens* bij |
+| Vaatwasser | WattF ziet dat hij draait en rekent met een gemiddeld verbruik. Ook alleen als er een scherm openstaat |
+| Wasmachine, droger, oven en eigen apparaten | Herkend op de meter, nadat je een [beurt hebt opgenomen](herkennen.md) |
+| Verwarming, boiler en airco | Zoals Daikin het zelf meldt, bij een warmtepomp in hele kWh per twee uur. Niet elk model doet dat. Zonder melding vallen ze onder Overig |
+| Overig | Wat overblijft, zoals een pc of koelkast. Heb je zonnepanelen die WattF niet kan lezen, dan gaat de zon hiervan af |
+
+- De regel staat er pas als de meter en de prijzen de hele dag dekken. Per apparaat begint het bij de eerste hele dag na het bijwerken.
+- Een vergelijking met een normale dag zit er nog niet in.
+- Dit is met nagebootste apparaten getest. Of jouw Daikin zijn verbruik meldt, is nog niet bekend.
 
 ## Je Mac wakker houden
 
