@@ -482,7 +482,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
     if (dark <= 0) dusk = null;
   }
 
-  const DIVE = 1.2, FALL = 0.8;
+  const DIVE = 2.4, FALL = 1.3;
   /** From anywhere in space straight back to the house: a dive to the earth, through its air, and there it stands. */
   function dive() {
     const earth = thing('Earth');
@@ -705,7 +705,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
       flight.t = Math.min(1, flight.t + dt / flight.lasts);
       const { from, to, aim, arc, t } = flight, go = flight.soft ? glide : ease, k = go(t), near = flight.rolls === undefined ? k : rolling(t, flight.rolls);
       // close by every step counts for more, so zooming goes in proportion
-      const rush = flight.dives ? Math.min(1, t / 0.82) ** 2.5 : near;
+      const rush = flight.dives ? Math.min(1, t / 0.82) ** 1.7 : near;
       eye.far = Math.exp(Math.log(from.far) * (1 - rush) + Math.log(to.far) * rush + arc * Math.sin(Math.PI * k));
       if (flight.dives) { curtain.material.uniforms.dark!.value = smooth(0.66, 0.82, t); curtain.visible = t > 0.66; }
       // the target comes into view before you are there
@@ -908,9 +908,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
       if (calm) return 0;
       if (!aloft) { dive(); return DIVE + FALL; }
       tellChosen(null);
-      above.choose(null, tall());
-      above.home(0.9, shift);
-      return 0.9;
+      return above.home(shift);
     },
     tuck: (low) => { touched = performance.now(); tucked = low; },
     follow: (orbit, place) => {

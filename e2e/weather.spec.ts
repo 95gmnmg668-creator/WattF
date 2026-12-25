@@ -48,3 +48,18 @@ test('the button to the sky looks different when something special is going on',
   await page.getByRole('button', { name: 'Jupiter vlak bij de maan' }).click();
   await expect(page.getByRole('region', { name: 'Hemel' }).getByRole('listitem').first()).toContainText('Maan');
 });
+
+test('the price beside the dial stays clear of the round buttons on a phone, at any hour', async ({ page }) => {
+  for (const [width, height] of [[390, 844], [360, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const hour of [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 14]) {
+      await page.request.put('/api/demo', { data: { day: 'gewoon', hour } });
+      await page.goto('/');
+      const label = (await page.locator('.dial .label rect').first().boundingBox())!;
+      for (const button of await page.locator('.asker, .weather-sign, .planet').all()) {
+        const b = (await button.boundingBox())!;
+        expect(label.x + label.width <= b.x || label.y >= b.y + b.height || label.y + label.height <= b.y, `${width} wide, ${hour} hours`).toBe(true);
+      }
+    }
+  }
+});
