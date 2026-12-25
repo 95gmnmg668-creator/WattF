@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
-import { binText } from '../../shared/bins.ts';
+import { binText, type BinKind } from '../../shared/bins.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
@@ -9,6 +9,7 @@ import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
+import { Bin } from './Bin.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import { Face } from './Face.tsx';
 import { praise, usePraise } from './praise.ts';
@@ -169,7 +170,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
       {(finish || bin || binsOver || praised || state.agenda.length > 0 || dated) && <div className="agenda">
         {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank(); dishes(t); }} />}
         {!finish && praised && <div className="finish" role="status"><Face mood="trots" /><p>{praise(state.settings.unloader)}</p></div>}
-        {bin && <BinOut {...binText(bin, now)} done={() => binsOut(bin.date)} />}
+        {bin && <BinOut {...binText(bin, now)} kinds={bin.kinds} done={() => binsOut(bin.date)} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
         {dated && <p className="dated">{dated}</p>}
         {binsOver && <p className="dated">De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.</p>}
@@ -179,10 +180,10 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
   );
 }
 
-function BinOut({ title, text, done }: { title: string; text: string; done: () => void }) {
+function BinOut({ kinds, title, text, done }: { kinds: BinKind[]; title: string; text: string; done: () => void }) {
   return (
     <div className="finish bin" role="status">
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h15M8 7V4h7v3M6 7l1 12h9l1-12M10 11v4M13 11v4" /><circle cx="16.5" cy="19.5" r="1.75" /></svg>
+      <div className="klikos">{kinds.map((k) => <Bin key={k} kind={k} />)}</div>
       <p>{title}<span>{text}</span></p>
       <button type="button" onClick={done}>Staat buiten</button>
     </div>
