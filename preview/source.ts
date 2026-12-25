@@ -6,9 +6,16 @@ import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
 import { HOUR, localHour } from '../shared/time.ts';
+import type { Station } from '../shared/station.ts';
 import type { Device, Settings, StartLook, State, WeatherHour } from '../shared/types.ts';
 import type { Previous, Reply } from '../shared/voice/answer.ts';
 import recorded from './devices.json';
+
+/** Made up: a preview has no server that can fetch the real orbit, so the times on the screen are only an example. */
+export const station = async (): Promise<Station | null> => ({
+  orbit: { EPOCH: '2027-01-02T00:00:00', MEAN_MOTION: 15.49, ECCENTRICITY: 0.0004, INCLINATION: 51.63, RA_OF_ASC_NODE: 320, ARG_OF_PERICENTER: 90, MEAN_ANOMALY: 270, BSTAR: 0.0002, MEAN_MOTION_DOT: 0.0001, MEAN_MOTION_DDOT: 0 },
+  place: { lat: 52.1, lon: 5.2 }, example: true
+});
 
 interface Live { made: number; litres?: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
 

@@ -1,5 +1,6 @@
 import { Locked } from './access.ts';
 import { renew } from './renew.ts';
+import type { Station } from '../../shared/station.ts';
 import type { StartLook, State } from '../../shared/types.ts';
 import type { Previous, Reply } from '../../shared/voice/answer.ts';
 
@@ -10,6 +11,12 @@ export async function request(path: string, body?: unknown): Promise<State> {
   if (!res.ok) throw new Error(`status ${res.status}`);
   renew(res.headers.get('x-wattf-version'));
   return res.json() as Promise<State>;
+}
+
+/** The orbit of the space station and the town to look from. null when it is not known. */
+export async function station(): Promise<Station | null> {
+  const res = await fetch('/api/station', { signal: AbortSignal.timeout(12_000) });
+  return res.ok ? res.json() as Promise<Station | null> : null;
 }
 
 /** Asks WattF something in ordinary words. */
