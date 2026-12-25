@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
@@ -9,7 +9,10 @@ import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
 import { Dial, type Seen } from './Dial.tsx';
+import type { Heavens } from '../../shared/heavens.ts';
+import { Gaze, heavensNow, HeavenSign, isFlat } from './Heavens.tsx';
 import { Face } from './Face.tsx';
+import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
 import { Shortcuts } from './Shortcuts.tsx';
 
@@ -89,9 +92,10 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
 }
 
 export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, open, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
+  const [asking, setAsking] = useState(false), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
-  const dated = calendarAge(state);
+  const dated = calendarAge(state), heavens = heavensNow(state);
+  const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
@@ -118,12 +122,16 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
-  return (
+  const gaze = gazing && <Gaze heavens={gazing} date={momentAt(state, null).date} flat={flat} failed={noDepth} close={closeSky} />;
+  if (gazing && flat) return gaze;
+  // the sky opens over this screen, because the house in it is where you leave from
+  return (<>
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
       {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
+      {heavens && <HeavenSign heavens={heavens} open={() => { setFlat(isFlat(heavens)); setGazing(heavens); }} />}
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
@@ -173,7 +181,8 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
       </div>}
       <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
     </div>
-  );
+    {gaze}
+  </>);
 }
 
 /** Large until someone has seen it, then a quiet line until the dishes are out. */
