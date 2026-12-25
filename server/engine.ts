@@ -1,4 +1,4 @@
-import { PLACES, type Place } from '../shared/places.ts';
+import type { Place } from '../shared/places.ts';
 import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared/time.ts';
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
 import { estimatePrices } from '../shared/estimate.ts';
@@ -32,6 +32,7 @@ import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
 import type { PriceResult } from './sources/prices.ts';
+import { findPlace } from './towns.ts';
 
 /** One run of an appliance. Typical amounts; set your own in data/config.json. */
 const RUNS: Partial<Record<Kind, { kwh: number; hours: number }>> = {
@@ -148,7 +149,7 @@ export class Engine {
   }
 
   /** The town in the settings, or else the middle of the country. */
-  get place(): Place { const town = this.settings.current.place; return (town && PLACES[town]) || this.config.location; }
+  get place(): Place { const town = this.settings.current.place; return (town && findPlace(town)) || this.config.location; }
 
   /** Fetches prices and weather when they are due. Tomorrow's prices appear from about 13:00. */
   async refresh() {

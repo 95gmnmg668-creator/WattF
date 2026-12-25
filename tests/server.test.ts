@@ -77,6 +77,9 @@ describe('demo', () => {
     expect(asked).toEqual([{ lat: 52.1, lon: 5.2 }, { lat: 53.22, lon: 6.57 }]);
     expect(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8'))).toMatchObject({ place: 'Groningen' });
     expect((await app.put('/api/settings', { place: 'Nergens' })).status).toBe(400);
+    expect((await app.put('/api/settings', { place: 'toString' })).status).toBe(400);
+    await app.put('/api/settings', { place: 'Hoorn (Fryslân)' });
+    expect(asked.at(-1)).toEqual({ lat: 53.41, lon: 5.35 });
   });
   it('lets the time of an example day run on', async () => {
     let ms = Date.now();
