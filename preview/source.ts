@@ -47,7 +47,7 @@ async function start(day: string | null, hour: number | null): Promise<Engine> {
     if (example) return days[example]![Math.floor(localHour(engine.now()))]!.map((i) => variants[i]!);
     return (now?.devices[Math.floor((engine.now() - live!.from) / HOUR)] ?? []).map((i) => live!.variants[i]!);
   };
-  engine.attach(home, { devices: answers } as unknown as Hub);
+  engine.attach(home, { devices: answers, onRead: () => {} } as unknown as Hub);
   engine.show(day, hour);
   if (live) await engine.refresh();
   return engine;

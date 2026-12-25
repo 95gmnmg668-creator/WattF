@@ -2,7 +2,7 @@ import { localHour, startOfDay, HOUR } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 import * as preview from '../source.ts';
 
-export { station, ask, look, confirmStart, confirmStop, linkCalendar, places } from '../source.ts';
+export * from '../source.ts';
 
 /** An ordinary day and real nights, with the sky of that moment. The home, the prices and the weather are made up. */
 export const NIGHTS = [
