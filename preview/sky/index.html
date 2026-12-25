@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>WattF, sterrenhemel</title>
+<meta name="claude:search" content="Klikbaar concept van WattF, een scherm voor een kleine tablet aan de muur. Op een heldere avond staat er een klein realistisch beeld van de maan, een planeet, de zon of een vallende ster. Een tik opent de hemel zoals die er buiten uitziet, met sterrenbeelden, en van daaruit vlieg je door een 3D-zonnestelsel. Alle apparaten, prijzen en het weer zijn nagebootst.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+/* the nights to choose from: one small word at the bottom right, and nothing at all over the solar system */
+.stage.demo .below { display: block; position: fixed; z-index: 5; right: calc(8px + env(safe-area-inset-right)); bottom: 6px; width: auto; min-height: 0; margin: 0; padding: 0; background: none; }
+@media (max-aspect-ratio: 1/1) { .stage.demo .below { bottom: calc(5.25rem + env(safe-area-inset-bottom)); } }
+@media (min-width: 1000px) and (min-height: 640px) and (min-aspect-ratio: 1/1) { .stage.demo .nights > button span { background: rgb(10 14 22 / 0.7); } }
+.stage.demo:has(.space, .gaze) .below { display: none; }
+.nights { color: rgb(255 255 255 / 0.7); font-size: 13px; line-height: 1; }
+.nights > button { display: grid; place-items: center; min-height: 44px; padding: 0 8px; margin-left: auto; }
+.nights > button span { display: flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 99px; background: rgb(10 14 22 / 0.28); white-space: nowrap; }
+.nights svg { width: 8px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.nights .away { position: fixed; inset: -100vh -100vw; }
+.nights ul { position: absolute; bottom: 42px; right: 4px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: rgb(27 32 45); }
+.nights li button { width: 100%; min-height: 44px; padding: 0 18px; font-size: 15px; text-align: left; white-space: nowrap; }
+.nights [aria-current] { color: #fff; font-weight: 600; }
+.nights :focus-visible { outline-color: #fff; }
+.only-small { display: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="../../web/src/main.tsx"></script>
+</body>
+</html>

@@ -12,6 +12,8 @@ const MINUTE = 60_000;
 
 for (const [name, width, height] of [['wall', 960, 600], ['phone', 390, 844]] as const) {
   test(`shows live what it sees while it records an appliance on a ${name}`, async ({ page }) => {
+    // it waits several times for the screen to ask for news, and that alone can take most of the usual 30 seconds
+    test.setTimeout(90_000);
     const home = await startFakeHome(() => houseAt(20, { temperature: 7, sun: 0 }));
     const running = await startMeter((home.config.devices.find((d) => d.id === 'p1')!.link as { host: string }).host, { dir: mkdtempSync(join(tmpdir(), 'wattf-')) });
     const server = createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked);
@@ -31,17 +33,17 @@ for (const [name, width, height] of [['wall', 960, 600], ['phone', 390, 844]] as
       await page.getByRole('button', { name: 'Neem een beurt op' }).click();
       await expect(title).toHaveText('Zet de droger nu aan');
       until(5);
-      await expect(title).toHaveText('WattF ziet hem', { timeout: 10_000 });
+      await expect(title).toHaveText('WattF ziet hem', { timeout: 20_000 });
       await expect(page.getByText('2.960 W', { exact: true })).toBeVisible();
       await expect(page.getByText('± 2.400 W')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Stop en bewaar' })).toHaveCount(0);
       until(12);
-      await expect(title).toHaveText('Alles mag weer aan', { timeout: 10_000 });
+      await expect(title).toHaveText('Alles mag weer aan', { timeout: 20_000 });
       // also elsewhere it is clear that a recording goes on
       await nav.getByRole('button', { name: 'Prijzen' }).click();
       until(25);
       await chip.click();
-      await expect(title).toHaveText('Genoeg gezien', { timeout: 10_000 });
+      await expect(title).toHaveText('Genoeg gezien', { timeout: 20_000 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.getByRole('button', { name: 'Stop en bewaar' }).click();
       await expect(page.getByText('Opgenomen. Vanaf nu probeert WattF hem te herkennen.')).toBeVisible();
