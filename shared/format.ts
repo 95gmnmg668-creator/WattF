@@ -51,4 +51,5 @@ export const degrees = (c: number) => `${c.toFixed(1).replace('.', ',').replace(
 
 const short = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, day: 'numeric', month: 'short' });
 /** The moment a version was made is its number: that also says how old it is. */
-export const versionText = ({ at, newest }: Version) => `Versie ${short.format(at).replace('.', '')} ${clock(Math.floor(at / 60_000) * 60_000)}${newest == null ? '' : newest ? ', de nieuwste' : ', er is een nieuwere'}`;
+export const versionName = (at: number) => `${short.format(at).replace('.', '')} ${clock(Math.floor(at / 60_000) * 60_000)}`;
+export const versionText = ({ at, newest }: Pick<Version, 'at' | 'newest'>) => `Versie ${versionName(at)}${newest == null ? '' : newest ? ', de nieuwste' : ', er is een nieuwere'}`;

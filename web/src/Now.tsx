@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
+import { binText, type BinKind } from '../../shared/bins.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
@@ -8,9 +9,14 @@ import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
+import { Bin } from './Bin.tsx';
 import { Dial, type Seen } from './Dial.tsx';
+import type { Heavens } from '../../shared/heavens.ts';
+import { Gaze, heavensNow, HeavenSign, isFlat } from './Heavens.tsx';
 import { Face } from './Face.tsx';
+import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
+import { paid } from './Recap.tsx';
 import { Shortcuts } from './Shortcuts.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.', 'Oefenen jullie voor Schiphol?', 'De bank leest niet, dat heb ik gevraagd.', 'De planten vinden het gezellig, de meter ook.', 'Zelfs de maan neemt weleens een nacht vrij.'];
@@ -88,10 +94,11 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 
-export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, open, refresh }: { state: State; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [praised, thank] = usePraise();
-  const { outside, sky, remark, plan, heating, shower, now, lights, money, finish } = state, { group } = plan, today = localDate(now);
-  const dated = calendarAge(state);
+export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, climate, open, lookBack, refresh }: { state: State; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
+  const [asking, setAsking] = useState(false), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
+  const { outside, sky, remark, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
+  const dated = calendarAge(state), bin = state.bins.notice, binsOver = !!state.bins.until && !state.bins.next, heavens = heavensNow(state);
+  const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
@@ -108,7 +115,7 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
   const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...(water && !planned ? ['boost' as const] : []), ...usual, ...(water && planned ? ['boost' as const] : []), ...sky.filter((t) => !first.includes(t))];
   const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
   // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
-  const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || praised || state.agenda.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
+  const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || !!bin || praised || state.agenda.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
   const wink = !busy && enjoyed !== today ? remark : null;
   const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now), extra = shown === 'boost' ? water : null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
@@ -118,12 +125,16 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
-  return (
+  const gaze = gazing && <Gaze heavens={gazing} date={momentAt(state, null).date} flat={flat} failed={noDepth} close={closeSky} />;
+  if (gazing && flat) return gaze;
+  // the sky opens over this screen, because the house in it is where you leave from
+  return (<>
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
       {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
+      {heavens && <HeavenSign heavens={heavens} open={() => { setFlat(isFlat(heavens)); setGazing(heavens); }} />}
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
@@ -164,14 +175,28 @@ export function Now({ state, seen, see, answer, boost, dishes, lamp, climate, op
             <button type="button" onClick={close}>{plan.mood === 'use' ? 'Mooi' : 'Regel ik'}</button>
           </div>
         )}
+        {recap && <button type="button" className="yesterday" onClick={lookBack}>Gisteren <strong>{paid(recap)}</strong><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
       </section></>}
-      {(finish || praised || state.agenda.length > 0 || dated) && <div className="agenda">
+      {(finish || bin || binsOver || praised || state.agenda.length > 0 || dated) && <div className="agenda">
         {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank(); dishes(t); }} />}
         {!finish && praised && <div className="finish" role="status"><Face mood="trots" /><p>{praise(state.settings.unloader)}</p></div>}
+        {bin && <BinOut {...binText(bin, now)} kinds={bin.kinds} done={() => binsOut(bin.date)} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
         {dated && <p className="dated">{dated}</p>}
+        {binsOver && <p className="dated">De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.</p>}
       </div>}
       <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
+    </div>
+    {gaze}
+  </>);
+}
+
+function BinOut({ kinds, title, text, done }: { kinds: BinKind[]; title: string; text: string; done: () => void }) {
+  return (
+    <div className="finish bin" role="status">
+      <div className="klikos">{kinds.map((k) => <Bin key={k} kind={k} />)}</div>
+      <p>{title}<span>{text}</span></p>
+      <button type="button" onClick={done}>Staat buiten</button>
     </div>
   );
 }

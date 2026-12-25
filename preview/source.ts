@@ -6,9 +6,16 @@ import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
 import { HOUR, localHour } from '../shared/time.ts';
+import type { Station } from '../shared/station.ts';
 import type { Device, Settings, StartLook, State, WeatherHour } from '../shared/types.ts';
 import type { Previous, Reply } from '../shared/voice/answer.ts';
 import recorded from './devices.json';
+
+/** Made up: a preview has no server that can fetch the real orbit, so the times on the screen are only an example. */
+export const station = async (): Promise<Station | null> => ({
+  orbit: { EPOCH: '2027-01-02T00:00:00', MEAN_MOTION: 15.49, ECCENTRICITY: 0.0004, INCLINATION: 51.63, RA_OF_ASC_NODE: 320, ARG_OF_PERICENTER: 90, MEAN_ANOMALY: 270, BSTAR: 0.0002, MEAN_MOTION_DOT: 0.0001, MEAN_MOTION_DDOT: 0 },
+  place: { lat: 52.1, lon: 5.2 }, example: true
+});
 
 interface Live { made: number; litres?: number; from: number; market: PriceResult; places: Record<string, { weather: WeatherHour[]; devices: number[][] }>; variants: Device[] }
 
@@ -65,7 +72,10 @@ export const ask = async (text: string, previous: Previous): Promise<Reply> => (
 /** Nothing can be started in the preview. */
 export const look = async (): Promise<StartLook | string> => 'Kan niet in het voorbeeld.';
 export const confirmStart = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
+export const enterCode = async (): Promise<string | null> => null;
+export const approve = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const linkCalendar = async (): Promise<string | null> => null;
+export const saveBins = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const confirmStop = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 
 export async function request(path: string, body?: unknown): Promise<State> {
@@ -75,6 +85,7 @@ export async function request(path: string, body?: unknown): Promise<State> {
     const { id, yes } = body as { id: string; yes: boolean };
     e.answerHeating(id, yes);
   }
+  if (path === '/api/bins') e.bins.putOut((body as { out: string }).out);
   if (path === '/api/tv') await e.turnOff((body as { device: string }).device);
   if (path === '/api/demo') {
     const { day, hour } = body as { day: string | null; hour: number | null };

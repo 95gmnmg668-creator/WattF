@@ -1,5 +1,6 @@
 import { Locked } from './access.ts';
 import { renew } from './renew.ts';
+import type { Station } from '../../shared/station.ts';
 import type { StartLook, State } from '../../shared/types.ts';
 import type { Previous, Reply } from '../../shared/voice/answer.ts';
 
@@ -10,6 +11,12 @@ export async function request(path: string, body?: unknown): Promise<State> {
   if (!res.ok) throw new Error(`status ${res.status}`);
   renew(res.headers.get('x-wattf-version'));
   return res.json() as Promise<State>;
+}
+
+/** The orbit of the space station and the town to look from. null when it is not known. */
+export async function station(): Promise<Station | null> {
+  const res = await fetch('/api/station', { signal: AbortSignal.timeout(12_000) });
+  return res.ok ? res.json() as Promise<Station | null> : null;
 }
 
 /** Asks WattF something in ordinary words. */
@@ -45,6 +52,24 @@ export async function linkCalendar(link: boolean): Promise<string | null> {
   if (!res.ok) throw new Error(await reason(res));
   const { path } = await res.json() as { path?: string };
   return path ? location.origin + path : null;
+}
+
+/** Hands in the days on which the bins are emptied, or forgets them. null when it worked, otherwise what went wrong. */
+export async function saveBins(list: string | null): Promise<string | null> {
+  const res = await fetch('/api/bins', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ list }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
+}
+
+/** The code that lets another device in. null when WattF does not answer. */
+export async function enterCode(): Promise<string | null> {
+  const res = await fetch('/api/code', { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  return res?.ok ? ((await res.json()) as { code: string }).code : null;
+}
+
+/** Installs the version that someone saw, made at `at`. null when it has begun, otherwise why not. */
+export async function approve(at: number): Promise<string | null> {
+  const res = await fetch('/api/update', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ at }), signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
 }
 
 const reason = async (res: Response) => ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `WattF gaf status ${res.status}.`;

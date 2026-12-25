@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
+import { BinBox } from './bins.ts';
 import { CalendarBox } from './calendar.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { BoostRunner } from './control/boost.ts';
@@ -22,8 +23,10 @@ import { Savings } from './savings.ts';
 import { SettingsStore } from './settings.ts';
 import { startFakeHome, type FakeHome } from './sim/devices.ts';
 import { fetchMarket } from './sources/prices.ts';
+import { StationKeeper } from './sources/station.ts';
 import { fetchWeather } from './sources/weather.ts';
 import { fileTokens, type TokenStore } from './tokens.ts';
+import { Usage } from './usage.ts';
 import type { VersionWatch } from './version.ts';
 
 /** Operates only what someone turned on, in data/config.json or in the settings, so by default nothing. */
@@ -53,7 +56,7 @@ function allowControl(dir: string, config: Config, engine: Engine, hub: Hub, tok
 /** Read on while no screen is open, if someone wants that. The dishwasher and the lamps are not: nobody agreed to that. */
 const BACKGROUND = new Set<Kind>(['grid', 'boiler', 'heatpump', 'airco']);
 
-export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; stop(): Promise<void> }
+export interface Running { engine: Engine; fake: FakeHome | null; /** null in the example home. */ access: Access | null; /** The orbit of the space station. */ station: StationKeeper; version?: VersionWatch; stop(): Promise<void> }
 
 /**
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
@@ -66,7 +69,9 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
+  if (!demo) engine.usage = new Usage(dir);
   if (!demo) engine.calendar = new CalendarBox(dir);
+  if (!demo) engine.bins = new BinBox(dir);
   if (!demo) {
     const finish = engine.finish = new FinishWatch(dir);
     hub.onRead((d) => { if (d.kind === 'dishwasher') finish.seen(d, d.seen!); });
@@ -84,5 +89,5 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   await engine.start();
   // a recording that someone started goes on when the phone locks
   hub.start(awake && ((kind) => awake() || !!engine.recogniser?.recording || (settings.current.keepReading && BACKGROUND.has(kind))));
-  return { engine, fake, access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
+  return { engine, fake, version, station: new StationKeeper(demo ? null : dir), access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
 }

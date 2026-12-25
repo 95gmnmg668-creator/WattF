@@ -1,0 +1,11 @@
+[Unit]
+Description=Installs the version of WattF that someone approved
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/wattf/bin/update.sh
+TimeoutStartSec=30min
+# the screen goes first
+Nice=10

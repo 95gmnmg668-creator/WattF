@@ -24,7 +24,7 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 Typ in hetzelfde venster `npm run meter` en druk op Enter. De eerste keer vraagt WattF het IP-adres. Daarna staan er twee adressen: één voor je Mac en één voor je iPhone. Open dat laatste in Safari op je iPhone.
 
-Je iPhone vraagt dan om een code. Die staat ook in Terminal, achter *Code voor een nieuw toestel*. Dat hoeft per toestel maar één keer, ook als je WattF later opnieuw start. Op je Mac zelf is geen code nodig als je `localhost:4780` opent.
+Je iPhone vraagt dan om een code. Die staat ook in Terminal, achter *Code voor een nieuw toestel*. Op een toestel dat al is toegelaten, staat hij bij Instellingen onder **Nieuw toestel**. Dat hoeft per toestel maar één keer, ook als je WattF later opnieuw start. Op je Mac zelf is geen code nodig als je `localhost:4780` opent.
 
 Vraagt je Mac of Terminal je lokale netwerk mag gebruiken, of Node verbindingen mag ontvangen, kies dan **Sta toe**. Anders kan WattF de meter niet lezen of kan je iPhone het scherm niet openen.
 
@@ -164,11 +164,29 @@ Alles staat in `data/meter` op je Mac:
 | Stroom op de meter, per fase | Bij elke verandering van 25 watt of meer, en anders elke minuut | 35 dagen |
 | Water, kamers en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
 | Stroomverbruik per kwartier, voor je kosten | Elk kwartier | Blijft staan |
+| Hoe lang lampen en tv aan waren, en wanneer vaatwasser, was, droger, oven en Daikin stroom gebruikten | Elke minuut bijgewerkt | 35 dagen |
 | Tijd en titel van je afspraken, als je je [agenda](agenda.md) koppelt | Als je iPhone ze stuurt | Tot de afspraak begint |
 
-Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.
+Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Wat elk apparaat deed, gebruikt WattF voor de [terugblik op gisteren](#gisteren). Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.
 
 Las WattF een tijd niet, dan blijft dat een gat. Bij Instellingen staat hoeveel er vandaag gemist is.
+
+## Gisteren
+
+Op het scherm Nu staat wat je stroom gisteren kostte. Tik erop voor een terugblik: wat het meeste kostte, wat lang aanstond en soms een tip voor vandaag.
+
+| Wat | Hoe WattF het weet |
+|---|---|
+| Het totaal | Gemeten door de P1-meter, met het tarief van elk uur |
+| Lampen en tv | WattF ziet of ze aan zijn en schat het vermogen. Alleen als er een scherm openstaat. Was dat niet de hele dag zo, dan staat er *minstens* bij |
+| Vaatwasser | WattF ziet dat hij draait en rekent met een gemiddeld verbruik. Ook alleen als er een scherm openstaat |
+| Wasmachine, droger, oven en eigen apparaten | Herkend op de meter, nadat je een [beurt hebt opgenomen](herkennen.md) |
+| Verwarming, boiler en airco | Zoals Daikin het zelf meldt, bij een warmtepomp in hele kWh per twee uur. Niet elk model doet dat. Zonder melding vallen ze onder Overig |
+| Overig | Wat overblijft, zoals een pc of koelkast. Heb je zonnepanelen die WattF niet kan lezen, dan gaat de zon hiervan af |
+
+- De regel staat er pas als de meter en de prijzen de hele dag dekken. Per apparaat begint het bij de eerste hele dag na het bijwerken.
+- Een vergelijking met een normale dag zit er nog niet in.
+- Dit is met nagebootste apparaten getest. Of jouw Daikin zijn verbruik meldt, is nog niet bekend.
 
 ## Je Mac wakker houden
 
@@ -210,6 +228,8 @@ npm run meter
 Vraagt WattF om het IP-adres, dan staat de map **data** niet op de goede plek. Druk op Control en C en doe stap 4 opnieuw. Gooi **WattF-oud** weg zodra je metingen er weer zijn. In die map staan ook nog je metingen en sleutels.
 
 Staat WattF nog open op je iPhone, sluit het daar dan en open het opnieuw. Heeft je iPhone nog nooit een code ingevuld, dan vraagt WattF daar nu om.
+
+Bij Instellingen kun je ook een **reservekopie** bewaren van je metingen en instellingen, zonder inloggegevens. Terugzetten kan op een [Raspberry Pi](raspberry-pi.md#reservekopie).
 
 ## Een toestel kwijt
 

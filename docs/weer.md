@@ -2,7 +2,7 @@
 
 Op het Nu-scherm staat een regel over het weer als er iets te melden is: motregen, regen of mist in de komende 12 uur, en slecht weer in de komende 24 uur. Is er niets, dan staat er niets. Er staan er hooguit twee, de belangrijkste eerst. De regel staat boven de tip en verandert niets aan de tip, de agenda of de melding van de vaatwasser. Alleen het grapje over de lampen wijkt.
 
-Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/docs), voor de stad die bij Instellingen is gekozen. **Het is geen officiële waarschuwing.** Open-Meteo geeft die niet. De codes geel, oranje en rood komen van het [KNMI](https://www.knmi.nl/kennis-en-datacentrum/uitleg/kleurcodes-waarschuwingen), en WattF haalt ze niet op.
+Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/docs), voor de plaats die bij Instellingen is gekozen. **Het is geen officiële waarschuwing.** Open-Meteo geeft die niet. De codes geel, oranje en rood komen van het [KNMI](https://www.knmi.nl/kennis-en-datacentrum/uitleg/kleurcodes-waarschuwingen), en WattF haalt ze niet op.
 
 | Op het scherm | Vanaf | Bron van de grens |
 |---|---|---|
@@ -20,6 +20,16 @@ Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/do
 Gladheid door bevriezing van een natte weg staat er niet bij. Daarvoor is de temperatuur van de weg nodig, en die geeft de bron niet.
 
 In de tekening zie je motregen, regen en harde regen aan de druppels, en harde wind en storm aan de windvlagen en de bomen.
+
+## Je eigen plaats
+
+Bij Instellingen zoek je je plaats op in een lijst van alle woonplaatsen van Nederland. Die lijst zit in WattF zelf (`shared/towns.json`), dus wat je typt gaat nergens heen. Naar Open-Meteo gaat alleen het midden van de plaats, afgerond op ongeveer een kilometer. Je keuze staat in `data` op je eigen computer. Hebben plaatsen dezelfde naam, dan staat de provincie of de gemeente erachter.
+
+De lijst komt uit de Basisregistratie Adressen en Gebouwen (BAG), via [PDOK](https://www.pdok.nl). Bijwerken gaat met `node research/places.ts`.
+
+Voor Nederland geeft Open-Meteo het [KNMI-model HARMONIE](https://open-meteo.com/en/docs/knmi-api) terug, met vakjes van 2 km. Vergeleken op 24 december 2026: zonder keuze van een model kwamen voor een punt midden in het land precies dezelfde getallen terug als met dat model. Verder dan tweeënhalve dag vooruit komt de verwachting uit een grover model.
+
+**Onweer mist.** Volgens Open-Meteo levert dat KNMI-model geen weercode voor onweer. In de 92 dagen tot en met 24 december 2026 gaf de bron op vier punten in Nederland geen enkel uur onweer, terwijl het Duitse model ICON er vijf gaf. De melding en de tip voor onweer verschijnen dus waarschijnlijk niet.
 
 ## Tips door het weer
 
