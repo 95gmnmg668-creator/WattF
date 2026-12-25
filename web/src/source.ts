@@ -54,6 +54,12 @@ export async function linkCalendar(link: boolean): Promise<string | null> {
   return path ? location.origin + path : null;
 }
 
+/** Hands in the days on which the bins are emptied, or forgets them. null when it worked, otherwise what went wrong. */
+export async function saveBins(list: string | null): Promise<string | null> {
+  const res = await fetch('/api/bins', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ list }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
+}
+
 /** The code that lets another device in. null when WattF does not answer. */
 export async function enterCode(): Promise<string | null> {
   const res = await fetch('/api/code', { signal: AbortSignal.timeout(10_000) }).catch(() => null);

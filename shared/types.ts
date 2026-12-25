@@ -3,6 +3,7 @@ import type { WeatherNote } from './outside.ts';
 import type { Remark } from './remarks.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
+import type { BinDay } from './bins.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
 export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
@@ -435,6 +436,9 @@ export interface Update { phase: 'ready' | 'busy' | 'failed'; /** Why the last a
 /** `at`: when a phone last delivered the list. `count`: appointments still to come. `problem`: why the last delivery was refused. */
 export interface Calendar { linked: boolean; at: number | null; count: number; age: 'fresh' | 'old' | 'expired'; problem: string | null }
 
+/** `count`: collections still to come. `until`: the last day in the list, null without a list. `notice`: what has to be put outside now. */
+export interface Bins { count: number; next: BinDay | null; until: string | null; notice: BinDay | null }
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null; /** The example stands on a real date, so the sky is that of that date. */ dated?: boolean } | null;
@@ -461,6 +465,7 @@ export interface State {
   agenda: Reminder[];
   /** The calendar that a phone delivers. null in the imagined home. */
   calendar: Calendar | null;
+  bins: Bins;
   heating: HeatingTip | null;
   boost: BoostState | null;
   finish: Finish | null;

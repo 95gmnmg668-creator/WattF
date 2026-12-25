@@ -1,0 +1,71 @@
+import { mkdtempSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { createApp } from '../server/app.ts';
+import { startMeter } from '../server/meter.ts';
+import { startFakeHome } from '../server/sim/devices.ts';
+import { houseAt } from '../server/sim/house.ts';
+import { HOUR, localDate, startOfDay } from '../shared/time.ts';
+import { market, weather } from '../tests/helpers.ts';
+
+test.use({ deviceScaleFactor: 2 });
+
+for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
+  test(`says the evening before which bin goes out, on a ${name}`, async ({ page }) => {
+    const home = await startFakeHome(() => houseAt(19, { temperature: 7, sun: 0 })), midnight = startOfDay(Date.now());
+    let clock = midnight + 16 * HOUR;
+    const sources = {
+      market: async (from: number, to: number) => ({ slots: market(from, (to - from) / HOUR, () => 0.12), used: ['voorbeeld'], failed: [], checked: 0, differs: 0 }),
+      weather: async () => weather(startOfDay(midnight, -1), 240, (i) => ({ temperature: 7, isDay: i % 24 > 8 && i % 24 < 17 }))
+    };
+    const running = await startMeter((home.config.devices.find((d) => d.id === 'p1')!.link as { host: string }).host, { dir: mkdtempSync(join(tmpdir(), 'wattf-')), sources, clock: () => clock });
+    const server = createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kliko-${name}-${what}.png` }); };
+    const go = (to: string) => page.getByRole('navigation').getByRole('button', { name: to }).click(), row = page.locator('.row', { hasText: 'Kliko-dagen' });
+    // relative to today, so these days follow no real schedule
+    const day = (n: number) => localDate(startOfDay(midnight, n) + HOUR);
+    try {
+      await running.engine.hub.poll(true);
+      await page.setViewportSize({ width, height });
+      await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+      await go('Instellingen');
+      await row.getByRole('button', { name: 'Plak lijst' }).click();
+      await row.getByLabel('Lijst met kliko-dagen').fill('morgen GFT');
+      await row.getByRole('button', { name: 'Bewaar' }).click();
+      await expect(row).toContainText('Regel 1 begint niet met een datum');
+      await row.getByLabel('Lijst met kliko-dagen').fill(`${day(1)} GFT\n${day(3)} restafval`);
+      await row.scrollIntoViewIfNeeded();
+      await shot('plakken');
+      await row.getByRole('button', { name: 'Bewaar' }).click();
+      await expect(row).toContainText('Nog 2 dagen');
+      await row.scrollIntoViewIfNeeded();
+      await shot('bewaard');
+
+      await go('Nu');
+      await expect(page.locator('.dial')).toBeVisible();
+      await expect(page.locator('.bin')).toHaveCount(0);
+      clock = midnight + 19 * HOUR;
+      await page.reload();
+      await expect(page.locator('.bin')).toContainText('Zet de kliko met GFT buiten.Morgen wordt hij geleegd');
+      await shot('avond');
+      await page.getByRole('button', { name: 'Staat buiten' }).click();
+      await expect(page.locator('.bin')).toHaveCount(0);
+
+      clock = startOfDay(midnight, 5) + 12 * HOUR;
+      await page.reload();
+      await expect(page.locator('.agenda')).toHaveText('De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.');
+      await go('Instellingen');
+      await row.getByRole('button', { name: 'Wis' }).click();
+      await row.getByRole('button', { name: 'Zeker weten?' }).click();
+      await expect(row.getByRole('button', { name: 'Plak lijst' })).toBeVisible();
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      await running.stop();
+      await home.close();
+    }
+  });
+}

@@ -89,6 +89,7 @@ it('gives a copy of the readings without any login', async () => {
   mkdirSync(join(dir, 'readings'), { recursive: true });
   writeFileSync(join(dir, 'readings', 'meter-2026-12-24.csv'), '1,2,3\n');
   running.engine.settings.update({ unloader: 'Robin' });
+  writeFileSync(join(dir, 'kliko.json'), '{}');
   for (const name of ['tokens.json', 'access.json', 'agenda.json', 'meter.json']) writeFileSync(join(dir, name), '"geheim"');
   const res = await fetch(`${base}/api/backup`), copy = join(folder(), 'kopie.tar.gz'), to = folder();
   expect(res.headers.get('content-disposition')).toMatch(/wattf-reservekopie-\d{4}-\d\d-\d\d\.tar\.gz/);
@@ -96,6 +97,7 @@ it('gives a copy of the readings without any login', async () => {
   execFileSync('tar', ['-xzf', copy, '-C', to]);
   const names = execFileSync('tar', ['-tzf', copy], { encoding: 'utf8' });
   expect(names).toContain('meter/readings/meter-2026-12-24.csv');
+  expect(names).toContain('meter/kliko.json');
   expect(names).not.toMatch(/tokens|access|agenda/);
   expect(JSON.parse(readFileSync(join(to, 'meter', 'meter.json'), 'utf8'))).toEqual({ host: expect.any(String), extra: ['Waterkoker'] });
   expect(JSON.parse(readFileSync(join(to, 'meter', 'settings.json'), 'utf8'))).toMatchObject({ unloader: 'Robin' });

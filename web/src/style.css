@@ -149,6 +149,8 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .finish button { flex: none; height: max(44px, 2.75rem); padding: 0 1rem; border-radius: 0.625rem; background: #16181d; color: #fff; }
 .finish button.second { background: rgb(22 24 29 / 0.08); color: inherit; }
 .agenda li svg { flex: none; width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.klikos { flex: none; display: flex; gap: 0.25rem; }
+.kliko { width: 2.625rem; height: 3.4rem; }
 .finish .face { flex: none; width: 3rem; height: 3rem; fill: none; stroke: #16181d; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .face .skin { stroke: none; }
 .face { overflow: visible; }
@@ -533,6 +535,7 @@ nav .recording i { width: 1.125rem; height: 1.125rem; margin: 0.25rem 0; }
 .controls .name { width: 11rem; }
 .link { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.75rem; }
 .link button { min-height: max(44px, 3rem); padding: 0 1.125rem; border-radius: 0.625rem; background: var(--panel); font-weight: 600; }
+.link.bins .name { flex: 1 0 100%; width: 22rem; height: auto; padding: 0.625rem 0.875rem; font: inherit; font-size: max(16px, 1rem); }
 .link a { padding: 0.75rem 0.25rem; color: inherit; }
 .link button:disabled { opacity: 0.55; cursor: default; }
 .link .as-button { display: flex; align-items: center; min-height: max(44px, 3rem); padding: 0 1.125rem; border-radius: 0.625rem; background: var(--panel); font-weight: 600; text-decoration: none; }
