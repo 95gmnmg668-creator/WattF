@@ -255,8 +255,8 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
   .tablet .space nav { transition: opacity 0.6s 0.7s ease; }
   .space :is(header, .shut, .across) { animation: appear 0.6s 0.5s backwards; }
   .tablet:has(> .space) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space) > nav > * { transition: opacity 0.4s ease; }
-  .tablet:has(> .space.going) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space.going) > nav > * { transition: opacity 0.35s 0.55s ease; }
-  .space.going { transition: opacity 0.35s 0.5s ease; }
+  .tablet:has(> .space.going) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space.going) > nav > * { transition: opacity 0.35s calc(var(--arrives, 0.5s) + 0.05s) ease; }
+  .space.going { transition: opacity 0.35s var(--arrives, 0.5s) ease; }
   .space.going > :not(canvas) { opacity: 0; transition: opacity 0.2s; }
   .space nav button { animation: appear 0.5s backwards; }
   @keyframes appear { from { opacity: 0; } }

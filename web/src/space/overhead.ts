@@ -224,6 +224,16 @@ export function overhead({ scene, camera, now, fromVector, fromDegrees, label, l
       Object.assign(look, start);
       Object.assign(wish, start);
     },
+    /** Drops out of space right down to the house. */
+    arrive(lasts: number) {
+      chosen = null;
+      Object.assign(look, start);
+      Object.assign(wish, start);
+      group.visible = true;
+      resize(DRAWN);
+      trip = { room: [0, 0], t: 0, lasts, from: turnedTo({ ...start, altitude: start.altitude + 0.6 }), to: turnedTo(start), wide: [start.open, start.open], radius: [DRAWN, DRAWN], out: [0.3, 0] };
+      air.uniforms.out_!.value = 0.3;
+    },
     /** Puts the house where it is drawn on the Nu screen. `project` sets the lens, `dot` makes a place on the screen from -1 to 1. */
     settle(drawn: DOMRect, project: () => void, dot: (x: number, y: number) => THREE.Vector3) {
       const kept = camera.quaternion.clone(), fov = camera.fov, d = towards(start.azimuth, start.altitude);

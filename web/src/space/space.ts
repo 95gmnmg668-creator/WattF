@@ -29,7 +29,7 @@ const rolling = (t: number, speed: number) => t * (1 - t) ** 2 * speed + t * t *
 
 /** A look at why something happens: the earth, and behind it what stands in one line. */
 interface Stage { /** Where you stood at first, how you looked, and where the earth was. */ eyes: THREE.Vector3; start: Pick<View, 'turn' | 'high'>; under: THREE.Vector3; bodies: Id[]; line: THREE.LineSegments | null; far: number }
-interface Flight { t: number; lasts: number; from: View & { aim: THREE.Vector3 }; to: View; aim: THREE.Vector3; arc: number; /** Follows on from another movement, so it starts and ends more gently. */ soft?: boolean; /** Everything appears out of nothing on the way. */ grows?: boolean; rolls?: number; /** Planets on their way back to their own place. */ back?: { of: Thing; from: THREE.Vector3; to?: THREE.Vector3 }[]; /** Where the earth goes meanwhile, and what comes next. */ away?: THREE.Vector3; then?: () => void }
+interface Flight { t: number; lasts: number; from: View & { aim: THREE.Vector3 }; to: View; aim: THREE.Vector3; arc: number; /** Follows on from another movement, so it starts and ends more gently. */ soft?: boolean; /** Everything appears out of nothing on the way. */ grows?: boolean; rolls?: number; /** Planets on their way back to their own place. */ back?: { of: Thing; from: THREE.Vector3; to?: THREE.Vector3 }[]; /** Where the earth goes meanwhile, and what comes next. */ away?: THREE.Vector3; then?: () => void; /** Home to the house: faster and faster towards the earth, and into its air. */ dives?: boolean }
 
 /** How sharp the picture could be on this screen the last time. */
 let known = SHARP;
@@ -60,7 +60,7 @@ export interface SpaceOptions {
   /** What is chosen in the sky: a planet or a constellation. */
   chosen: (what: string | null) => void;
 }
-export interface Space { /** Chooses something in the sky. */ choose: (what: string | null) => void; /** At a Voyager: looks back at where it came from. */ back: () => void; /** Rides along with Artemis II, or stops doing so. */ ride: () => void; /** The orbit of the space station, once it is known. */ follow: (orbit: Orbit, place: Place) => void; /** Whether the card with the words is down, so that the picture may have its room. */ tuck: (low: boolean) => void; /** Looks down to the house again, to close. */ home: () => void; fly: (id: Spot | null) => void; stop: () => void }
+export interface Space { /** Chooses something in the sky. */ choose: (what: string | null) => void; /** At a Voyager: looks back at where it came from. */ back: () => void; /** Rides along with Artemis II, or stops doing so. */ ride: () => void; /** The orbit of the space station, once it is known. */ follow: (orbit: Orbit, place: Place) => void; /** Whether the card with the words is down, so that the picture may have its room. */ tuck: (low: boolean) => void; /** Goes back to the house, to close. Tells how many seconds that takes. */ home: () => number; fly: (id: Spot | null) => void; stop: () => void }
 
 const toScene = Rotation_EQJ_ECL();
 /** From directions in the sky to the drawing: the orbit of the earth lies flat. */
@@ -467,7 +467,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
 
   /** From somewhere else the picture goes dark for a moment, instead of jumping. */
   let dusk: { t: number; then: (() => void) | null } | null = null;
-  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { dark: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float dark;void main(){gl_FragColor=vec4(0.,0.,0.,dark);}' }));
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { dark: { value: 0 }, tint: { value: new V3() } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float dark;uniform vec3 tint;void main(){gl_FragColor=vec4(tint,dark);}' }));
   curtain.renderOrder = 10;
   curtain.frustumCulled = false;
   curtain.visible = false;
@@ -480,6 +480,28 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
     curtain.material.uniforms.dark!.value = smooth(0, 1, dark);
     curtain.visible = dark > 0;
     if (dark <= 0) dusk = null;
+  }
+
+  const DIVE = 1.2, FALL = 0.8;
+  /** From anywhere in space straight back to the house: a dive to the earth, through its air, and there it stands. */
+  function dive() {
+    const earth = thing('Earth');
+    endRide();
+    const back = [...things.values()].map((t) => ({ of: t, from: t.group.position.clone() })).filter((b) => b.from.distanceTo(b.of.home) > 0.01), way = angle(earth, eye.turn, earth.home), far = earth.size * 1.3;
+    restore();
+    unstage();
+    for (const b of back) place(b.of, b.from);
+    pictures.blur();
+    const sky = color('--sky', '#161a26');
+    curtain.material.uniforms.tint!.value.set(sky.r, sky.g, sky.b);
+    dusk = null;
+    focus = earth;
+    overview = behind = false;
+    flight = {
+      t: 0, lasts: DIVE / 0.82, dives: true, from: { aim: eye.aim.clone(), turn: eye.turn, high: eye.high, far: eye.far }, back, aim: earth.home,
+      to: { turn: eye.turn + Math.atan2(Math.sin(way.turn - eye.turn), Math.cos(way.turn - eye.turn)), high: way.high, far }, arc: eye.far > 40 ? 0 : Math.log(Math.max(1, (eye.aim.distanceTo(earth.home) * 0.8) / Math.max(eye.far, far))),
+      then: () => { flight = null; aloft = true; dusk = { t: 0.4, then: null }; above.arrive(FALL); }
+    };
   }
 
   const asked = new Set<string>();
@@ -683,7 +705,9 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
       flight.t = Math.min(1, flight.t + dt / flight.lasts);
       const { from, to, aim, arc, t } = flight, go = flight.soft ? glide : ease, k = go(t), near = flight.rolls === undefined ? k : rolling(t, flight.rolls);
       // close by every step counts for more, so zooming goes in proportion
-      eye.far = Math.exp(Math.log(from.far) * (1 - near) + Math.log(to.far) * near + arc * Math.sin(Math.PI * k));
+      const rush = flight.dives ? Math.min(1, t / 0.82) ** 2.5 : near;
+      eye.far = Math.exp(Math.log(from.far) * (1 - rush) + Math.log(to.far) * rush + arc * Math.sin(Math.PI * k));
+      if (flight.dives) { curtain.material.uniforms.dark!.value = smooth(0.66, 0.82, t); curtain.visible = t > 0.66; }
       // the target comes into view before you are there
       eye.aim.lerpVectors(from.aim, aim, go(Math.min(1, t * (to.far < from.far ? 1.35 : 1.1))));
       eye.turn = from.turn + (to.turn - from.turn) * k;
@@ -704,7 +728,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
       eye.far *= (wish.far / eye.far) ** k;
     }
     // the words stand below or next to the planet, so it moves over a little
-    shift += ((overview ? 0 : 1) - shift) * (1 - Math.exp(-dt * 2.6));
+    shift += ((overview || flight?.dives ? 0 : 1) - shift) * (1 - Math.exp(-dt * 2.6));
     const c = Math.cos(eye.high);
     camera.position.set(Math.sin(eye.turn) * c, Math.sin(eye.high), Math.cos(eye.turn) * c).multiplyScalar(eye.far).add(eye.aim);
     // and at a spacecraft never into a planet or its air, not on the way either, but around it
@@ -879,7 +903,15 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
   return {
     fly: (id) => { touched = performance.now(); fly(id); },
     choose: (what) => { touched = performance.now(); if (aloft) above.interrupt(); if (!aloft || above.busy()) { later = { what, choose: true, aloft }; return; } seek(what); },
-    home: () => { later = null; if (aloft) { tellChosen(null); above.choose(null, tall()); above.home(calm ? 0.01 : 0.9, shift); } },
+    home: () => {
+      later = null;
+      if (calm) return 0;
+      if (!aloft) { dive(); return DIVE + FALL; }
+      tellChosen(null);
+      above.choose(null, tall());
+      above.home(0.9, shift);
+      return 0.9;
+    },
     tuck: (low) => { touched = performance.now(); tucked = low; },
     follow: (orbit, place) => {
       if (!usable(orbit, date)) return;

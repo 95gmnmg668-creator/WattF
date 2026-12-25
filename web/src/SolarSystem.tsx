@@ -33,9 +33,12 @@ export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens
 
   /** Back to the costs: your eyes go down to the house, and the clock comes back around it. */
   const shut = useCallback(() => {
+    if (section.current?.classList.contains('going')) return;
     setGoing(true);
-    space.current?.home();
-    setTimeout(close, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
+    const lasts = space.current?.home() ?? 0.5;
+    // the Nu screen comes back while you arrive
+    section.current?.parentElement?.style.setProperty('--arrives', `${Math.max(0, lasts - 0.4)}s`);
+    setTimeout(close, lasts * 1000);
   }, [close]);
 
   useEffect(() => {
