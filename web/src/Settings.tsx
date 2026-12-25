@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
-import { PLACES } from '../../shared/places.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import { aircoMode, MOST, picks, possible } from '../../shared/shortcuts.ts';
@@ -10,6 +9,7 @@ import { CalendarRow } from './CalendarRow.tsx';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { places } from './source.ts';
+import { TownPicker } from './TownPicker.tsx';
 import { Toggle } from './Toggle.tsx';
 
 /** When a round button stands on the first screen. */
@@ -32,11 +32,8 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
         </Row>
       )}
       {!demo?.day && places.names().length === 0 && (
-        <Row name="Weer van" note="Kies een stad bij jou in de buurt. Meldingen over het weer zijn een verwachting, geen officiële waarschuwing.">
-          <select aria-label="Weer van" value={s.place ?? ''} onChange={(e) => change({ place: e.target.value || null })}>
-            <option value="">Midden van Nederland</option>
-            {Object.keys(PLACES).map((name) => <option key={name}>{name}</option>)}
-          </select>
+        <Row name="Weer van" note="Zoek je plaats. Alleen het midden van die plaats gaat naar de weerdienst. Meldingen over het weer zijn een verwachting, geen officiële waarschuwing.">
+          <TownPicker value={s.place} pick={(place) => change({ place })} />
         </Row>
       )}
       <Row name="Weergave" note="Op al je schermen. Nu houdt altijd de kleuren van de lucht.">

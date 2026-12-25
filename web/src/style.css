@@ -362,7 +362,7 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 nav .recording i { width: 1.125rem; height: 1.125rem; margin: 0.25rem 0; }
 @media (prefers-reduced-motion: no-preference) { .learning h2 i, nav .recording i { animation: recording 2s ease-in-out infinite; } }
 @keyframes recording { 50% { opacity: 0.35; } }
-.field input, .controls .name, select { height: max(44px, 3rem); width: 100%; padding: 0 0.875rem; border: 1px solid var(--edge); border-radius: 0.625rem; background: var(--card); color: var(--ink); font-size: max(16px, 1.125rem); font-weight: 500; }
+.field input, .controls .name, .town input, select { height: max(44px, 3rem); width: 100%; padding: 0 0.875rem; border: 1px solid var(--edge); border-radius: 0.625rem; background: var(--card); color: var(--ink); font-size: max(16px, 1.125rem); font-weight: 500; }
 
 .prices { flex: 1; min-width: 0; padding: 1.625rem 2rem 1.5rem 1.25rem; display: flex; flex-direction: column; justify-content: space-between; }
 .money { display: grid; align-items: end; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; font-size: 0.9375rem; }
@@ -398,6 +398,12 @@ nav .recording i { width: 1.125rem; height: 1.125rem; margin: 0.25rem 0; }
 .link button { min-height: max(44px, 3rem); padding: 0 1.125rem; border-radius: 0.625rem; background: var(--panel); font-weight: 600; }
 .link a { padding: 0.75rem 0.25rem; color: inherit; }
 select { min-width: 13rem; }
+.town { position: relative; width: 18rem; max-width: 100%; }
+.found { position: absolute; z-index: 5; top: calc(100% + 0.25rem); left: 0; right: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 0.625rem; background: var(--card); }
+.found ul { margin: 0; padding: 0; list-style: none; }
+.found li { min-height: max(44px, 3rem); padding: 0.5rem 0.875rem; display: flex; align-items: center; font-size: 1.125rem; cursor: pointer; }
+.found li[aria-selected='true'] { background: var(--faint); }
+.found p { padding: 0.875rem; }
 .choice { display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border-radius: 0.875rem; }
 .choice button { min-width: 4.75rem; height: max(44px, 3.25rem); padding: 0 0.875rem; border-radius: 0.6875rem; font-size: 1.0625rem; font-weight: 500; white-space: nowrap; }
 .choice [aria-pressed='true'] { background: var(--ink); color: var(--paper); }
@@ -467,6 +473,7 @@ select { min-width: 13rem; }
   .saved .how { grid-column: 1 / -1; }
   .row { flex-direction: column; align-items: stretch; gap: 0.75rem; }
   .controls { max-width: none; }
+  .town { width: 100%; }
   .link { justify-content: flex-start; }
   .link .name { flex: 1 0 100%; }
   .choice { flex: 1; flex-wrap: wrap; }
