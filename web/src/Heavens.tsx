@@ -4,7 +4,8 @@ import { clock } from '../../shared/format.ts';
 import type { State } from '../../shared/types.ts';
 import { Globe, Meteor } from './Globe.tsx';
 import { SolarSystem } from './SolarSystem.tsx';
-import { momentAt, starlight, sunlight } from './Sky.tsx';
+import { Panel } from './Panel.tsx';
+import { coverOf, momentAt, starlight, sunlight } from './Sky.tsx';
 
 /** The screen closes by itself, so the one on the wall goes back to the costs. */
 export const IDLE = 120_000;
@@ -21,18 +22,37 @@ export function heavensNow(state: State): Heavens | null {
 }
 
 /** The sky for whoever asks for it, whatever the weather. */
-export const skyNow = (state: State): Heavens => skyAbove(Math.floor(momentAt(state, null).date / STEP) * STEP);
+const skyNow = (state: State): Heavens => skyAbove(Math.floor(momentAt(state, null).date / STEP) * STEP);
 
 /** What it is about, as it really looks. Of two, the nearest is the largest. */
-export function Picture({ heavens, size }: { heavens: Heavens; size: number }) {
+function Picture({ heavens, size }: { heavens: Heavens; size: number }) {
   const [a, b] = heavens.about.map((name) => heavens.lights.find((l) => l.name === name)!), wide = (l: Light) => (l.name === 'Saturnus' ? 0.45 : 1);
   if (!a) return <Meteor size={size} />;
   if (!b) return <Globe light={a} size={size * wide(a)} red={heavens.red} bite={heavens.bite} />;
   return <span className="pair"><Globe light={a} size={size * 0.8 * wide(a)} /><span style={{ right: `${-size * 0.28}rem`, top: `${-size * 0.12}rem` }}><Globe light={b} size={size * 0.34} /></span></span>;
 }
 
-/** Just a small picture in the sky. A tap tells what it is. */
-export const HeavenSign = ({ heavens, open }: { heavens: Heavens; open: () => void }) => <button type="button" className="planet" aria-label={heavens.name} onClick={open}><Picture heavens={heavens} size={1.75} /></button>;
+/** Always there, so that you can always get to the sky. On a special moment it shows what is going on, in a ring of light. */
+export function HeavenSign({ heavens, open }: { heavens: Heavens | null; open: () => void }) {
+  const special = heavens && !heavens.ordinary;
+  return (
+    <button type="button" className={special ? 'planet special' : 'planet'} aria-label={heavens?.name ?? 'Hemel'} onClick={open}>
+      {special ? <Picture heavens={heavens} size={1.75} /> : <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM7.2 9.3C3.6 12 1.6 14.7 2.3 16c1 1.7 6.1.3 11.4-2.8S22.7 6.2 21.7 4.5c-.7-1.2-3.7-.8-7.3.9" /></svg>}
+    </button>
+  );
+}
+
+/** What can be seen right now, with the way to the sky itself. */
+export function HeavenPanel({ state, close, go }: { state: State; close: () => void; go: (heavens: Heavens) => void }) {
+  const heavens = skyNow(state), { lights } = heavens, hidden = state.weather && coverOf(state.weather) >= 0.85;
+  return (
+    <Panel name="Hemel" title="Hemel" close={close}>
+      <div><h1>{heavens.title}</h1><p className="gain">{hidden ? 'Er hangen nu wolken voor.' : heavens.text}</p></div>
+      <button type="button" className="to-sky" onClick={() => go(heavens)}><Picture heavens={heavens} size={2} />Bekijk de hemel<svg aria-hidden="true" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" /></svg></button>
+      {lights.length > 1 && <ul>{lights.slice(0, 5).map((l) => <li key={l.name}><span className="orb"><Globe light={l} size={l.name === 'Saturnus' ? 0.9 : 1.75} /></span><strong>{l.name}</strong>{Number.isFinite(l.until) && <span>tot {clock(l.until)}</span>}</li>)}</ul>}
+    </Panel>
+  );
+}
 
 /** Seen with your back to the north: east on the left, west on the right. In percent of the width and of the height above the ground. */
 const place = ({ azimuth, altitude }: Spot) => ({ x: 50 + ((azimuth - 180) / 145) * 50, y: 78 - altitude * 1.08 });

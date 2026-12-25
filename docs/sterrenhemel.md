@@ -36,7 +36,7 @@ Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf s
 | Bestand | Wat het doet |
 | --- | --- |
 | `shared/heavens.ts` | Rekent uit wat er nu te zien is en kiest één onderwerp: `heavensAt(ms)`. Geen internet of adres nodig, het rekent met het midden van Nederland |
-| `web/src/Heavens.tsx` | Het beeldje op Nu (`HeavenSign`), wanneer het er mag staan (`heavensNow`), en de keuze tussen het zonnestelsel en het platte scherm (`Gaze`) |
+| `web/src/Heavens.tsx` | Het knopje op Nu (`HeavenSign`), het paneel (`HeavenPanel`), wanneer het er mag staan (`heavensNow`), en de keuze tussen het zonnestelsel en het platte scherm (`Gaze`) |
 | `web/src/space/overhead.ts` | De hemel boven je hoofd: lucht, horizon, sterren, maan, planeten en sterrenbeelden |
 | `web/src/space/far.ts` | Nevels en sterrenstelsels: teksten, plek aan de hemel en naamsvermelding |
 | `web/src/space/constellations.ts` | Namen en teksten van twaalf sterrenbeelden |
@@ -50,9 +50,9 @@ Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf s
 
 Volgorde 's nachts: maansverduistering, vallende sterren, volle maan, samenstand, Mercurius, beste planeet. Overdag alleen de zon, en alleen bij een verduistering, zonnewende, equinox, perihelium of aphelium. Bij bewolking of slecht weer staat er geen beeldje.
 
-De hemel is er altijd, ook zonder beeldje: tik op Nu op het weer en dan op "Bekijk de hemel". `skyAbove(ms)` kiest dan waar je naar kijkt. Dat is het bijzondere als dat er is, overdag anders de zon, en 's nachts anders de hoogste planeet of de maan.
+De hemel is er altijd, ook overdag en bij bewolking. Onder de knopjes voor vragen en het weer staat een rond knopje met een planeet als icoon. Is er echt iets bijzonders, dan staat daar het beeldje in, met een ring van licht eromheen. Een heldere planeet staat er weken achter elkaar en telt niet als bijzonder (`ordinary`). Dan blijft het gewone icoon staan. `skyAbove(ms)` kiest dan waar je naar kijkt. Dat is het bijzondere als dat er is, overdag anders de zon, en 's nachts anders de hoogste planeet of de maan.
 
-Een tik op het beeldje opent eerst de hemel boven je hoofd. Het huis op Nu is het vertrekpunt: de klok en de woorden vervagen, het landschap blijft op dezelfde plek staan en beweegt mee als je omhoogkijkt of opstijgt. Bij het sluiten kijk je weer omlaag naar het huis. `house.ts` maakt daarvoor een plaatje van het getekende landschap en zet het in dezelfde 3D-tekening op de horizon, dus een andere tekening in `House.tsx` komt vanzelf mee.
+Een tik op het knopje opent een paneel op de plek van de tip, met wat er nu te zien is en tot hoe laat. Vanaf daar ga je met "Bekijk de hemel" naar de hemel boven je hoofd. Het huis op Nu is het vertrekpunt: de klok en de woorden vervagen, het landschap blijft op dezelfde plek staan en beweegt mee als je omhoogkijkt of opstijgt. Bij het sluiten kijk je weer omlaag naar het huis. `house.ts` maakt daarvoor een plaatje van het getekende landschap en zet het in dezelfde 3D-tekening op de horizon, dus een andere tekening in `House.tsx` komt vanzelf mee.
 
 Bewegingen lopen in elkaar over: begint de volgende terwijl je blik nog draait, dan draait het restant vanzelf uit (`carryOn` in `space.ts`). Laat een beweging dus niet eerst stilvallen. Van daaruit stijg je op naar een planeet, of je ziet van opzij waarom een samenstand of volle maan er zo uitziet. Alles zit in één tekening, zodat de sterren op hun plek blijven als je vertrekt. De maan zie je bij aankomst vanaf de aarde, dus een volle maan is ook echt vol.
 

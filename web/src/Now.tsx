@@ -11,7 +11,7 @@ import { outcomeOf } from './Boost.tsx';
 import { Bin } from './Bin.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import type { Heavens } from '../../shared/heavens.ts';
-import { Gaze, heavensNow, HeavenSign, isFlat, skyNow } from './Heavens.tsx';
+import { Gaze, heavensNow, HeavenPanel, HeavenSign, isFlat } from './Heavens.tsx';
 import { Face } from './Face.tsx';
 import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
@@ -90,10 +90,10 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
 }
 
 export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, climate, open, lookBack, refresh }: { state: State; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [weather, setWeather] = useState(false), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
+  const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state), bin = state.bins.notice, binsOver = !!state.bins.until && !state.bins.next, heavens = heavensNow(state);
-  const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
+  const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), closePanel = useCallback(() => setPanel(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
@@ -120,7 +120,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
-  const look = (at: Heavens) => { setFlat(isFlat(at)); setGazing(at); };
+  const look = (at: Heavens) => { setPanel(null); setFlat(isFlat(at)); setGazing(at); };
   const gaze = gazing && <Gaze heavens={gazing} date={momentAt(state, null).date} flat={flat} failed={noDepth} close={closeSky} />;
   if (gazing && flat) return gaze;
   // the sky opens over this screen, because the house in it is where you leave from
@@ -128,10 +128,10 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
-      {asking ? <Ask open={setAsking} refresh={refresh} /> : weather ? <Weather state={state} close={() => setWeather(false)} sky={() => { setWeather(false); look(skyNow(state)); }} /> : <>
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
-      <WeatherSign state={state} open={() => setWeather(true)} />
-      {heavens && <HeavenSign heavens={heavens} open={() => look(heavens)} />}
+      <WeatherSign state={state} open={() => setPanel('weather')} />
+      <HeavenSign heavens={heavens} open={() => setPanel('sky')} />
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}

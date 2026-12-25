@@ -23,7 +23,7 @@ In de tekening zie je motregen, regen en harde regen aan de druppels, en harde w
 
 ## Het weer van nu
 
-Rechtsboven op Nu staat altijd een klein rond knopje met een icoon en de temperatuur, ook als er niets te melden is. Een tik laat op de plek van de tip zien hoe het buiten is, met de komende uren. Vanaf daar ga je met "Bekijk de hemel" naar de [sterrenhemel](sterrenhemel.md), ook overdag en bij bewolking. Het huis en de kosten blijven in beeld, en na een minuut gaat het paneel vanzelf dicht. Zonder weergegevens blijft het knopje staan, zodat je altijd bij de hemel kunt. Het staat in `web/src/Weather.tsx`, de iconen en woorden in `web/src/hour.ts`.
+Rechtsboven op Nu staat altijd een klein rond knopje met een icoon en de temperatuur, ook als er niets te melden is. Een tik laat op de plek van de tip zien hoe het buiten is, met de komende uren. Het huis en de kosten blijven in beeld, en na een minuut gaat het paneel vanzelf dicht. Zonder weergegevens blijft het knopje staan. Het staat in `web/src/Weather.tsx`, de iconen en woorden in `web/src/hour.ts`.
 
 ## Je eigen plaats
 

@@ -51,4 +51,8 @@ describe('the sky for whoever asks', () => {
     const night = Date.parse('2027-01-08T21:30Z');
     expect(skyAbove(night)).toEqual(heavensAt(night));
   });
+  it('knows a bright planet from something special', () => {
+    expect(at('2027-01-08T21:30Z')!.ordinary).toBe(true);
+    for (const moment of ['2026-12-21T12:00Z', '2026-12-27T22:00Z', '2027-01-04T00:00Z', '2026-08-28T03:00Z']) expect(at(moment)!.ordinary).toBeUndefined();
+  });
 });

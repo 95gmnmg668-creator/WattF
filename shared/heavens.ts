@@ -36,6 +36,8 @@ export interface Heavens {
   about: Name[];
   /** The moon is in the shadow of the earth. */
   red?: boolean;
+  /** Something that is there for weeks on end, such as a bright planet. */
+  ordinary?: boolean;
   /** It is full moon, so the sun, the earth and the moon stand in one line. */
   full?: boolean;
   /** Place of the moon in front of the sun, in radii of the sun: to the right and up. */
@@ -128,9 +130,9 @@ function best(lights: Light[], ms: number): Headline | null {
   // opposite the sun a planet is closest and brightest
   const from = planets.filter((l) => l.name !== 'Venus').map((l) => ({ l, off: Math.abs(SearchRelativeLongitude(BODIES.find((b) => b.name === l.name)!.body, 0, new Date(ms - FORTNIGHT)).date.getTime() - ms) }));
   const near = from.filter((f) => f.off < FORTNIGHT).sort((a, b) => a.off - b.off)[0]?.l;
-  if (near) return { about: [near.name], name: `${near.name} op zijn mooist`, title: near.title, text: `Hij staat dicht bij de aarde en is rond deze tijd op zijn felst. ${near.text}` };
+  if (near) return { about: [near.name], name: `${near.name} op zijn mooist`, ordinary: true, title: near.title, text: `Hij staat dicht bij de aarde en is rond deze tijd op zijn felst. ${near.text}` };
   const l = planets[0];
-  return l ? { about: [l.name], name: `${l.name} is goed te zien`, title: l.title, text: l.text } : null;
+  return l ? { about: [l.name], name: `${l.name} is goed te zien`, ordinary: true, title: l.title, text: l.text } : null;
 }
 
 /** By day there is only the sun, and only on a day on which something happens. */

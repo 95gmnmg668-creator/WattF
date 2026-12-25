@@ -201,16 +201,21 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .ask .tries button { min-height: max(44px, 2.75rem); padding: 0 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.09); }
 .globe { display: block; overflow: visible; }
 .weather-sign { position: absolute; z-index: 1; top: calc(1.25rem + max(44px, 2.75rem)); right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); padding: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.09); }
-.weather-sign svg, .weather li svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.weather-sign svg, .panel li svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .weather-sign small { font-size: max(11px, 0.75rem); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.weather .gain { margin-top: 0.5rem; }
-.weather ul { margin: 0; padding: 0; display: flex; justify-content: space-between; list-style: none; }
-.weather li { display: grid; justify-items: center; gap: 0.375rem; font-variant-numeric: tabular-nums; }
-.weather li span { font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); }
-.weather li svg { width: 1.625rem; height: 1.625rem; }
-.weather .to-sky { min-height: max(44px, 3.5rem); padding: 0 1rem; display: flex; align-items: center; gap: 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; }
-.weather .to-sky > svg:last-child { height: 0.875rem; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
-.planet { position: absolute; z-index: 1; top: calc(1.75rem + 2 * max(44px, 2.75rem)); right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); padding: 0; display: grid; place-items: center; }
+.panel .gain { margin-top: 0.5rem; }
+.panel ul { margin: 0; padding: 0; display: flex; justify-content: space-between; list-style: none; }
+.panel li { display: grid; justify-items: center; gap: 0.375rem; font-variant-numeric: tabular-nums; }
+.panel li span { font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); }
+.panel li svg { width: 1.625rem; height: 1.625rem; }
+.panel li strong { font-size: 1rem; }
+.panel .orb { height: 2rem; display: grid; place-items: center; }
+.panel .to-sky { min-height: max(44px, 3.5rem); padding: 0 1rem; display: flex; align-items: center; gap: 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; }
+.panel .to-sky > svg:last-child { height: 0.875rem; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.planet { position: absolute; z-index: 1; top: calc(1.75rem + 2 * max(44px, 2.75rem)); right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); padding: 0; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.09); }
+.planet > svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* something is going on up there */
+.planet.special { background: rgb(8 12 24 / 0.55); box-shadow: 0 0 0 2px rgb(255 217 138 / 0.9), 0 0 1.125rem 0.25rem rgb(255 205 110 / 0.45); }
 .pair { position: relative; display: block; }
 .pair > :last-child { position: absolute; }
 .gaze { position: relative; flex: 1; min-width: 0; padding: 0.75rem 1.75rem 0 0.75rem; display: grid; grid-template: auto minmax(0, 1fr) auto / 20rem minmax(0, 1fr); gap: 0 2.5rem; }
