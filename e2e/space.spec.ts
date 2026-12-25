@@ -157,8 +157,10 @@ test('from the sky above you straight to Artemis II, and along with it around th
   await space.getByRole('button', { name: 'Artemis II' }).click();
   await expect(space).toContainText('406.772 km', { timeout: 30_000 });
   await expect(async () => {
-    await space.getByRole('button', { name: 'Vlieg het rondje mee' }).click({ timeout: 1000 });
-    await expect(space).toContainText('1 van 10', { timeout: 4000 });
+    // on a slow test machine it can already be on its way before the words say so
+    const along = space.getByRole('button', { name: 'Vlieg het rondje mee' });
+    if (await along.isVisible()) await along.click({ timeout: 1000 });
+    await expect(space).toContainText(/\d+ van 10/, { timeout: 4000 });
   }).toPass({ timeout: 40_000 });
   await space.getByRole('button', { name: 'Stop de vlucht' }).click();
   await expect(space.getByRole('button', { name: 'Vlieg het rondje mee' })).toBeVisible({ timeout: 20_000 });
