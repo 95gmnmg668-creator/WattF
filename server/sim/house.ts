@@ -48,7 +48,8 @@ export function houseAt(hour: number, sky: { temperature: number; sun: number })
     rooms: [
       { name: 'Kamer A', lamps: 4, on: awake, since: awake ? 7 : null },
       { name: 'Kamer B', lamps: 4, on: awake, since: awake ? 7 : null },
-      { name: 'Woonkamer', lamps: 5, on: evening, since: evening ? 17 : null }
+      { name: 'Woonkamer', lamps: 5, on: evening, since: evening ? 17 : null },
+      { name: 'Tuin', lamps: 2, on: evening, since: evening ? 17 : null }
     ],
     tv: hour >= 20 && hour < 23, ps5: false, dishwasher: 'Ready'
   };

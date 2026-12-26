@@ -450,3 +450,15 @@ test('winks only when there is nothing else to say, until someone taps it away',
   await expect(page.locator('.dial .time')).toBeVisible();
   await expect(page.locator('.wink')).toHaveCount(0);
 });
+
+test('lights the lamps on the wall of the house as the lamps outside do', async ({ page }) => {
+  const outside = page.locator('.lantern.lit'), windows = page.locator('.window.lit');
+  await page.request.put('/api/demo', { data: { day: 'mist', hour: 19 } });
+  await page.reload();
+  await expect(outside).toHaveCount(2);
+  await expect(windows).toHaveCount(3);
+  await page.request.put('/api/demo', { data: { day: 'mist', hour: 12 } });
+  await page.reload();
+  await expect(windows).toHaveCount(2);
+  await expect(outside).toHaveCount(0);
+});
