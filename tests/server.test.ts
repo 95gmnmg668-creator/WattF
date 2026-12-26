@@ -44,7 +44,7 @@ it('shows what is at home while the internet does not answer', async () => {
   const { devices, sources: told } = await app.get();
   expect(devices.some((d) => d.availability === 'live')).toBe(true);
   expect(told.every((s) => !s.ok)).toBe(true);
-}, 8000);
+}, 15_000);
 
 describe('demo', () => {
   let app: Awaited<ReturnType<typeof open>>;

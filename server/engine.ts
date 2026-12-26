@@ -62,8 +62,8 @@ const RAIN_EVERY = 5 * 60_000, RAIN_LASTS = 20 * 60_000;
 /** Hours that stay visible after they have passed. */
 const LOOK_BACK = 3;
 
-/** How long the screen waits at the start for prices and weather. */
-const PATIENCE = 2000;
+/** How long the screen waits at the start for prices and weather. A price source that hangs is given up after 6 seconds, and the others then still count. */
+const PATIENCE = 8000;
 
 type Source = 'prices' | 'weather' | 'rain';
 export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: Place): Promise<WeatherHour[]>; /** The hours with thunder. */ thunder?(place: Place): Promise<number[]>; /** Rain per five minutes. */ rain?(place: Place, now: number): Promise<RainStep[]> }
