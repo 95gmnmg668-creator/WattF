@@ -18,7 +18,7 @@ Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan d
 
 Kies één keer bij **Verlichting** welke kamers beneden zijn. Heb je in de Hue-app een zone die Beneden heet, dan neemt WattF die over. De keuze blijft op je Mac, in de map `data`.
 
-Daarna staat er op het scherm **Nu** een rond knopje met een lampje voor alle lampen beneden. Licht betekent aan, doorzichtig betekent uit. De ring eromheen laat zien hoeveel lampen er in het hele huis branden, dus ook boven, en is vol als ze allemaal aan zijn. Lampen buiten en lampen zonder stroom tellen niet mee. Dezelfde knop staat bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
+Daarna staat er op het scherm **Nu** een rond knopje met een lampje voor alle lampen beneden. Het knopje zelf blijft doorzichtig, alleen de ring laat zien wat er aan staat. Die geeft aan hoeveel lampen er in het hele huis branden, dus ook boven, en is vol als ze allemaal aan zijn. Lampen buiten en lampen zonder stroom tellen niet mee. Dezelfde knop staat bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
 
 Kamers die in de Hue-app buiten zijn, zoals een tuin of terras, doen nooit mee.
 

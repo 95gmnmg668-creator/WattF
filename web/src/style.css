@@ -122,7 +122,7 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .versus { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.375rem 0.5rem; font-size: 1.125rem; }
 .versus strong { font-size: 2rem; line-height: 1.1; }
 .versus i { grid-column: 1 / -1; height: 0.5rem; }
-/* circles of glass over the drawing, as on the lock screen of a phone. What is on is light */
+/* circles of glass over the drawing, as on the lock screen of a phone. A ring tells what is on */
 .shortcuts { position: absolute; z-index: 1; left: 0.5rem; bottom: 0.75rem; }
 .shortcuts .circles { padding: 0.25rem; display: flex; flex-wrap: wrap-reverse; gap: 1rem; }
 .shortcuts .circles:has(.more) { width: 30rem; }
