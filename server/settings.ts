@@ -39,8 +39,10 @@ export class SettingsStore {
   }
 
   update(patch: Partial<Settings>) {
-    this.current = { ...this.current, ...patch };
-    if (this.path) writeSafely(this.path, JSON.stringify(this.current, null, 2));
+    const next = { ...this.current, ...patch };
+    // first on disk: what cannot be kept does not count either
+    if (this.path) writeSafely(this.path, JSON.stringify(next, null, 2));
+    this.current = next;
     this.changed();
   }
 }

@@ -34,6 +34,19 @@ async function ask(part: Part, wish: Wish, gateway?: string) {
 const AIRCO = 'PATCH /v1/gateway-devices/ab-12/management-points/climateControl/characteristics', PUMP = 'PATCH /v1/gateway-devices/pomp/management-points';
 
 describe('operating through Daikin', () => {
+  it.each([['airco', { on: true }], ['airco', { on: true, mode: 'cooling' }], ['home', { target: 21 }], ['tank', { target: 53 }]] as [Part, Wish][])('sends nothing when operating is turned off while it looks: %s %j', async (part, wish) => {
+    let allowed = true;
+    const c = new OnectaControl({ device: 'x', part, gateway: 'ab-12', link: daikin.options, tokens, log, looked: async () => { allowed = false; } });
+    expect(await c.set(wish, 'person', { allowed: () => allowed })).toMatchObject({ status: 'failed', kept: 'off' });
+    expect([daikin.writes, c.busy]).toEqual([[], false]);
+  });
+  it('sends nothing when the temperature is not what it should be', async () => {
+    const c = control('tank');
+    expect(await c.set({ target: 55 }, 'rule', { expected: 48 })).toMatchObject({ status: 'failed', kept: 'changed' });
+    // also when it happens to be there already: someone else chose that
+    expect(await c.set({ target: 52 }, 'rule', { expected: 48 })).toMatchObject({ kept: 'changed' });
+    expect(daikin.writes).toEqual([]);
+  });
   it('turns an air conditioner on and off, and sets its temperature', async () => {
     expect(await ask('airco', { on: true })).toMatchObject({ status: 'confirmed', action: 'on' });
     expect(await ask('airco', { target: 22.5 })).toMatchObject({ status: 'confirmed', action: 'set', value: 22.5 });

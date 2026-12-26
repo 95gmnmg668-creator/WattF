@@ -18,6 +18,7 @@ const LOOK = 5 * MINUTE;
 const LONGEST = 3 * 60 * MINUTE;
 /** Setting it back did not work: try again after this, and every time twice as long. */
 const RETRY = 15 * MINUTE, RETRY_MOST = 120 * MINUTE;
+const OFF = 'Daikin bedienen staat uit', CHANGED = 'Iemand heeft de temperatuur van de boiler veranderd';
 /** Requests to Daikin that a boost may take: a look every five minutes, two commands and a bit to spare. */
 const REQUESTS = 60;
 
@@ -87,6 +88,15 @@ export class BoostRunner {
     if (b.state === 'planned' && !this.going) this.write({ ...this.state, boost: null });
     else if (b.state === 'planned' || b.state === 'heating') this.stopping = id;
   }
+
+  /** What Daikin reported in between. With operating off WattF undoes nothing, so this shows that someone did it. */
+  seen(target: number | undefined) {
+    const { allowed, control, clock } = this.options, b = this.state.boost;
+    if (!b || (b.state !== 'heating' && b.state !== 'ending') || this.going || control.busy || allowed()) return;
+    // right after a command Daikin still reports the temperature of before
+    if (target != null && target !== RAISE && clock() - b.started! > LOOK) this.end(b, 'stopped', CHANGED);
+  }
+
   /** Does what is due now. Called every minute. */
   tick(): Promise<void> {
     return (this.going ??= this.step().catch((e: unknown) => complain('Extra verwarmen', e)).finally(() => { this.going = null; }));
@@ -105,7 +115,7 @@ export class BoostRunner {
     if (now - this.looked < LOOK) return;
     this.looked = now;
     const target = await this.look();
-    if (target?.set && target.set.value !== RAISE) return this.end(b, 'stopped', 'Iemand heeft de temperatuur van de boiler veranderd');
+    if (target?.set && target.set.value !== RAISE) return this.end(b, 'stopped', CHANGED);
     const water = target?.water;
     if (water != null && water >= b.aim) return this.finish(b, 'done');
     if (water != null && b.water != null && since >= PATIENCE && water < b.water + 1) return this.finish(b, 'failed', 'De warmtepomp begon niet. Waarschijnlijk was het water nog warm genoeg');
@@ -116,7 +126,7 @@ export class BoostRunner {
     const { control, allowed } = this.options;
     if (now < b.at) return;
     if (now - b.at > LATE) return this.end(b, 'missed', b.reason ?? 'WattF stond uit, of je computer sliep');
-    if (!allowed()) return this.end(b, 'missed', 'Daikin bedienen staat uit');
+    if (!allowed()) return this.end(b, 'missed', OFF);
     if (control.busy) return;
     const target = await this.look();
     if (control.left() < REQUESTS) return this.end(b, 'missed', 'Daikin laat vandaag te weinig verzoeken meer toe');
@@ -128,21 +138,31 @@ export class BoostRunner {
     const next: Boost = { ...b, reason: undefined, state: 'heating', before: set.value, started: now, water: target.water };
     this.keep(next);
     this.looked = now;
-    const command = await control.set({ target: RAISE }, 'rule');
-    if (!command) return this.keep(b);
+    const command = await control.set({ target: RAISE }, 'rule', { allowed: () => allowed() && this.stopping !== b.id, expected: set.value });
+    if (command?.kept === 'off') {
+      if (allowed()) { this.stopping = null; return this.write({ ...this.state, boost: null }); }
+      return this.end(b, 'missed', OFF);
+    }
+    // someone chose another temperature just now: the next minute it begins again, and remembers that one
+    if (!command || command.kept === 'changed') return this.keep(b);
+    // refused, so nothing has changed and there is nothing to undo
+    if (command.status === 'failed' || command.status === 'expired') return this.end(b, 'failed', command.reason);
     this.keep({ ...next, command: command.id });
   }
 
   /** Back to the temperature of before, and only over once Daikin reports that. */
   private async back(b: Boost, now: number) {
-    const { control } = this.options;
+    const { control, allowed } = this.options;
     if (now < this.again.at) return;
     const wait = (stuck: boolean) => { this.again = { at: now + this.again.wait, wait: Math.min(RETRY_MOST, this.again.wait * 2) }; this.keep({ ...b, stuck }); };
     const target = await this.look();
     if (!target?.set) return wait(true);
     // back already, or someone chose another temperature: that stays
-    if (target.set.value !== RAISE) return this.end(b, b.outcome!, b.reason);
-    const command = await control.set({ target: b.before!, back: true }, 'rule');
+    if (target.set.value !== RAISE) return this.end(b, b.outcome!, b.reason ?? (target.set.value === b.before ? undefined : CHANGED));
+    const command = await control.set({ target: b.before!, back: true }, 'rule', { allowed, expected: RAISE });
+    if (command?.kept === 'changed') return this.end(b, b.outcome!, b.reason ?? CHANGED);
+    // it goes back as soon as someone turns operating on again
+    if (command?.kept === 'off') return;
     await control.settled;
     if (command && this.options.log.find(command.id)?.status === 'confirmed') return this.end(b, b.outcome!, b.reason);
     wait(true);

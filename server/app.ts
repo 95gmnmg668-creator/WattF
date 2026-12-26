@@ -34,7 +34,7 @@ const lampBody = z.union([z.object({ ...which, on: z.boolean() }).strict(), z.ob
 const sceneBody = z.object({ device: z.string().max(100), scene: z.string().max(100), moving: z.boolean() }).strict();
 const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean(), mode: z.enum(['heating', 'cooling', 'fanOnly']).optional() }).strict(), z.object({ device: z.string().max(100), fan: z.union([z.enum(['auto', 'quiet']), z.number().int()]) }).strict(), z.object({ device: z.string().max(100), purify: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
-const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
+const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ now: z.literal(true) }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
 /** What went wrong on a screen. */
@@ -212,7 +212,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
           const { device, ...what } = wish.data, control = engine.settings.current.operateDaikin && engine.climate.get(device);
           if (!control) return json(404, { error: 'WattF mag dit apparaat niet bedienen' });
-          if (!await control.set(what, 'person')) return json(409, { error: 'De vorige opdracht loopt nog' });
+          if (!await control.set(what, 'person', { allowed: () => engine.settings.current.operateDaikin })) return json(409, { error: 'De vorige opdracht loopt nog' });
         } else if (path === '/api/tv') {
           const wish = tvBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
@@ -223,6 +223,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           if (!engine.boost) return json(404, { error: 'WattF mag de boiler niet bedienen' });
           // an answer to an older question, or a moment that has passed, changes nothing: the screen then shows what is true now
           if ('at' in wish.data) engine.planBoost(wish.data.at);
+          else if ('now' in wish.data) engine.planBoost('now');
           else if ('stop' in wish.data) engine.stopBoost(wish.data.stop);
           else engine.answerBoost(wish.data.id, wish.data.yes);
         } else if (path === '/api/finish') {

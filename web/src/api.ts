@@ -6,7 +6,7 @@ import { Locked } from './access.ts';
 import { request } from './source.ts';
 
 export type Wish = { on: boolean; mode?: AircoMode } | { target: number } | { fan: Fan } | { purify: boolean };
-export type BoostTap = { at: number } | { stop: string } | { id: string; yes: boolean };
+export type BoostTap = { at: number } | { /** Begin at once. */ now: true } | { stop: string } | { id: string; yes: boolean };
 export type Learn = 'start' | 'finish' | 'stop' | 'cancel' | 'forget';
 
 const EVERY = 5000;
