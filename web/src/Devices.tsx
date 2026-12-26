@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { watts } from '../../shared/format.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
-import { DOWNSTAIRS } from '../../shared/lights.ts';
+import { DOWNSTAIRS, UPSTAIRS } from '../../shared/lights.ts';
 import { aircoMode } from '../../shared/shortcuts.ts';
 import { glow, type Look } from '../../shared/light.ts';
 import type { Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
@@ -221,12 +221,12 @@ function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Devic
             );
           }) : <p>{lamps.some((l) => l.reachable) ? 'Alles is uit' : 'Geen lamp bereikbaar'}</p>}
         </div>
-        <Downstairs device={device} picked={picked} wish={wish(DOWNSTAIRS)} pick={pick} set={(on, rooms) => {
+        <Downstairs device={device} picked={picked} wish={wish} pick={pick} set={(floor, on, rooms) => {
           // these stay under "Nu aan" for a while, so each can come back with one tap
           if (!on) setHeld((h) => [...h, ...all.filter((a) => a.on && rooms.includes(a.group)).map((a) => a.id)]);
-          void tap(DOWNSTAIRS, on);
+          void tap(floor, on);
         }} />
-        {trouble(DOWNSTAIRS)}
+        {trouble(DOWNSTAIRS)}{trouble(UPSTAIRS)}
       </section>
       <section className="cards">{rooms.map(card)}</section>
       {loose.length > 0 && <section className="cards">{groups.length > 0 && <h2>Zonder kamer</h2>}{loose.map((l) => card({ id: l.id, name: l.name, type: 'room', lamps: [l.id] }))}</section>}
