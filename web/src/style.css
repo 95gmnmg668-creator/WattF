@@ -248,15 +248,15 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .space canvas, .space nav { opacity: 0; }
 .space.ready :is(canvas, nav) { opacity: 1; }
 .space.going { pointer-events: none; }
-.tablet:has(> .space:not(.going)) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space:not(.going)) > nav > * { opacity: 0; }
-.space.going { opacity: 0; }
+.tablet:has(> .space:not(.landed)) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space:not(.landed)) > nav > * { opacity: 0; }
+.space.landed { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .space canvas { transition: opacity 0.9s ease; }
   .tablet .space nav { transition: opacity 0.6s 0.7s ease; }
   .space :is(header, .shut, .across) { animation: appear 0.6s 0.5s backwards; }
   .tablet:has(> .space) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space) > nav > * { transition: opacity 0.4s ease; }
-  .tablet:has(> .space.going) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space.going) > nav > * { transition: opacity 0.35s calc(var(--arrives, 0.5s) + 0.05s) ease; }
-  .space.going { transition: opacity 0.35s var(--arrives, 0.5s) ease; }
+  .tablet:has(> .space.landed) :is(.now > :not(.dial), .dial > :not(.scene)), .tablet:has(> .space.landed) > nav > * { transition: opacity 0.5s 0.1s ease; }
+  .space.landed { transition: opacity 0.6s ease; }
   .space.going > :not(canvas) { opacity: 0; transition: opacity 0.2s; }
   .space nav button { animation: appear 0.5s backwards; }
   @keyframes appear { from { opacity: 0; } }
@@ -648,8 +648,8 @@ select { min-width: 13rem; }
   .space header h1 { font-size: 1.375rem; }
   .space .about p { font-size: 1rem; }
   /* these are the ground here, so only what is written on them goes */
-  .tablet:has(> .space:not(.going)) .now > :is(.advice, .source, .shortcuts) { opacity: 1; color: transparent; }
-  .tablet:has(> .space:not(.going)) .now > :is(.advice, .source, .shortcuts) > * { opacity: 0; }
+  .tablet:has(> .space:not(.landed)) .now > :is(.advice, .source, .shortcuts) { opacity: 1; color: transparent; }
+  .tablet:has(> .space:not(.landed)) .now > :is(.advice, .source, .shortcuts) > * { opacity: 0; }
   .tablet .space nav { margin: 0; justify-content: flex-start; background: none; }
   .tablet .space nav button { flex: 1 0 3.75rem; padding-inline: 0.3125rem; }
   /* what slides under it fades away before it reaches the words */

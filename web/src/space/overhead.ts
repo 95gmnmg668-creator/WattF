@@ -219,25 +219,24 @@ export function overhead({ scene, camera, now, fromVector, fromDegrees, label, l
       Object.assign(wish, look, { open: wish.open });
       trip = null;
     },
-    /** Lowers your eyes to the house again. From deep in the telescope you come out of it first, and that takes longer. Tells how many seconds. */
-    home(room: number): number {
-      if (trip?.out[1] === 1) return 0.9;
+    /** Lowers your eyes to the house again. From deep in the telescope you come out of it first, and that takes longer. */
+    home(room: number, done: () => void) {
+      if (trip?.out[1] === 1) return done();
       const deep = Math.log(Math.max(1, start.open / camera.fov)), lasts = Math.min(4.6, 0.9 + deep * 0.85);
       left = chosen;
       chosen = null;
-      trip = { room: [room, 0], t: 0, lasts, from: camera.quaternion.clone(), to: turnedTo(start), late: deep > 0.7 ? 0.4 : 0, wide: [camera.fov, start.open], radius: [radius, radius], out: [air.uniforms.out_!.value as number, 0] };
+      trip = { room: [room, 0], t: 0, lasts, from: camera.quaternion.clone(), to: turnedTo(start), late: deep > 0.7 ? 0.4 : 0, wide: [camera.fov, start.open], radius: [radius, radius], out: [air.uniforms.out_!.value as number, 0], done };
       Object.assign(look, start);
       Object.assign(wish, start);
-      return lasts;
     },
     /** Drops out of space right down to the house. */
-    arrive(lasts: number) {
+    arrive(lasts: number, done: () => void) {
       chosen = null;
       Object.assign(look, start);
       Object.assign(wish, start);
       group.visible = true;
       resize(DRAWN);
-      trip = { room: [0, 0], t: 0, lasts, from: turnedTo({ ...start, altitude: start.altitude + 0.6 }), to: turnedTo(start), wide: [start.open, start.open], radius: [DRAWN, DRAWN], out: [0.3, 0] };
+      trip = { room: [0, 0], t: 0, lasts, from: turnedTo({ ...start, altitude: start.altitude + 0.6 }), to: turnedTo(start), wide: [start.open, start.open], radius: [DRAWN, DRAWN], out: [0.3, 0], done };
       air.uniforms.out_!.value = 0.3;
     },
     /** Puts the house where it is drawn on the Nu screen. `project` sets the lens, `dot` makes a place on the screen from -1 to 1. */

@@ -60,7 +60,7 @@ export interface SpaceOptions {
   /** What is chosen in the sky: a planet or a constellation. */
   chosen: (what: string | null) => void;
 }
-export interface Space { /** Chooses something in the sky. */ choose: (what: string | null) => void; /** At a Voyager: looks back at where it came from. */ back: () => void; /** Rides along with Artemis II, or stops doing so. */ ride: () => void; /** The orbit of the space station, once it is known. */ follow: (orbit: Orbit, place: Place) => void; /** Whether the card with the words is down, so that the picture may have its room. */ tuck: (low: boolean) => void; /** Goes back to the house, to close. Tells how many seconds that takes. */ home: () => number; fly: (id: Spot | null) => void; stop: () => void }
+export interface Space { /** Chooses something in the sky. */ choose: (what: string | null) => void; /** At a Voyager: looks back at where it came from. */ back: () => void; /** Rides along with Artemis II, or stops doing so. */ ride: () => void; /** The orbit of the space station, once it is known. */ follow: (orbit: Orbit, place: Place) => void; /** Whether the card with the words is down, so that the picture may have its room. */ tuck: (low: boolean) => void; /** Goes back to the house, to close. Tells when you stand still there. */ home: (arrived: () => void) => void; fly: (id: Spot | null) => void; stop: () => void }
 
 const toScene = Rotation_EQJ_ECL();
 /** From directions in the sky to the drawing: the orbit of the earth lies flat. */
@@ -484,7 +484,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
 
   const DIVE = 2.4, FALL = 1.3;
   /** From anywhere in space straight back to the house: a dive to the earth, through its air, and there it stands. */
-  function dive() {
+  function dive(arrived: () => void) {
     const earth = thing('Earth');
     endRide();
     const back = [...things.values()].map((t) => ({ of: t, from: t.group.position.clone() })).filter((b) => b.from.distanceTo(b.of.home) > 0.01), way = angle(earth, eye.turn, earth.home), far = earth.size * 1.3;
@@ -500,7 +500,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
     flight = {
       t: 0, lasts: DIVE / 0.82, dives: true, from: { aim: eye.aim.clone(), turn: eye.turn, high: eye.high, far: eye.far }, back, aim: earth.home,
       to: { turn: eye.turn + Math.atan2(Math.sin(way.turn - eye.turn), Math.cos(way.turn - eye.turn)), high: way.high, far }, arc: eye.far > 40 ? 0 : Math.log(Math.max(1, (eye.aim.distanceTo(earth.home) * 0.8) / Math.max(eye.far, far))),
-      then: () => { flight = null; aloft = true; dusk = { t: 0.4, then: null }; above.arrive(FALL); }
+      then: () => { flight = null; aloft = true; dusk = { t: 0.4, then: null }; above.arrive(FALL, arrived); }
     };
   }
 
@@ -903,12 +903,14 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
   return {
     fly: (id) => { touched = performance.now(); fly(id); },
     choose: (what) => { touched = performance.now(); if (aloft) above.interrupt(); if (!aloft || above.busy()) { later = { what, choose: true, aloft }; return; } seek(what); },
-    home: () => {
+    home: (arrived) => {
       later = null;
-      if (calm) return 0;
-      if (!aloft) { dive(); return DIVE + FALL; }
+      if (calm) return arrived();
+      // something on the Nu screen may have moved in the meantime
+      settle();
+      if (!aloft) return dive(arrived);
       tellChosen(null);
-      return above.home(shift);
+      above.home(shift, arrived);
     },
     tuck: (low) => { touched = performance.now(); tucked = low; },
     follow: (orbit, place) => {
