@@ -150,6 +150,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
     <div className="dial">
       <House state={state} seen={later ? seen : null} labels={labels} />
       <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${dayOf(now)}, ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
+        <circle className="shade" cx={C} cy={C} r="148" />
         {weather && <g className="outside" transform={later ? 'translate(192 181) scale(0.8)' : 'translate(224 177) scale(0.92)'} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
         <text x={!weather ? 270 : later ? 289 : 306} y="187" className={later ? 'time span' : 'time'}>{time}</text>
         {passed.map((s) => {

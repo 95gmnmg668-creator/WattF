@@ -61,6 +61,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
       <svg className="scene" aria-hidden="true" viewBox="0 0 540 540">
+        <radialGradient id="horizon"><stop stopColor="#e4f3f8" stopOpacity="0.55" /><stop offset="1" stopColor="#e4f3f8" stopOpacity="0" /></radialGradient>
         <linearGradient id="beam" x2="0" y2="1"><stop stopColor="#ffd98a" stopOpacity="0.75" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0.15" /></linearGradient>
         <g className="sun" style={{ transform: move(sun), opacity: sun.glow }}>
           <circle r="56" opacity="0.12" /><circle r="40" opacity="0.2" /><circle r="26" opacity={sun.disc} />
@@ -74,6 +75,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
         <Specks name="wind" opacity={blows ? 1 : 0} />
         <Specks name="storm" opacity={blows && blows !== 'hard' ? 1 : 0} />
         <Specks name="snow" opacity={look === 'snow' ? 1 : 0} />
+        <ellipse className="horizon" cx="285" cy="640" rx="345" ry="215" />
         {/* from far to near: a ridge, the hill with the house, and dark ground close by */}
         <path className="hill far" d="M-900 660V560Q-600 500 -330 566T150 560T560 548T1000 572T1700 540V660Z" />
         <path className="hill" d="M-900 660V630Q-420 588 40 604T640 628T1700 600V660Z" />
