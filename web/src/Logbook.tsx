@@ -39,14 +39,16 @@ export function Logbook({ close }: { close: () => void }) {
               })}
             </ul>
           </section>
-          <section className="lesson">
-            <h1>{week.title}</h1>
-            {week.text && <p>{week.text}</p>}
-            <div><h2>Verbeteringen zoeken</h2><p>Plak het logboek bij Claude. Er staan geen namen, adressen of verbruik in, wel wanneer iemand iets bediende.</p></div>
-            <div className="link"><button type="button" onClick={copy}>{copied ? 'Gekopieerd' : 'Kopieer voor Claude'}</button></div>
-            {copied === false && <p role="alert">Kopiëren lukt op dit toestel niet.</p>}
-            <textarea ref={box} className="unseen" readOnly tabIndex={-1} aria-hidden="true" value={week.copy} />
-          </section>
+          <div className="side">
+            <section className="lesson">
+              <h1>{week.title}</h1>
+              {week.text && <p>{week.text}</p>}
+              <div><h2>Verbeteringen zoeken</h2><p>Plak het logboek bij Claude. Er staan geen namen, adressen of verbruik in, wel wanneer iemand iets bediende.</p></div>
+              <div className="link"><button type="button" onClick={copy}>{copied ? 'Gekopieerd' : 'Kopieer voor Claude'}</button></div>
+              {copied === false && <p role="alert">Kopiëren lukt op dit toestel niet.</p>}
+              <textarea ref={box} className="unseen" readOnly tabIndex={-1} aria-hidden="true" value={week.copy} />
+            </section>
+          </div>
         </>
       ) : <p className="loading">{week ? 'WattF antwoordt niet.' : 'Even laden'}</p>}
     </div>
