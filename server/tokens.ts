@@ -1,5 +1,6 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
+import { tell } from './complain.ts';
 
 export interface Token { access: string; refresh: string; expires: number }
 export interface TokenStore { get(id: string): Token | undefined; set(id: string, token: Token): void }
@@ -26,6 +27,7 @@ export function readJson(path: string): unknown {
   } catch {
     renameSync(path, `${path}.kapot`);
     console.warn(`${path} is beschadigd en staat nu in ${path}.kapot`);
+    tell(`${basename(path)} is beschadigd en opzijgezet`);
     return undefined;
   }
 }

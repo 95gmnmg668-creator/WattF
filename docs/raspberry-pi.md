@@ -79,6 +79,7 @@ Typ op je Mac `ssh pi@wattf.local`, en dan:
 | `wattf adres 192.168.x.x` | Verandert het adres van de P1-meter |
 | `wattf uitloggen` | Elk toestel moet de code opnieuw invullen, bijvoorbeeld als je er een kwijt bent |
 | `wattf log` | Toont wat WattF meldde |
+| `wattf logboek` | Vat fouten en verbroken verbindingen van de laatste week samen. Zet er een aantal dagen achter voor langer |
 
 ## Veiligheid
 

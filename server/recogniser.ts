@@ -1,6 +1,7 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { complain } from './complain.ts';
 import { ALONE, Blocks, joined, ownBlocks, profileOf, recognise, type Match, type Profile } from '../shared/recognise.ts';
 import type { Kind, Recognition, Trace } from '../shared/types.ts';
 import type { DeviceConfig } from './config.ts';
@@ -118,7 +119,7 @@ export class Recogniser {
 
   private save(work: () => void) {
     // a full disk must not stop the screen
-    try { work(); } catch (e) { console.warn(`Opname bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+    try { work(); } catch (e) { complain('Opname bewaren lukt niet', e); }
   }
 
   /** Whether this appliance can be learned: it heats, and it has no link of its own. */
