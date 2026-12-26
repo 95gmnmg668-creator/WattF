@@ -60,6 +60,11 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .panel, .door { fill: var(--panel); }
 .window { fill: var(--glass); }
 .window.lit { fill: #f6cf8f; }
+.lantern { fill: var(--panel); }
+.lantern .beam { opacity: 0; transition: opacity 0.9s ease; }
+.lantern.lit .beam { opacity: 1; }
+.lantern ellipse { fill: rgb(255 217 138 / 0.4); }
+.lantern.lit .bulb { fill: #ffe2a0; }
 .near { fill: var(--ground); }
 @media (prefers-reduced-motion: no-preference) {
   .sky { transition: background-color 0.9s ease; }
@@ -239,6 +244,11 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .panel li span { font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); }
 .panel li svg { width: 1.625rem; height: 1.625rem; }
 .panel li strong { font-size: 1rem; }
+.showers { font-size: 1rem; }
+.showers .bars { height: 3rem; margin-top: 0.5rem; display: flex; align-items: flex-end; gap: 0.125rem; border-bottom: 1px solid rgb(255 255 255 / 0.4); }
+.showers .bars i { flex: 1; border-radius: 0.125rem 0.125rem 0 0; background: #8fc2ff; }
+.showers .times { display: flex; justify-content: space-between; font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); font-variant-numeric: tabular-nums; }
+.showers a { display: inline-block; padding: 0.375rem 0; font-size: 0.8125rem; color: rgb(255 255 255 / 0.75); }
 .panel .orb { height: 2rem; display: grid; place-items: center; }
 .panel .to-sky { min-height: max(44px, 3.5rem); padding: 0 1rem; display: flex; align-items: center; gap: 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; }
 .panel .to-sky > svg:last-child { height: 0.875rem; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }

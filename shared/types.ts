@@ -235,6 +235,9 @@ export interface WeatherHour {
   isDay: boolean;
 }
 
+/** Five minutes of rain from `start` on, in mm per hour. */
+export interface RainStep { start: number; mm: number }
+
 /** What an air conditioner may do when WattF turns it on. */
 export type AircoMode = 'heating' | 'cooling';
 
@@ -514,6 +517,8 @@ export interface State {
   background: Background | null;
   /** There are Daikin devices that WattF can operate, if someone turns that on in the settings. */
   climate: boolean;
+  /** Rain per five minutes for the next two hours. null when that is not known. */
+  rain: RainStep[] | null;
   sources: SourceStatus[];
   /** null when WattF does not know its own version. */
   version: Version | null;

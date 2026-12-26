@@ -11,7 +11,7 @@ import { readLogbook, type Entry } from './logbook.ts';
 
 const DAY = 86_400_000;
 const NAMES: Record<string, string> = {
-  wattf: 'WattF', screen: 'Scherm', prices: 'Stroomprijzen', weather: 'Weer', grid: 'Slimme meter', solar: 'Zonnepanelen', heatpump: 'Verwarming', boiler: 'Boiler', airco: 'Airco', dishwasher: 'Vaatwasser', lights: 'Lampen',
+  wattf: 'WattF', screen: 'Scherm', prices: 'Stroomprijzen', weather: 'Weer', rain: 'Regen per 5 minuten', grid: 'Slimme meter', solar: 'Zonnepanelen', heatpump: 'Verwarming', boiler: 'Boiler', airco: 'Airco', dishwasher: 'Vaatwasser', lights: 'Lampen',
   tv: 'Tv', mediaplayer: 'Mediaspeler', syncbox: 'Sync Box', console: 'Spelcomputer', other: 'Overig'
 };
 const nameOf = (about: string) => about.replace(/^\w+/, (kind) => NAMES[kind] ?? kind);
@@ -91,7 +91,7 @@ const often = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : 
 export function weekOf(all: Entry[], devices: { about: string; name: string }[], begun: number, now = Date.now()): LogbookWeek {
   const days = Array.from({ length: 7 }, (_, i) => startOfDay(now, i - 6)), from = days[0]!, first = startOfDay(begun);
   const within = all.filter((e) => e.at >= from), marks = (moments: { at: number; to?: number | null }[]) => days.map((day) => (day < first ? null : moments.some((m) => m.at < startOfDay(day + DAY / 2, 1) && (m.to === undefined ? m.at : m.to ?? now) >= day)));
-  const rows = [...devices, { about: 'prices', name: 'Stroomprijzen' }, { about: 'weather', name: 'Weer' }, { about: 'screen', name: 'Schermen' }, { about: 'wattf', name: 'WattF zelf' }].map(({ about, name }) => {
+  const rows = [...devices, { about: 'prices', name: 'Stroomprijzen' }, { about: 'weather', name: 'Weer' }, { about: 'rain', name: 'Regen per 5 minuten' }, { about: 'screen', name: 'Schermen' }, { about: 'wattf', name: 'WattF zelf' }].map(({ about, name }) => {
     const own = within.filter((e) => e.about === about), gone = outages(all, about).filter((o) => (o.to ?? now) >= from), commands = own.filter((e) => e.what === 'command'), failed = commands.filter((e) => e.status !== 'confirmed');
     const errors = own.filter((e) => e.what === 'error'), crashes = own.filter((e) => e.what === 'crash'), hiccups = count(own.filter((e) => e.what === 'hiccup')), open = gone.at(-1)?.to === null;
     // a restart ends what was going on, so what is open lasts until now
