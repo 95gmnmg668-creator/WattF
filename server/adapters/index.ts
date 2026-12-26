@@ -9,6 +9,7 @@ import { huesync } from './huesync.ts';
 import { onecta } from './onecta.ts';
 import { playstation } from './playstation.ts';
 import { solaredge } from './solaredge.ts';
+import { solaredgeCloud } from './solaredge-cloud.ts';
 import type { Adapter } from './types.ts';
 import { webos } from './webos.ts';
 
@@ -16,6 +17,7 @@ export function createAdapter(link: Link, tokens: TokenStore): Adapter {
   switch (link.type) {
     case 'homewizard': return homewizard(link);
     case 'solaredge': return solaredge(link);
+    case 'solaredge-cloud': return solaredgeCloud(link, tokens);
     case 'hue': return hue(link);
     case 'homeconnect': return homeconnect(link, tokens);
     case 'daikin': return daikin(link);

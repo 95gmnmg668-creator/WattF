@@ -41,6 +41,7 @@ export function status(d: Device): string {
   if (d.availability === 'unlinked') return 'Niet gekoppeld';
   if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
   const { report } = d;
+  if (d.kind === 'solar' && report.upTo != null) return report.power ? `Rond ${clock(report.upTo)}` : 'Onbekend';
   if (d.kind === 'solar' && report.power) return report.power.value > 0 ? 'Leveren' : 'Geen zon';
   if (d.kind === 'grid' && report.power) return report.power.value < 0 ? 'Teruglevering' : 'Afname';
   if ((d.kind === 'boiler' || d.kind === 'heatpump') && report.temperature != null) return degrees(report.temperature);
@@ -62,14 +63,16 @@ export function power(d: Device): string {
 export function details(d: Device, state: State): [string, string][] {
   const { report } = d, out: [string, string][] = [], add = (label: string, value: string | null | undefined | false) => { if (value) out.push([label, value]); };
   const advice = state.plan.advice.find((a) => a.id === (d.kind === 'dishwasher' || d.kind === 'boiler' ? d.kind : d.id));
-  add('Nu', status(d));
+  add('Nu', report.upTo == null && status(d));
   add('Begonnen', d.recognise?.guess && `Rond ${clock(d.recognise.guess.since)}, geschat uit de meter`);
   // an estimate is not known to the minute
   add('Klaar', d.recognise?.guess?.busy && d.recognise.guess.ends != null && `Rond ${clock(Math.round(d.recognise.guess.ends / QUARTER) * QUARTER)}, geschat`);
-  add('Let op', d.problem ?? (report.activity === 'offline' && 'Daikin heeft geen verbinding met deze airco. Kijk of hij stroom en wifi heeft'));
+  add('Let op', d.problem ?? (d.kind === 'solar' && report.upTo != null && !report.power ? `SolarEdge heeft sinds ${clock(report.upTo)} niets van de panelen gehoord` : report.activity === 'offline' && 'Daikin heeft geen verbinding met deze airco. Kijk of hij stroom en wifi heeft'));
   add('Verbruikt nu', d.kind !== 'solar' && d.kind !== 'grid' && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
-  add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
-  add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? 'Onbekend, want de opbrengst van de zonnepanelen ontbreekt' : watts(state.use)));
+  if (d.kind === 'solar' && report.upTo != null) add('Leverde', report.power && `Gemiddeld ${power(d)} van ${clock(report.upTo - QUARTER)} tot ${clock(report.upTo)}`);
+  else add(d.kind === 'solar' ? 'Levert nu' : 'Op de meter', (d.kind === 'solar' || d.kind === 'grid') && report.power && `${power(d)}, ${QUALITY[report.power.quality]}`);
+  add('Vandaag opgewekt', report.today != null && `${report.today.toFixed(1).replace('.', ',')} kWh${report.upTo != null ? ` tot ${clock(report.upTo)}` : ''}`);
+  add('Verbruik in huis', d.kind === 'grid' && d.availability === 'live' && (state.use == null ? `Onbekend, want de opbrengst van de zonnepanelen ${state.devices.some((x) => x.kind === 'solar' && x.report.upTo != null) ? 'komt later' : 'ontbreekt'}` : watts(state.use)));
   add(d.kind === 'boiler' ? 'Water gemeten' : 'Binnen gemeten', report.temperature != null && degrees(report.temperature));
   add('Binnen gemeten', d.kind === 'heatpump' && d.via === 'Daikin Onecta' && d.availability === 'live' && report.temperature == null && 'Daikin geeft de kamertemperatuur niet door');
   add('Ingesteld', report.target != null && degrees(report.target));

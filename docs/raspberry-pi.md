@@ -62,7 +62,7 @@ Een geheugenkaart kan stukgaan. Tik daarom af en toe bij Instellingen, **Reserve
 
 In het bestand zitten je metingen, instellingen en geleerde apparaten. Inloggegevens zitten er niet in, zodat niemand er iets mee kan openen. Wel is eraan te zien wanneer er iemand thuis is.
 
-Terugzetten op een nieuwe kaart: doe stap 1 opnieuw, en zet bij stap 2 een spatie en het bestand achter de regel. De vaatwasser, boiler, lampen en tv's moet je dan opnieuw koppelen.
+Terugzetten op een nieuwe kaart: doe stap 1 opnieuw, en zet bij stap 2 een spatie en het bestand achter de regel. De vaatwasser, boiler, zonnepanelen, lampen en tv's moet je dan opnieuw koppelen.
 
 ## Stroomuitval
 
@@ -75,7 +75,7 @@ Typ op je Mac `ssh pi@wattf.local`, en dan:
 | Opdracht | Wat het doet |
 |---|---|
 | `wattf` | Toont het adres en de code voor een nieuw toestel |
-| `wattf vaatwasser`, `boiler`, `lampen`, `tv` of `apparaat` | Koppelt er iets bij. Deze werken zoals bij [de Mac](meter.md) |
+| `wattf vaatwasser`, `boiler`, `zonnepanelen`, `lampen`, `tv` of `apparaat` | Koppelt er iets bij. Deze werken zoals bij [de Mac](meter.md) |
 | `wattf adres 192.168.x.x` | Verandert het adres van de P1-meter |
 | `wattf uitloggen` | Elk toestel moet de code opnieuw invullen, bijvoorbeeld als je er een kwijt bent |
 | `wattf log` | Toont wat WattF meldde |
