@@ -9,10 +9,12 @@ export interface Wearer {
   name: string;
   /** Degrees by which it feels colder to them than to others, negative when it feels warmer. */
   shift: number;
-  /** What they last said, so that they can take it back on the same day. */
-  told: { date: string; feel: Feel } | null;
+  /** How well the advice fits by now: each step makes the next tap move it less. */
+  settled: number;
+  /** What they last said and how it was before that, so that they can take it back on the same day. */
+  told: { date: string; feel: Feel; before: { shift: number; settled: number } } | null;
 }
-export type Feel = 'cold' | 'warm';
+export type Feel = 'cold' | 'fine' | 'warm';
 /** `title` is short enough for the first screen, `text` says how it feels. */
 export interface JacketAdvice { title: string; text: string }
 export interface Jacket { /** The advice is about tomorrow. */ tomorrow: boolean; /** Whether it stands on the first screen by itself. */ show: boolean; people: (JacketAdvice & { name: string })[] }
@@ -24,7 +26,7 @@ const OFF_HOURS = 3, CLEARLY = 1;
 /** Hours in which people go out, and those in which the advice stands on the first screen. */
 const FROM = 6, UNTIL = 23, LATE = 22, SHOW_UNTIL = 11;
 /** One tap makes this difference, and all taps together no more than the second. */
-export const TAP = 2, MOST_SHIFT = 8, MOST_WEARERS = 6;
+export const TAP = 2, MOST_SHIFT = 8, SETTLES = 0.5, MOST_SETTLED = 3, MOST_WEARERS = 6;
 
 /** Wind chill as the KNMI calculates it. Officially only for cold weather; above that it joins the plain temperature. */
 export function feels({ temperature: t, wind }: Pick<WeatherHour, 'temperature' | 'wind'>): number {
@@ -66,7 +68,7 @@ export function jacketFor(weather: WeatherHour[], steps: RainStep[] | null, { fr
   return { title: capital(title), text: `Het voelt als ${same ? `${say(plain[a]!)}` : `${say(plain[a]!)} om ${at(a)} en ${say(plain[b]!)} om ${at(b)}`}.${falls}` };
 }
 
-export const everybody = (wearers: Wearer[]): Wearer[] => (wearers.length ? wearers : [{ name: '', shift: 0, told: null }]);
+export const everybody = (wearers: Wearer[]): Wearer[] => (wearers.length ? wearers : [{ name: '', shift: 0, settled: 0, told: null }]);
 
 export function jacketOf(weather: WeatherHour[], steps: RainStep[] | null, now: number, wearers: Wearer[], off: boolean): Jacket | null {
   const day = dayOut(now), hour = localHour(now);
@@ -83,10 +85,15 @@ export function jacketLines(people: { name: string; title: string }[]): string[]
   return [...same].sort((a, b) => b[1].length - a[1].length).map(([title, names]) => `${list(names)}: ${title.charAt(0).toLowerCase()}${title.slice(1)}`);
 }
 
-/** Someone was too cold or too warm. The same tap again takes it back, and another one on the same day replaces it. */
+/**
+ * Someone was too cold, too warm, or fine. Every time it was fine the advice is more settled, so that a later tap moves
+ * it less. A complaint loosens it again. The same tap again takes it back, and another one on the same day replaces it.
+ */
 export function told(w: Wearer, feel: Feel, now: number): Wearer {
-  const date = localDate(now), before = w.told?.date === date ? w.told.feel : null, step = (f: Feel | null) => (f === 'cold' ? TAP : f === 'warm' ? -TAP : 0);
-  const next = before === feel ? null : feel, shift = w.shift - step(before) + step(next);
-  // at the limit a tap changes nothing, so there is nothing to take back either
-  return Math.abs(shift) > MOST_SHIFT ? w : { ...w, shift, told: next && { date, feel: next } };
+  const date = localDate(now), today = w.told?.date === date ? w.told : null, { shift, settled } = today?.before ?? w, before = { shift, settled };
+  if (today?.feel === feel) return { ...w, ...before, told: null };
+  const step = TAP - settled * SETTLES;
+  const next = feel === 'fine' ? { shift, settled: Math.min(MOST_SETTLED, settled + 1) }
+    : { shift: Math.max(-MOST_SHIFT, Math.min(MOST_SHIFT, shift + (feel === 'cold' ? step : -step))), settled: Math.max(0, settled - 1) };
+  return { ...w, ...next, told: { date, feel, before } };
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dayOut, feels, jacketFor, jacketLines, jacketOf, MOST_SHIFT, told, type Wearer } from '../shared/jacket.ts';
+import { dayOut, feels, jacketFor, jacketLines, jacketOf, MOST_SHIFT, told, type Feel, type Wearer } from '../shared/jacket.ts';
 import { STEP } from '../shared/rain.ts';
 import type { WeatherHour } from '../shared/types.ts';
 import { answer } from '../shared/voice/answer.ts';
@@ -7,7 +7,7 @@ import { understand } from '../shared/voice/understand.ts';
 import type { State } from '../shared/types.ts';
 import { at, MIDNIGHT, settings, weather } from './helpers.ts';
 
-const somebody: Wearer = { name: 'Robin', shift: 0, told: null };
+const somebody: Wearer = { name: 'Robin', shift: 0, settled: 0, told: null };
 /** Without wind it feels as warm as it is. */
 const day = (temperature: (hour: number) => number, patch: (hour: number) => Partial<WeatherHour> = () => ({})) => weather(MIDNIGHT, 48, (i) => ({ temperature: temperature(i % 24), wind: 0, rain: 0, ...patch(i) }));
 const title = (hours: WeatherHour[], shift = 0, from = 8) => jacketFor(hours, null, dayOut(at(from)), shift)?.title;
@@ -70,6 +70,18 @@ test('moves the advice of one person after a tap', () => {
   let w: Wearer = somebody;
   for (let i = 0; i < 10; i++) w = told(w, 'cold', at(24 * i));
   expect(w.shift).toBe(MOST_SHIFT);
+});
+
+test('every time it was fine makes the next tap move it less', () => {
+  const days = (...feels: Feel[]) => feels.reduce((w, feel, i) => told(w, feel, at(24 * i)), somebody);
+  expect(days('fine').shift).toBe(0);
+  expect([days('cold'), days('fine', 'cold'), days('fine', 'fine', 'cold'), days('fine', 'fine', 'fine', 'fine', 'fine', 'cold')].map((w) => w.shift)).toEqual([2, 1.5, 1, 0.5]);
+  // someone who goes on complaining is heard better every time
+  expect(days('fine', 'fine', 'cold', 'cold', 'cold').shift).toBe(1 + 1.5 + 2);
+  // changing one's mind on the same day leaves nothing behind
+  const fine = told(somebody, 'fine', at(18));
+  expect(told(fine, 'fine', at(19))).toEqual(somebody);
+  expect(told(fine, 'cold', at(19))).toMatchObject({ shift: 2, settled: 0 });
 });
 
 test('people with the same advice share a line', () => {

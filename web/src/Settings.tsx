@@ -98,7 +98,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       </Row>
       <Row name="Wie wil eigen jasadvies?" note="Dan kan iedereen apart zeggen dat het te koud of te warm was. De namen blijven op je eigen computer. Leeg laten mag.">
         <div className="people">
-          {[...named, ...(named.length < MOST_WEARERS ? [null] : [])].map((w, i) => <Name key={`${i}${w?.name}`} label={`Naam ${i + 1} voor jasadvies`} value={w?.name ?? ''} save={(name) => change({ wearers: [...named.slice(0, i), ...(name ? [w ? { ...w, name } : { name, shift: 0, told: null }] : []), ...named.slice(i + 1)] })} />)}
+          {[...named, ...(named.length < MOST_WEARERS ? [null] : [])].map((w, i) => <Name key={`${i}${w?.name}`} label={`Naam ${i + 1} voor jasadvies`} value={w?.name ?? ''} save={(name) => change({ wearers: [...named.slice(0, i), ...(name ? [w ? { ...w, name } : { name, shift: 0, settled: 0, told: null }] : []), ...named.slice(i + 1)] })} />)}
         </div>
       </Row>
       {state.devices.some((d) => d.kind === 'dishwasher' && !d.simulated && d.availability !== 'unlinked') && (

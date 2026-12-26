@@ -268,10 +268,10 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .panel .to-sky { text-align: left; }
 .panel .to-sky > svg:first-child { flex: none; width: 1.5rem; }
 .panel .wearers { display: grid; gap: 0.625rem; }
-.panel .wearers li { display: grid; grid-template-columns: 1fr auto auto; justify-items: start; align-items: center; gap: 0.125rem 0.5rem; }
-.panel .wearers li span { grid-column: 1 / -1; }
+.panel .wearers li { display: grid; grid-template-columns: 1fr 1fr 1fr; justify-items: stretch; gap: 0.25rem 0.5rem; }
+.panel .wearers p { grid-column: 1 / -1; display: grid; }
 .panel .wearers li strong { overflow-wrap: anywhere; }
-.panel .wearers button { min-height: 44px; padding: 0 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; white-space: nowrap; }
+.panel .wearers button { min-height: 44px; padding: 0 0.5rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; white-space: nowrap; }
 .panel .wearers [aria-pressed='true'] { background: #fff; color: #10141c; }
 .people { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .showers { font-size: 1rem; }

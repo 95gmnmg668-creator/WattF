@@ -48,7 +48,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['tablet', 960, 600], 
       await expect(panel).toContainText('Het voelt als 9° om 08:00 en 17° om 12:00.');
       await panel.getByRole('button', { name: 'Kim: te koud' }).click();
       await expect(panel.getByRole('button', { name: 'Kim: te koud' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(panel).toContainText('KimTe koudTe warmJas aan');
+      await expect(panel).toContainText('KimJas aanTe koud');
+      await panel.getByRole('button', { name: 'Sam: oké' }).click();
+      await expect(panel.getByRole('button', { name: 'Sam: oké' })).toHaveAttribute('aria-pressed', 'true');
       expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
       await shot('paneel');
       await panel.getByRole('button', { name: 'Sluiten' }).click();

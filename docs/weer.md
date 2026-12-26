@@ -54,7 +54,7 @@ Elke ochtend van 6 tot 11 uur staat op Nu of je een jas nodig hebt, en of hij la
 - Het rekent met de gevoelstemperatuur uit temperatuur en wind, met de [formule van het KNMI](https://www.knmi.nl/kennis-en-datacentrum/uitleg/gevoelstemperatuur). Die is bedoeld voor kou. WattF gebruikt hem ook bij zachter weer, tot hij gelijk is aan de gewone temperatuur. Zon telt niet mee, dus in de zon kan het warmer voelen.
 - Onder 15 graden een jas, onder 5 graden een warme jas, en een regenjas vanaf 0,2 mm regen in een uur. Uit kan hij pas als het minstens drie uur zachter is en het 16 graden wordt. Dat zijn eigen keuzes.
 
-**Per persoon.** Bij Instellingen kun je namen invullen. In het paneel staat dan achter elke naam "Te koud" en "Te warm". Een tik schuift de grenzen voor die persoon 2 graden op, hooguit 8 in totaal. Nog een tik op dezelfde dag draait het terug. Is het advies voor iedereen gelijk, dan staat er één regel zonder namen. Zonder namen geldt de tik voor iedereen. De namen staan in `data` op je eigen computer.
+**Per persoon.** Bij Instellingen kun je namen invullen. In het paneel staat dan bij elke naam "Te koud", "Oké" en "Te warm". Te koud of te warm schuift de grenzen voor die persoon 2 graden op, hooguit 8 in totaal. Elke "Oké" zet het advies vaster: een latere tik schuift dan een halve graad minder, tot er nog een halve graad over is. Klaagt iemand daarna toch weer, dan telt de volgende tik weer zwaarder. Nog een tik op dezelfde dag draait het terug. Is het advies voor iedereen gelijk, dan staat er één regel zonder namen. Zonder namen geldt de tik voor iedereen. De namen staan in `data` op je eigen computer.
 
 ## Tips door het weer
 
