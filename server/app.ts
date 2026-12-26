@@ -6,7 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { createGzip } from 'node:zlib';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
-import { DOWNSTAIRS, downstairs, lampsOf } from '../shared/lights.ts';
+import { floor, isFloor, lampsOf } from '../shared/lights.ts';
 import { tell } from './complain.ts';
 import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
@@ -32,7 +32,7 @@ const look = z.union([z.object({ brightness: z.number().min(1).max(100) }).stric
 const which = { device: z.string().max(100), lamp: z.string().max(100) };
 const lampBody = z.union([z.object({ ...which, on: z.boolean() }).strict(), z.object({ ...which, look }).strict()]);
 const sceneBody = z.object({ device: z.string().max(100), scene: z.string().max(100), moving: z.boolean() }).strict();
-const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean(), mode: z.enum(['heating', 'cooling']).optional() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
+const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boolean(), mode: z.enum(['heating', 'cooling', 'fanOnly']).optional() }).strict(), z.object({ device: z.string().max(100), fan: z.union([z.enum(['auto', 'quiet']), z.number().int()]) }).strict(), z.object({ device: z.string().max(100), purify: z.boolean() }).strict(), z.object({ device: z.string().max(100), target: z.number() }).strict()]);
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
@@ -196,7 +196,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           const { device, lamp } = wish.data, lamps = engine.lamps.get(device);
           if (!lamps) return json(404, { error: 'WattF mag hier geen lampen schakelen' });
           // only what the screen shows
-          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = 'on' in wish.data && lamp === DOWNSTAIRS ? downstairs(groups, engine.settings.current.downstairs) : null;
+          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = 'on' in wish.data && isFloor(lamp) ? floor(groups, engine.settings.current.downstairs, lamp) : null;
           if (!rooms && !engine.hub.devices().some((d) => d.id === device && [...d.report.lamps ?? [], ...d.report.groups ?? []].some((l) => l.id === lamp))) return json(409, { error: 'Deze lamp staat niet op het scherm' });
           const done = 'look' in wish.data ? lamps.look(lamp, wish.data.look, 'person') : rooms ? lamps[wish.data.on ? 'back' : 'off'](lampsOf(groups, rooms), lamp, 'person') : lamps.set(lamp, wish.data.on, 'person');
           if ((await done).status === 'confirmed') await engine.hub.refresh(device);

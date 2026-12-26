@@ -70,6 +70,45 @@ describe('operating through Daikin', () => {
     }
     expect(daikin.writes.map((w) => w.path.split('/').at(-1))).toEqual(['operationMode', 'operationMode', 'operationMode', 'operationMode', 'onOffMode']);
   });
+  it('only blows, with a speed, and cleans the air', async () => {
+    expect((await ask('airco', { on: true, mode: 'fanOnly' })).status).toBe('confirmed');
+    expect(await ask('airco', { fan: 3 })).toMatchObject({ status: 'confirmed', action: 'set', fan: 3 });
+    expect((await ask('airco', { fan: 5 })).status).toBe('confirmed');
+    expect((await ask('airco', { fan: 'quiet' })).status).toBe('confirmed');
+    expect(await ask('airco', { purify: true })).toMatchObject({ status: 'confirmed', purify: true });
+    const speed = '/operationModes/fanOnly/fanSpeed';
+    expect(daikin.writes).toEqual([
+      { path: `${AIRCO}/operationMode`, body: { value: 'fanOnly' } }, { path: `${AIRCO}/onOffMode`, body: { value: 'on' } },
+      { path: `${AIRCO}/fanControl`, body: { value: 'fixed', path: `${speed}/currentMode` } }, { path: `${AIRCO}/fanControl`, body: { value: 3, path: `${speed}/modes/fixed` } },
+      { path: `${AIRCO}/fanControl`, body: { value: 5, path: `${speed}/modes/fixed` } },
+      { path: `${AIRCO}/fanControl`, body: { value: 'quiet', path: `${speed}/currentMode` } },
+      { path: `${AIRCO}/streamerMode`, body: { value: 'on' } }
+    ]);
+  });
+  it('sends no speed or air cleaning that this air conditioner does not have, or while it is off', async () => {
+    expect((await ask('airco', { fan: 3 })).reason).toContain('staat uit');
+    expect((await ask('airco', { purify: true })).reason).toContain('staat uit');
+    daikin.airco.on = true;
+    for (const fan of [0, 6, 2.5]) expect((await ask('airco', { fan })).reason).toContain('kan nu niet');
+    daikin.airco.plain = true;
+    expect((await ask('airco', { fan: 3 })).reason).toContain('kan nu niet');
+    expect((await ask('airco', { purify: true })).reason).toContain('geen luchtzuivering');
+    expect((await ask('tank', { purify: true })).reason).toContain('alleen bij een airco');
+    expect(daikin.writes).toEqual([]);
+  });
+  it('tells the speed and the air cleaning only when there is something to choose', async () => {
+    const read = () => onecta({ ...daikin.options, part: 'airco', gateway: 'ab-12' }, memoryTokens({ onecta: daikinToken() })).read();
+    const modes = ['heating', 'cooling', 'fanOnly'];
+    let report = await read();
+    expect(report).toMatchObject({ activity: 'off', modes, purifies: false });
+    expect(report.fan).toBeUndefined();
+    Object.assign(daikin.airco, { on: true, fan: 'fixed', level: 4, streamer: 'on' });
+    expect(await read()).toMatchObject({ purifies: true, fan: { now: 4, can: ['auto', 'quiet', 1, 2, 3, 4, 5] } });
+    daikin.airco.plain = true;
+    report = await read();
+    expect(report).toMatchObject({ activity: 'on', modes });
+    expect([report.fan, report.purifies]).toEqual([undefined, undefined]);
+  });
   it('cools in summer and heats the rest of the year, unless someone chose', () => {
     const at = (day: string) => aircoMode({ aircoMode: null }, Date.parse(`${day}T12:00:00Z`));
     expect(['2026-12-23', '2027-04-30', '2027-05-01', '2027-09-30', '2027-10-01'].map(at)).toEqual(['heating', 'heating', 'cooling', 'cooling', 'heating']);

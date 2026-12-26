@@ -53,6 +53,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       if (name === 'phone') { await expect(page.getByRole('button', { name: 'Snel bedienen' })).toBeVisible({ timeout: 15_000 }); await expect(row).toHaveCount(0); await shot('dicht'); }
       await unfold();
       await expect(row.getByRole('switch', { name: 'Lampen beneden' })).toBeChecked({ timeout: 15_000 });
+      // the ring shows how many of them burn: two of the three
+      const lamps = row.getByRole('switch', { name: 'Lampen beneden, 2 van 3 aan' }), part = (of: Locator) => of.locator('.part').evaluate((e) => Math.round(parseFloat((e as SVGElement).style.strokeDasharray)));
+      expect(await part(lamps)).toBe(67);
       // without the setting for the Daikin there is nothing to operate
       await expect(row.getByRole('button').or(row.getByRole('switch'))).toHaveCount(2);
       await go('Instellingen');
@@ -75,6 +78,10 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(airco).toHaveAttribute('aria-busy', 'true');
       await expect(airco).toHaveAttribute('aria-busy', 'false', { timeout: 25_000 });
       await expect(airco).toContainText('koel');
+      expect(await part(airco)).toBe(100);
+      // only the ring tells that it is on, the circle stays as see-through as that of the dishwasher, which is off
+      const fill = (of: Locator) => of.evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(await fill(airco)).toBe(await fill(row.getByRole('button', { name: 'Vaatwasser', exact: true })));
       expect(daikin.writes.map((w) => w.body)).toEqual([{ value: 'cooling' }, { value: 'on' }]);
       // a day that does not follow the season: a long press swaps, and the airco stays on
       const swap = row.getByRole('group', { name: 'Stand van Airco Woonkamer' });
@@ -124,7 +131,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(row.locator('button')).toHaveCount(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toContainText('onder');
-      await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toContainText('boven');
+      // the maker says that this one has no connection, so it is neither on nor off
+      await expect(row.getByRole('button', { name: 'Airco Zolder, niet bereikbaar' })).toContainText('offline');
       // below the drawing, so nothing stands in front of the house
       if (name === 'phone') expect(await page.evaluate(() => document.querySelector('.circles button')!.getBoundingClientRect().top - document.querySelector('.dial')!.getBoundingClientRect().bottom)).toBeGreaterThan(40);
       await shot('vier');
@@ -134,7 +142,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await when('Airco Zolder', 'Altijd').click();
       await go('Nu');
       await unfold();
-      await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toBeVisible();
+      await expect(row.getByRole('button', { name: 'Airco Zolder' })).toBeVisible();
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toHaveCount(0);
       await expect(row.getByRole('button', { name: /vaatwasser/i })).toHaveCount(0);
     } finally { await close(); }
@@ -145,7 +153,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     const { bridge, machine, url, close } = await atHome();
     bridge.lamps.push(...['Slaapkamer', 'Badkamer', 'Overloop', 'Tuin'].map((room, i) => ({ id: `x${i}`, name: `Lamp ${room}`, on: i === 0, status: 'connected', room, archetype: 'sultan_bulb' })), { id: 'x9', name: 'Nachtlamp', on: false, status: 'connected', room: 'Slaapkamer', archetype: 'sultan_bulb' });
     bridge.zones.push({ name: 'Boven', lamps: ['x0', 'x1', 'x2', 'x9'] });
-    const row = page.getByRole('group', { name: 'Snel bedienen' }), said = page.locator('.shortcuts').getByRole('status'), more = row.getByRole('group', { name: 'Andere lampen' }), programs = row.getByRole('group', { name: 'Programma’s' });
+    const row = page.getByRole('group', { name: 'Snel bedienen' }), said = page.locator('.shortcuts').getByRole('status'), more = row.getByRole('group', { name: 'Lampen per verdieping' }), programs = row.getByRole('group', { name: 'Programma’s' });
     const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rondjes-${name}-${what}.png` }); };
     const long = async (on: Locator) => { await on.hover(); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
     try {
@@ -159,13 +167,22 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       const above = more.getByRole('switch', { name: 'Boven' });
       await expect(above).toBeChecked();
       expect(bridge.writes).toEqual([]);
-      await expect(more.getByRole('switch', { name: 'Beneden' })).toHaveCount(0);
+      await expect(more.getByRole('switch', { name: 'Beneden' })).toBeChecked();
+      // the zone with that name in the Hue app does not stand there a second time
+      await expect(more.getByRole('switch', { name: 'Boven' })).toHaveCount(1);
+      // the ring counts the whole house without the garden: two of three below and one of four above
+      const part = () => lamps.locator('.part').evaluate((e) => Math.round(parseFloat((e as SVGElement).style.strokeDasharray)));
+      await expect(row.getByRole('switch', { name: 'Lampen beneden, 2 van 3 aan, boven 1 van 4 aan' })).toBeVisible();
+      expect(await part()).toBe(43);
       await shot('meer-lampen');
       expect(await more.locator('button').evaluateAll((all) => all.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; }))).toBe(true);
       await above.click();
       await expect(above).not.toBeChecked({ timeout: 500 });
       await expect(above).toHaveAttribute('aria-busy', 'false', { timeout: 10_000 });
-      expect(bridge.writes).toEqual([{ path: '/clip/v2/resource/grouped_light/alles-Boven', body: { on: { on: false } } }]);
+      // only the lamp that burned, so that exactly that one can come back
+      expect(bridge.writes).toEqual([{ path: '/clip/v2/resource/light/x0', body: { on: { on: false } } }]);
+      await expect(lamps).toBeChecked();
+      expect(await part()).toBe(29);
       await page.keyboard.press('Escape');
       await expect(more).toHaveCount(0);
 

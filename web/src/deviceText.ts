@@ -1,5 +1,6 @@
 import { COOLED } from '../../shared/boiler.ts';
 import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
+import { fanName } from './Climate.tsx';
 import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
 const QUARTER = 15 * 60_000;
@@ -86,6 +87,10 @@ export function details(d: Device, state: State): [string, string][] {
     const { warm, rest, answer } = state.heating, both = [warm && `${period(warm, state.now)} een halve graad warmer`, rest && `${period(rest, state.now)} een halve graad koeler`].filter((s) => s != null);
     add(answer ? 'Met jouw toestemming' : 'Advies', capital(both.join(', ')));
   }
+  if (d.kind === 'airco' && !d.control) {
+    add('Ventilator', report.fan && fanName(report.fan.now));
+    add('Luchtzuivering', report.activity === 'on' && report.purifies != null && (report.purifies ? 'Aan' : 'Uit'));
+  }
   add('Legionellacyclus', d.kind === 'boiler' && 'Regelt de warmtepomp zelf. WattF verandert daar niets aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
@@ -95,7 +100,7 @@ export function details(d: Device, state: State): [string, string][] {
   else if (d.control && (d.kind === 'airco' || d.kind === 'heatpump' || d.kind === 'boiler')) {
     const { last } = d.control;
     if (report.adjustable === false) add('Bedienen', 'Kan nu niet, Daikin laat de temperatuur niet wijzigen');
-    add('Laatste opdracht', last && `${last.action === 'set' ? degrees(last.value!) : last.action === 'on' ? 'Aan' : 'Uit'} om ${clock(last.at)}, ${COMMAND[last.status]}`);
+    add('Laatste opdracht', last && `${last.fan != null ? `Ventilator ${fanName(last.fan).toLowerCase()}` : last.purify != null ? `Luchtzuivering ${last.purify ? 'aan' : 'uit'}` : last.action === 'set' ? degrees(last.value!) : last.action === 'on' ? 'Aan' : 'Uit'} om ${clock(last.at)}, ${COMMAND[last.status]}`);
   } else if (d.control && d.kind === 'tv') {
     const { last } = d.control;
     add('Bedienen', 'Uitzetten, alleen als iemand hier tikt');

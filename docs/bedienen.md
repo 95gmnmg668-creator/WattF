@@ -135,6 +135,8 @@ Welke weg kan, hangt af van het wifi-deel:
 
 **Extra mogelijkheid:** [Faikout](https://codeberg.org/RevK/ESP32-Faikout) (GPL) is een klein los printje in de binnenunit dat de airco volledig lokaal bedient. Veel Perfera-modellen staan als werkend op de lijst. De unit moet er wel voor open, er zit gevaarlijke spanning in en dit kan gevolgen hebben voor de garantie *(afgeleid)*. Alleen overwegen als Onecta tegenvalt.
 
+**Ventilator en luchtzuivering:** Onecta geeft per stand door welke ventilatorstanden er zijn (`fanControl`: automatisch, stil of een vaste stand), en bij sommige modellen `streamerMode`, de luchtzuivering. In vier bewaarde antwoorden bij [homebridge-daikin-cloud](https://www.npmjs.com/package/homebridge-daikin-cloud) hadden de airco's van het type `dx4` allebei, met vijf vaste standen. Een ouder type had drie standen en geen luchtzuivering *(nagelezen in code)*. De luchtzuivering werkt alleen als de unit draait, en kan zoemen ([handleiding](https://www.daikin.nl/content/dam/document-library/user%20reference%20guide/ac/Split/CTXM-R,FTXM-R_4PNL518786-5F_User%20reference%20guide_Dutch.pdf)).
+
 **Bedienen:** aan, uit, verwarmen, koelen, drogen, temperatuur, ventilator, zuinige stand. Bij de oude lokale verbinding moet elke opdracht alle waarden bevatten, dus altijd eerst lezen. Anders verandert WattF ongemerkt de ventilatorstand.
 
 **Grenzen:** voor alles wat WattF ooit vanzelf doet minstens tien minuten tussen aan en uit. Iemand die zelf tikt, mag een vergissing meteen herstellen. Verder nooit vanzelf tegelijk koelen en verwarmen met de warmtepomp.

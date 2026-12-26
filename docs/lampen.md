@@ -18,7 +18,7 @@ Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan d
 
 Kies één keer bij **Verlichting** welke kamers beneden zijn. Heb je in de Hue-app een zone die Beneden heet, dan neemt WattF die over. De keuze blijft op je Mac, in de map `data`.
 
-Daarna staat er op het scherm **Nu** een rond knopje met een lampje voor alle lampen beneden. Licht betekent aan, doorzichtig betekent uit. Dezelfde knop staat bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
+Daarna staat er op het scherm **Nu** een rond knopje met een lampje voor alle lampen beneden. Het knopje zelf blijft doorzichtig, alleen de ring laat zien wat er aan staat. Die geeft aan hoeveel lampen er in het hele huis branden, dus ook boven, en is vol als ze allemaal aan zijn. Lampen buiten en lampen zonder stroom tellen niet mee. Dezelfde knop staat bij **Verlichting**. Uit zet alles uit wat beneden brandt. Aan zet dezelfde lampen weer aan die je daar het laatst uitzette. Heeft nog niemand ze zo uitgezet, dan gaan alle lampen beneden aan.
 
 Kamers die in de Hue-app buiten zijn, zoals een tuin of terras, doen nooit mee.
 
@@ -36,7 +36,7 @@ Nieuwe thema's kies en maak je in de Hue-app. Daarna staan ze vanzelf ook in Wat
 
 Naast de lampen kunnen er knopjes staan voor de vaatwasser en een airco, hooguit vier samen. Zet ze aan en uit bij **Instellingen**, **Knoppen op Nu**. Op een smal scherm, zoals een telefoon, staan ze achter de drie puntjes rechtsonder in de tekening.
 
-- **Lampen beneden**: houd je hem langer ingedrukt, dan verschijnen je andere zones en kamers, elk met één tik aan of uit.
+- **Lampen beneden**: houd je hem langer ingedrukt, dan verschijnen Beneden en Boven met hun kamers ernaast, elk met één tik aan of uit. Boven zijn alle kamers in huis die niet beneden zijn. Dezelfde knop voor boven staat bij **Verlichting**.
 - **Vaatwasser**: de eerste tik kijkt of hij kan starten en zegt anders wat er mist. Pas de tweede tik start, altijd op Auto met Extra droog. Tik je binnen tien seconden niet nog eens, dan gebeurt er niets. Houd je hem langer ingedrukt, dan zie je de andere programma's. Ook die starten pas na twee tikken, met Extra droog als het programma dat heeft. Loopt hij, dan staat de resterende tijd in het knopje en opent een tik het apparaat.
 - **Airco**: aan en uit. Per airco kies je of zijn knopje er altijd staat, alleen in de zomer (mei tot en met september) of nooit. Een airco boven staat er vanzelf alleen in de zomer. Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Bij **Instellingen**, **Airco aanzetten**, kies je een vaste stand. Wil je een keer iets anders, houd het knopje dan langer ingedrukt en kies **Verwarmen** of **Koelen**. Dit knopje is er alleen als **Daikin bedienen** aanstaat.
 
