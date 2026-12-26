@@ -19,14 +19,19 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     await page.setViewportSize({ width, height });
     await page.request.put('/api/demo', { data: { day: 'gewoon', hour: 14 } });
     await page.goto('/');
-    const line = page.getByRole('button', { name: /^Tot 14:0\d €/ });
+    const line = page.locator('.yesterday');
+    await expect(line).toHaveText(/^Tot 14:0\d €/);
     await line.scrollIntoViewIfNeeded();
-    // one line, so that it does not push the advice up
+    // one line, so that it does not push the advice up, also on a dear day
+    const [now, then] = (await line.textContent())!.match(/€\d+,\d\d/g)!;
+    const say = (texts: string[]) => line.locator('strong').evaluateAll((all, t) => { all.forEach((e, i) => { e.textContent = t[i]!; }); }, texts);
+    await say(['±\u00a0€12,68', '±\u00a0€13,24']);
     expect((await line.locator('.both').boundingBox())!.height).toBeLessThan(30);
+    expect(await line.evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+    await say([now!, then!]);
     const bar = (await page.locator('.agenda').boundingBox())!, box = (await line.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
     await shot('nu');
-    const [now, then] = (await line.textContent())!.match(/€\d+,\d\d/g)!;
     await line.click();
     const day = page.getByRole('region', { name: 'Wat gisteren kostte' });
     const compare = page.getByRole('region', { name: 'Vandaag tegenover gisteren' });

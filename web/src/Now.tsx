@@ -176,7 +176,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
           </div>
         )}
         {recap && <button type="button" className="yesterday" onClick={lookBack}>{recap.compared && recap.compared !== 'missed'
-          ? <span className="both"><span>Tot {clock(now)} <strong>{paid(recap.compared.today.cost, recap.compared.measured)}</strong>,</span> <span>gisteren <strong>{paid(recap.compared.yesterday.cost, recap.compared.measured)}</strong></span></span>
+          ? <span className="both"><span>Tot {clock(recap.compared.until)} <strong>{paid(recap.compared.today.cost, recap.compared.measured)}</strong>,</span> <span>gisteren <strong>{paid(recap.compared.yesterday.cost, recap.compared.measured)}</strong></span></span>
           : <span>Gisteren <strong>{paid(recap.total, recap.measured)}</strong></span>}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
       </section></>}
       {(finish || bin || binsOver || praised || state.agenda.length > 0 || dated) && <div className="agenda">

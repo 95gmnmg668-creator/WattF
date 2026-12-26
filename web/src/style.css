@@ -429,7 +429,7 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 
 /* a look back at yesterday */
 .yesterday { align-self: flex-start; min-height: max(44px, 2.75rem); margin: -0.375rem 0; padding: 0; display: flex; align-items: center; gap: 0.5rem; font-size: 1.0625rem; color: rgb(255 255 255 / 0.8); }
-.yesterday .both { text-align: left; }
+.yesterday .both { font-size: 0.9375rem; text-align: left; white-space: nowrap; }
 .yesterday .both span { display: inline-block; }
 .yesterday strong { font-weight: 600; color: #fff; }
 .yesterday svg, .recap header svg { height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }

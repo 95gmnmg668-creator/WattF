@@ -121,10 +121,18 @@ const EARLY = 6;
 /** A difference counts from a tenth, and not over next to nothing. */
 const differs = (a: number, b: number, least: number) => (Math.abs(a - b) <= Math.max(least, 0.1 * Math.abs(b)) ? 0 : Math.sign(a - b));
 
-/** Today until now next to yesterday until the same time. `today` and `yesterday` are the quarters of those days. */
-export function compareOf({ now, today, yesterday, price }: { now: number; today: Passed[]; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined }): Compared | 'missed' | null {
+interface Days { now: number; /** The quarters of those days. */ today: Passed[]; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined }
+
+/** Today until now next to yesterday until the same time. */
+export function compareOf(days: Days): Compared | 'missed' | null {
+  if (localHour(days.now) < EARLY) return null;
+  // an inverter in the cloud is up to half an hour behind; stopping there tells what the house really used
+  const read = Math.max(...days.today.filter((q) => q.sun != null).map((q) => q.start + QUARTER)), late = read < days.now && days.now - read <= HOUR ? compareUntil({ ...days, now: read }) : null;
+  return late && late !== 'missed' && late.home ? late : compareUntil(days);
+}
+
+function compareUntil({ now, today, yesterday, price }: Days): Compared | 'missed' {
   const hour = localHour(now);
-  if (hour < EARLY) return null;
   let gaps = 0, home = true, fedBack = false;
   /** `part`: how much of a quarter counts. */
   const add = (from: number, until: number, passed: Passed[], part: (at: number) => number) => {
@@ -153,5 +161,5 @@ export function compareOf({ now, today, yesterday, price }: { now: number; today
   const verb = home ? 'verbruikt' : 'van het net gehaald', money = dearer > 0 ? 'duurder' : 'goedkoper';
   const text = !more ? (dearer ? `Ongeveer evenveel ${verb} als gisteren, maar ${money}.` : `Ongeveer evenveel ${verb} als gisteren.`)
     : `${more > 0 ? 'Meer' : 'Minder'} ${verb} dan gisteren${dearer === -more ? `, maar wel ${money}` : ''}.`;
-  return { today: { cost: a.cost, kwh: kwh[0] }, yesterday: { cost: b.cost, kwh: kwh[1] }, home, fedBack, measured: gaps <= GAPS, text };
+  return { until: now, today: { cost: a.cost, kwh: kwh[0] }, yesterday: { cost: b.cost, kwh: kwh[1] }, home, fedBack, measured: gaps <= GAPS, text };
 }

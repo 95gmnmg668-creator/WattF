@@ -46,7 +46,7 @@ export function App() {
         </nav>
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
-          : recap ? <Recap recap={recap} now={state.now} close={() => setBack(false)} />
+          : recap ? <Recap recap={recap} close={() => setBack(false)} />
           : screen === 'nu' && newYear ? <NewYear state={state} {...newYear} />
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} binsOut={binsOut} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} lookBack={() => setBack(true)} refresh={refresh} change={change} />
           : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />

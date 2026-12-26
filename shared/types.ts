@@ -435,6 +435,8 @@ export interface RecapRow { id: string; name: string; /** Times it ran, hours it
 
 /** Today so far next to yesterday up to the same time on the clock. */
 export interface Compared {
+  /** Until when today counts. */
+  until: number;
   /** Euros for what passed the meter, and kWh. */
   today: { cost: number; kwh: number };
   yesterday: { cost: number; kwh: number };

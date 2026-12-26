@@ -8,11 +8,11 @@ export const paid = (total: number, measured: boolean) => `${measured ? '' : '±
 const about = (cost: number) => `±\u00a0${euro(cost)}`;
 
 /** Today so far next to yesterday up to the same time. */
-function Compare({ now, compared: { today, yesterday, fedBack, measured, text } }: { now: number; compared: Compared }) {
+function Compare({ compared: { until, today, yesterday, fedBack, measured, text } }: { compared: Compared }) {
   const most = Math.max(0.01, today.kwh, yesterday.kwh);
   return (
     <section className="compare" aria-label="Vandaag tegenover gisteren">
-      <h2>Tot {clock(now)}, op beide dagen</h2>
+      <h2>Tot {clock(until)}, op beide dagen</h2>
       <ul>
         {[{ name: 'Vandaag', ...today }, { name: 'Gisteren', ...yesterday }].map(({ name, kwh, cost }, i) => <li key={name} className={i ? undefined : 'now-row'}><b>{name}</b><span>{energy(kwh)}</span><em>{measured ? '' : '±\u00a0'}{euro(cost)}</em><i style={{ width: `${(Math.max(0, kwh) / most) * 100}%` }} /></li>)}
       </ul>
@@ -23,7 +23,7 @@ function Compare({ now, compared: { today, yesterday, fedBack, measured, text } 
 }
 
 /** What yesterday cost, what took most of it, and what to do with that today. */
-export function Recap({ recap, now, close }: { recap: Day; now: number; close: () => void }) {
+export function Recap({ recap, close }: { recap: Day; close: () => void }) {
   const { rows, sun, rest, measured, title, text, tip, long, partial, compared } = recap;
   const most = Math.max(0.01, rest?.cost ?? 0, ...rows.map((r) => r.cost)), bar = (n: number) => ({ width: `${Math.max(0, n / most) * 100}%` });
   return (
@@ -41,7 +41,7 @@ export function Recap({ recap, now, close }: { recap: Day; now: number; close: (
         <p className="how">{measured ? 'Het totaal is gemeten, ± is geschat.' : 'Ik heb een deel van de dag gemist, dus alles is geschat.'}{rest && ' Overig is wat ik niet apart zie, zoals een pc of koelkast.'}{partial && ' Lampen en tv volg ik alleen als er een scherm openstaat.'}</p>
       </section>
       <div className="side">
-        {compared === 'missed' ? <section className="compare"><p className="small">Vandaag met gisteren vergelijken lukt niet, want ik heb een stuk van de meter gemist.</p></section> : compared && <Compare now={now} compared={compared} />}
+        {compared === 'missed' ? <section className="compare"><p className="small">Vandaag met gisteren vergelijken lukt niet, want ik heb een stuk van de meter gemist.</p></section> : compared && <Compare compared={compared} />}
         <section className="lesson">
           <h1>{title}</h1>
           {text && <p>{text}</p>}

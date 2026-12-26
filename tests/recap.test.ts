@@ -203,6 +203,11 @@ describe('today next to yesterday', () => {
     expect(r.today.cost).toBeLessThan(0);
     expect(seen(look({ ...both, yesterday: day(MIDNIGHT, 96) })).home).toBe(false);
   });
+  it('stops where the panels were last read, when that is only a little behind', () => {
+    const sun = (known: number) => ({ today: day(NEXT, 57, (i) => ({ sun: i < known ? 0.1 : null })), yesterday: day(MIDNIGHT, 96, () => ({ sun: 0.1 })) });
+    expect(seen(look(sun(54)))).toMatchObject({ home: true, until: NEXT + 13.5 * HOUR, today: { kwh: expect.closeTo(54 * 0.35) }, yesterday: { kwh: expect.closeTo(54 * 0.35) } });
+    expect(seen(look(sun(40)))).toMatchObject({ home: false, until: at });
+  });
   it('does not compare when a moment that matters was missed', () => {
     expect(look({ today: day(NEXT, 40) })).toBe('missed');
     expect(look({ yesterday: day(MIDNIGHT, 96).slice(1) })).toBe('missed');
