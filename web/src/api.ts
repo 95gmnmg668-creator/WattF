@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AircoMode, Dishes, Settings, State } from '../../shared/types.ts';
+import type { AircoMode, Dishes, Fan, Settings, State } from '../../shared/types.ts';
 import type { Look } from '../../shared/light.ts';
 import { Locked } from './access.ts';
 import { request } from './source.ts';
 
-export type Wish = { on: boolean; mode?: AircoMode } | { target: number };
+export type Wish = { on: boolean; mode?: AircoMode } | { target: number } | { fan: Fan } | { purify: boolean };
 export type BoostTap = { at: number } | { stop: string } | { id: string; yes: boolean };
 export type Learn = 'start' | 'finish' | 'stop' | 'cancel' | 'forget';
 

@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { degrees } from '../../shared/format.ts';
-import type { AircoMode, Command, Device } from '../../shared/types.ts';
+import type { AircoMode, Command, Device, Fan } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
+import { Choice } from './Choice.tsx';
 import { going, Toggle } from './Toggle.tsx';
 
 const KINDS: Partial<Record<Device['kind'], string>> = { airco: 'Temperatuur', heatpump: 'In huis', boiler: 'Water' };
-const RESUMES: Record<AircoMode, string> = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen' };
+const RESUMES: Record<AircoMode, string> = { heating: 'Gaat verwarmen', cooling: 'Gaat koelen', fanOnly: 'Gaat ventileren' };
+/** What someone may ask of an air conditioner, in the order of the buttons. */
+export const MODES: Record<AircoMode, string> = { heating: 'Verwarmen', cooling: 'Koelen', fanOnly: 'Ventileren' };
+export const modesOf = ({ report }: Device) => (Object.keys(MODES) as AircoMode[]).filter((m) => (report.modes ? report.modes.includes(m) : m !== 'fanOnly'));
+export const fanName = (fan: Fan) => (fan === 'auto' ? 'Auto' : fan === 'quiet' ? 'Stil' : String(fan));
 /** Longer than WattF waits for Daikin. After that nothing follows any more, for example because WattF restarted. */
 const PENDING = 3 * 60_000;
 const FAILED = 5 * 60_000;
@@ -24,7 +29,9 @@ export function Climate({ device, now, mode, set }: { device: Device; now: numbe
   if (!label || device.availability !== 'live' || (!switches && !wrong && (!range || target == null))) return null;
 
   const ask = async (wish: Wish) => { setSending(wish); await set(wish); setDraft(null); setSending(null); };
-  const wanted = pending && pending.action === 'set' ? pending.value! : draft ?? target;
+  const asked = sending ?? (pending && { ...(pending.mode && { mode: pending.mode }), ...(pending.fan != null && { fan: pending.fan }), ...(pending.purify != null && { purify: pending.purify }) }) ?? {}, on = report.activity === 'on';
+  const turnsTo = 'mode' in asked ? asked.mode : undefined, does = turnsTo ?? (on && wish !== false ? report.mode : undefined), blows = 'fan' in asked ? asked.fan : report.fan?.now, cleans = 'purify' in asked ? asked.purify : null;
+  const wanted = pending && pending.action === 'set' ? pending.value ?? target : draft ?? target;
   const move = (by: number) => {
     const next = Math.min(range!.max, Math.max(range!.min, wanted! + by));
     setDraft(next === target ? null : next);
@@ -33,8 +40,14 @@ export function Climate({ device, now, mode, set }: { device: Device; now: numbe
     <div className="climate">
       {switches && (
         <div className="line">
-          <div><strong>{wish != null ? going(wish) : report.activity === 'on' ? 'Aan' : 'Uit'}</strong>{(wish ?? report.activity !== 'on') && <span>{RESUMES[mode]}{wish == null && ' als je hem aanzet'}</span>}</div>
+          <div><strong>{wish != null && wish !== on ? going(wish) : on ? 'Aan' : 'Uit'}</strong>{(wish ?? !on) && <span>{RESUMES[turnsTo ?? mode]}{wish == null && ' als je hem aanzet'}</span>}</div>
           <Toggle name={device.name} on={report.activity === 'on'} wish={wish} able={!busy} tap={(on) => void ask(on ? { on, mode } : { on })} />
+        </div>
+      )}
+      {switches && (
+        <div className="set">
+          <span>Stand</span>
+          <Choice<AircoMode | undefined> name="Stand" able={!busy} value={does as AircoMode | undefined} pick={(to) => { if (to !== does) void ask({ on: true, mode: to! }); }} options={modesOf(device).map((m) => ({ value: m, label: MODES[m] }))} />
         </div>
       )}
       {range && target != null && wanted != null && (
@@ -56,6 +69,18 @@ export function Climate({ device, now, mode, set }: { device: Device; now: numbe
             </div>
           )}
         </>
+      )}
+      {switches && report.fan && (
+        <div className="set">
+          <span>Ventilator</span>
+          <Choice<Fan | undefined> name="Ventilator" able={!busy} value={blows} pick={(fan) => { if (fan !== blows) void ask({ fan: fan! }); }} options={report.fan.can.map((f) => ({ value: f, label: fanName(f) }))} />
+        </div>
+      )}
+      {switches && report.purifies != null && (
+        <div className="line">
+          <div><span className="name">Luchtzuivering</span>{!on && <span>Werkt alleen als de airco aanstaat</span>}</div>
+          <Toggle name="Luchtzuivering" on={on && report.purifies} wish={cleans ?? null} able={!busy && on} tap={(purify) => void ask({ purify })} />
+        </div>
       )}
       {busy && <p role="status">{pending ? 'Verstuurd. WattF wacht op bevestiging, dat kan twee minuten duren' : 'Bezig met versturen'}.</p>}
       {wrong && <p role="alert">Niet gelukt. {wrong.reason}.</p>}

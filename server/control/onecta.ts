@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { complain } from '../complain.ts';
 import { rangeOf, targetIn, type Part, type Target } from '../adapters/onecta.ts';
 import { onectaSession, type OnectaOptions, type OnectaSession } from '../adapters/onecta-session.ts';
-import type { AircoMode, Command } from '../../shared/types.ts';
+import type { AircoMode, Command, Fan } from '../../shared/types.ts';
 import type { TokenStore } from '../tokens.ts';
 import type { CommandLog } from './log.ts';
 
@@ -10,17 +10,17 @@ import type { CommandLog } from './log.ts';
 const VALID = 45_000;
 /** Moments after sending at which WattF asks whether it worked. Daikin itself needs a while to hear from the device. */
 const CHECKS = [10_000, 35_000, 90_000];
-/** One command: a look before, the command itself, for an air conditioner sometimes heating or cooling first, and the checks. */
+/** One command: a look before, the command itself, for an air conditioner sometimes in two steps, and the checks. */
 const COST = 3 + CHECKS.length;
 /** During the weekly heating against legionella the water gets this warm, and warmer than it is set to. */
 const CLEANING = { from: 58, above: 3 };
 
-export type Wish = { on: boolean; /** Air conditioner only: what it has to do once it is on. */ mode?: AircoMode } | { target: number; /** Undoes what WattF itself changed, so it may be a temperature that nobody can choose here. */ back?: true };
+export type Wish = { on: boolean; /** Air conditioner only: what it has to do once it is on. */ mode?: AircoMode } | { fan: Fan } | { /** Air conditioner only: whether it cleans the air. */ purify: boolean } | { target: number; /** Undoes what WattF itself changed, so it may be a temperature that nobody can choose here. */ back?: true };
 
 interface Options { device: string; part: Part; gateway?: string; link: OnectaOptions; tokens: TokenStore; log: CommandLog; clock?: () => number; wait?: (ms: number) => Promise<void>; /** After every answer from Daikin that follows a command. */ looked?: () => Promise<void> }
 
 /**
- * Operates one Daikin device through the Onecta cloud: an air conditioner on (heating or cooling), off and its temperature, and of the heating
+ * Operates one Daikin device through the Onecta cloud: an air conditioner on (heating, cooling or only blowing), off, its temperature, its fan and its air cleaning, and of the heating
  * and the boiler only the temperature. Nothing here can turn off the heating or the hot water. Kept apart from the
  * adapter, so that reading can never change anything.
  */
@@ -60,7 +60,7 @@ export class OnectaControl {
 
   private async send(wish: Wish, by: Command['by']): Promise<{ command: Command; check: boolean }> {
     const { device, log, link } = this.options, at = this.now();
-    let command: Command = { id: randomUUID(), device, action: 'on' in wish ? (wish.on ? 'on' : 'off') : 'set', ...('target' in wish && { value: wish.target }), start: at, by, at, expires: at + VALID, status: 'requested' };
+    let command: Command = { id: randomUUID(), device, action: 'on' in wish ? (wish.on ? 'on' : 'off') : 'set', ...('target' in wish && { value: wish.target }), ...('on' in wish && wish.mode && { mode: wish.mode }), ...('fan' in wish && { fan: wish.fan }), ...('purify' in wish && { purify: wish.purify }), start: at, by, at, expires: at + VALID, status: 'requested' };
     const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return { command, check: false }; };
     const refuse = (reason: string) => update({ status: 'failed', reason });
     update({});
@@ -75,9 +75,11 @@ export class OnectaControl {
     const path = `${link.base}/v1/gateway-devices/${encodeURIComponent(target.gateway)}/management-points/${encodeURIComponent(target.point)}/characteristics`;
     // first heating or cooling, while it is still off: if that goes wrong, it never starts doing the opposite
     const steps: { to: string; body: object }[] = 'target' in wish ? [{ to: 'temperatureControl', body: { value: wish.target, path: target.set!.path } }]
+      : 'fan' in wish ? blow(target.fan!, wish.fan)
+      : 'purify' in wish ? [{ to: 'streamerMode', body: { value: wish.purify ? 'on' : 'off' } }]
       : [...(turns(target, wish) ? [{ to: 'operationMode', body: { value: wish.mode } }] : []), ...(target.on?.value !== wish.on ? [{ to: 'onOffMode', body: { value: wish.on ? 'on' : 'off' } }] : [])];
     for (const [i, { to, body }] of steps.entries()) {
-      const same = i ? 'De airco staat nog uit' : 'Er is niets veranderd';
+      const same = i ? ('on' in wish ? 'De airco staat nog uit' : 'De ventilator staat nu wel op een vaste stand') : 'Er is niets veranderd';
       let res: Response;
       try {
         const authorization = `Bearer ${await this.session.token()}`;
@@ -108,8 +110,15 @@ export class OnectaControl {
       if (part !== 'airco') return 'WattF zet de verwarming en het warme water nooit aan of uit';
       if (!target.on?.settable) return 'Daikin laat aan- en uitzetten nu niet toe';
       if (!turns(target, wish)) return null;
-      if (target.mode?.can.length && !target.mode.can.includes(wish.mode!)) return `Deze airco kan niet ${wish.mode === 'heating' ? 'verwarmen' : 'koelen'}`;
-      return target.mode?.settable ? null : 'Daikin laat wisselen tussen verwarmen en koelen nu niet toe';
+      if (target.mode?.can.length && !target.mode.can.includes(wish.mode!)) return `Deze airco kan niet ${DOES[wish.mode!]}`;
+      return target.mode?.settable ? null : 'Daikin laat een andere stand nu niet toe';
+    }
+    if ('fan' in wish || 'purify' in wish) {
+      if (part !== 'airco') return 'Dit kan alleen bij een airco';
+      if (!target.on?.value) return 'De airco staat uit';
+      if ('fan' in wish) return target.fan?.can.includes(wish.fan) ? null : 'Deze ventilatorstand kan nu niet';
+      if (!target.purifier) return 'Deze airco heeft geen luchtzuivering';
+      return target.purifier.settable ? null : 'Daikin laat luchtzuivering nu niet wijzigen';
     }
     const { set, water } = target;
     if (!set) return part === 'airco' ? 'De airco staat uit, of deze stand heeft geen temperatuur' : 'Er is nu geen temperatuur in te stellen';
@@ -135,7 +144,7 @@ export class OnectaControl {
       if (done) log.save({ ...command, status: 'confirmed' });
       if (done) return;
     }
-    const now = !last ? 'Daikin antwoordt niet meer' : !last.up ? 'Daikin heeft geen verbinding meer met het apparaat' : 'on' in wish ? (last.on?.value === wish.on ? 'Daikin meldt nog steeds de vorige stand' : `Daikin meldt nog steeds ${last.on?.value ? 'aan' : 'uit'}`) : last.set ? `Daikin meldt nog steeds ${String(last.set.value).replace('.', ',')} graden` : 'Daikin meldt geen temperatuur meer';
+    const now = !last ? 'Daikin antwoordt niet meer' : !last.up ? 'Daikin heeft geen verbinding meer met het apparaat' : 'on' in wish ? (last.on?.value === wish.on ? 'Daikin meldt nog steeds de vorige stand' : `Daikin meldt nog steeds ${last.on?.value ? 'aan' : 'uit'}`) : !('target' in wish) ? 'Daikin meldt nog steeds de vorige stand' : last.set ? `Daikin meldt nog steeds ${String(last.set.value).replace('.', ',')} graden` : 'Daikin meldt geen temperatuur meer';
     log.save({ ...command, status: 'failed', reason: `${now}. Kijk in de Onecta-app of het toch is aangekomen` });
   }
 
@@ -145,6 +154,12 @@ export class OnectaControl {
   private now() { return (this.options.clock ?? Date.now)(); }
 }
 
-/** Whether it has to go from cooling to heating, or the other way round. */
+const DOES: Record<AircoMode, string> = { heating: 'verwarmen', cooling: 'koelen', fanOnly: 'ventileren' };
+/** A level only counts once the fan does not choose for itself. */
+const blow = ({ now, path }: NonNullable<Target['fan']>, to: Fan) => [
+  ...(typeof to !== 'number' || typeof now !== 'number' ? [{ to: 'fanControl', body: { value: typeof to === 'number' ? 'fixed' : to, path: `${path}/currentMode` } }] : []),
+  ...(typeof to === 'number' ? [{ to: 'fanControl', body: { value: to, path: `${path}/modes/fixed` } }] : [])
+];
+/** Whether it has to do something else than now, such as heating instead of cooling. */
 const turns = (target: Target, wish: Wish) => 'on' in wish && wish.on && wish.mode != null && target.mode?.value !== wish.mode;
-const reached = (target: Target, wish: Wish) => ('on' in wish ? target.on?.value === wish.on && !turns(target, wish) : target.set?.value === wish.target);
+const reached = (target: Target, wish: Wish) => ('on' in wish ? target.on?.value === wish.on && !turns(target, wish) : 'fan' in wish ? target.fan?.now === wish.fan : 'purify' in wish ? target.purifier?.on === wish.purify : target.set?.value === wish.target);
