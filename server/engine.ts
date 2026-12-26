@@ -17,7 +17,7 @@ import { exampleBins } from './sim/bins.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
-import { recapOf } from '../shared/recap.ts';
+import { compareOf, recapOf, type Passed } from '../shared/recap.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
@@ -109,7 +109,7 @@ export class Engine {
   recogniser: Recogniser | null = null;
   /** What each device did, for looking back. Not in the imagined household. */
   usage: Usage | null = null;
-  private lookedBack: { key: string; recap: Recap | null } | null = null;
+  private lookedBack: { key: string; recap: Omit<Recap, 'compared'> | null; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined } | null = null;
   /** Heats the water once at a moment that someone chose. Not in the imagined household. */
   boost: BoostRunner | null = null;
   private boosts: { key: string; options: BoostOption[] } | null = null;
@@ -490,7 +490,7 @@ export class Engine {
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
       prices, past: this.past(now, prices, forecast), weather: here ? (rain ? rainNow(here, rain, now) : here) : null, outlook, rain, outside: weatherNotes(outlook, now, rain),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
-      saved: this.saved(now, devices), recap: this.recap(now, devices, prices, plan, loads),
+      saved: this.saved(now, devices), recap: this.recap(now, devices, prices, forecast, plan, loads),
       agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       // with sun to spare there is something better to say
@@ -607,9 +607,20 @@ export class Engine {
   }
 
   /** What yesterday cost and why. The calculation is done again every quarter of an hour, for the advice in it. */
-  private recap(now: number, devices: Device[], prices: PriceSlot[], plan: Plan, loads: Load[]): Recap | null {
+  private recap(now: number, devices: Device[], prices: PriceSlot[], forecast: Forecast, plan: Plan, loads: Load[]): Recap | null {
+    const { recap, yesterday, price } = this.lookBack(now, devices, prices, plan, loads), midnight = startOfDay(now), today: Passed[] = [];
+    if (!recap) return null;
+    // the imagined household has no meter, so today follows the expected use, as in `money`
+    if (this.demo) for (let at = midnight; at < now; at += QUARTER) {
+      const { use, sun } = forecast(at), part = Math.min(1, (now - at) / QUARTER) / 4, net = (use - sun) * part;
+      today.push({ start: at, imported: Math.max(0, net), exported: Math.max(0, -net), sun: sun * part, gap: false });
+    }
+    return { ...recap, compared: compareOf({ now, today: this.demo ? today : this.history?.quarters(localDate(now)) ?? [], yesterday, price: (at) => (at < midnight ? price(at) : slotAt(prices, at)) }) };
+  }
+
+  private lookBack(now: number, devices: Device[], prices: PriceSlot[], plan: Plan, loads: Load[]) {
     const settings = this.settings.current, key = JSON.stringify([Math.floor(now / QUARTER), this.demo?.day, this.market.length, plan.advice.length, settings]);
-    if (this.lookedBack?.key === key) return this.lookedBack.recap;
+    if (this.lookedBack?.key === key) return this.lookedBack;
     const from = startOfDay(now, -1), hours = new Map<number, PriceSlot>(), fixed = !findContract(settings.contract), day = this.example();
     if (!day) for (const s of this.market) if (s.known && s.end > from && s.start < startOfDay(now)) hours.set(s.start, applyContract(s, settings));
     const price = (at: number) => {
@@ -621,8 +632,7 @@ export class Engine {
     const past = this.demo ? imaginedYesterday(now, this.demo.day, devices)
       : { from, passed: this.history?.quarters(localDate(from)) ?? [], devices: this.usage?.of(from, devices, settings.roomNames) ?? [] };
     const recap = recapOf({ now, ...past, price, advice: plan.advice, loads });
-    this.lookedBack = { key, recap };
-    return recap;
+    return (this.lookedBack = { key, recap, yesterday: past.passed, price });
   }
 
   private saved(now: number, devices: Device[]): Saved | null {

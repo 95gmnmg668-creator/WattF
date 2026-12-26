@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { parseAirco, parseHome, parseTank } from '../server/adapters/onecta.ts';
 import { startWattf } from '../server/setup.ts';
 import { Usage } from '../server/usage.ts';
-import { recapOf, type DeviceDay, type Passed, type RecapInput } from '../shared/recap.ts';
+import { compareOf, recapOf, type DeviceDay, type Passed, type RecapInput } from '../shared/recap.ts';
 import type { Match } from '../shared/recognise.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import type { Device, Report } from '../shared/types.ts';
@@ -168,5 +168,55 @@ describe('the imagined household', () => {
     }
     app.engine.show(null, null);
     expect(app.engine.state().recap).toBeNull();
+  });
+});
+
+describe('today next to yesterday', () => {
+  const day = (from: number, count: number, patch: (i: number) => Partial<Passed> = () => ({})) => Array.from({ length: count }, (_, i): Passed => ({ start: from + i * QUARTER, imported: 0.25, exported: 0, sun: null, gap: false, ...patch(i) }));
+  const price = (at: number) => ({ start: Math.floor(at / HOUR) * HOUR, end: Math.floor(at / HOUR) * HOUR + HOUR, market: 0, buy: at < NEXT ? 0.4 : 0.2, sell: 0.05, known: true });
+  const at = NEXT + 14 * HOUR + 5 * MINUTE;
+  const look = (patch: Partial<Parameters<typeof compareOf>[0]> = {}) => compareOf({ now: at, today: [...day(NEXT, 56), { start: NEXT + 14 * HOUR, imported: 0.1, exported: 0, sun: null, gap: false }], yesterday: day(MIDNIGHT, 96), price, ...patch });
+  const seen = (r: ReturnType<typeof look>) => { if (!r || r === 'missed') throw new Error(String(r)); return r; };
+
+  it('stops yesterday at the same time on the clock', () => {
+    const r = seen(look());
+    expect(r.yesterday.kwh).toBeCloseTo(14 + 1 / 12);
+    expect(r.yesterday.cost).toBeCloseTo((14 + 1 / 12) * 0.4);
+    expect(r.today).toMatchObject({ kwh: expect.closeTo(14.1), cost: expect.closeTo(2.82) });
+    expect(r).toMatchObject({ home: false, fedBack: false, measured: true, text: 'Ongeveer evenveel van het net gehaald als gisteren, maar goedkoper.' });
+  });
+  it('goes by the clock on a day of 23 hours', () => {
+    const now = Date.UTC(2027, 2, 28, 12), before = startOfDay(now, -1); // 14:00 in summer time, the night lost an hour
+    const r = seen(look({ now, today: day(startOfDay(now), 52), yesterday: day(before, 96) }));
+    expect(r.today.kwh).toBeCloseTo(13);
+    expect(r.yesterday.kwh).toBeCloseTo(14);
+  });
+  it('says so when more use cost less', () => {
+    expect(seen(look({ today: day(NEXT, 57, () => ({ imported: 0.35 })) })).text).toBe('Meer van het net gehaald dan gisteren, maar wel goedkoper.');
+    expect(seen(look({ today: day(NEXT, 57, () => ({ imported: 0.1 })) })).text).toBe('Minder van het net gehaald dan gisteren.');
+  });
+  it('speaks of use only when it can read the panels', () => {
+    const sunny = (i: number) => ({ imported: 0, exported: 0.1, sun: i < 200 ? 0.3 : 0 }), both = { today: day(NEXT, 57, sunny), yesterday: day(MIDNIGHT, 96, sunny) };
+    const r = seen(look(both));
+    expect(r).toMatchObject({ home: true, fedBack: true, text: 'Ongeveer evenveel verbruikt als gisteren.' });
+    expect(r.yesterday.kwh).toBeCloseTo((14 + 1 / 12) * 0.8);
+    expect(r.today.cost).toBeLessThan(0);
+    expect(seen(look({ ...both, yesterday: day(MIDNIGHT, 96) })).home).toBe(false);
+  });
+  it('does not compare when a moment that matters was missed', () => {
+    expect(look({ today: day(NEXT, 40) })).toBe('missed');
+    expect(look({ yesterday: day(MIDNIGHT, 96).slice(1) })).toBe('missed');
+    // energy from before midnight may have landed in today, and the other way around
+    expect(look({ today: day(NEXT, 57, (i) => ({ gap: i < 3 })) })).toBe('missed');
+    expect(look({ yesterday: day(MIDNIGHT, 96, (i) => ({ gap: i === 56 })) })).toBe('missed');
+    // what happened later yesterday does not matter
+    expect(seen(look({ yesterday: day(MIDNIGHT, 60) })).measured).toBe(true);
+  });
+  it('keeps the kWh after an interruption, and calls the euros an estimate', () => {
+    expect(seen(look({ today: day(NEXT, 57, (i) => ({ gap: i > 2 && i < 20 })) }))).toMatchObject({ measured: false, today: { kwh: 14.25 } });
+  });
+  it('waits until there is something to compare, and for the first reading of a quarter', () => {
+    expect(look({ now: NEXT + 5 * HOUR })).toBeNull();
+    expect(seen(look({ today: day(NEXT, 56) })).today.kwh).toBeCloseTo(14);
   });
 });

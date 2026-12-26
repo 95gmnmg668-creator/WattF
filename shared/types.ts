@@ -430,8 +430,24 @@ export interface Saved { today: number; month: number; since: number }
 /** One line of what a day cost. `cost` is an estimate, or what the maker of the device tells, times the price. */
 export interface RecapRow { id: string; name: string; /** Times it ran, hours it was on, or the energy. */ how: string; cost: number; /** What the title is about. */ top: boolean }
 
+/** Today so far next to yesterday up to the same time on the clock. */
+export interface Compared {
+  /** Euros for what passed the meter, and kWh. */
+  today: { cost: number; kwh: number };
+  yesterday: { cost: number; kwh: number };
+  /** true when the kWh are what the house used, false when they are only what came from the grid. */
+  home: boolean;
+  /** What went back to the grid is taken off the euros. */
+  fedBack: boolean;
+  /** false when the moments of use are partly a guess, and with them the euros. */
+  measured: boolean;
+  text: string;
+}
+
 /** A look back at yesterday. */
 export interface Recap {
+  /** 'missed' when the meter was not read at a moment that matters, null when it is too early to tell. */
+  compared: Compared | 'missed' | null;
   /** YYYY-MM-DD */
   date: string;
   /** Euros for everything that passed the meter; negative when it brought in money. */

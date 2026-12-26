@@ -201,6 +201,14 @@ Op het scherm Nu staat wat je stroom gisteren kostte. Tik erop voor een terugbli
 | Verwarming, boiler en airco | Zoals Daikin het zelf meldt, bij een warmtepomp in hele kWh per twee uur. Niet elk model doet dat. Zonder melding vallen ze onder Overig |
 | Overig | Wat overblijft, zoals een pc of koelkast. Heb je zonnepanelen die WattF niet kan lezen, dan gaat de zon hiervan af |
 
+Vanaf 6:00 staat vandaag erbij: wat je tot nu toe kwijt bent, naast gisteren tot dezelfde tijd. De bladzijde laat ook de kWh zien.
+
+- Kan WattF je zonnepanelen niet lezen, dan telt het alleen wat er van het net komt. Wat je zelf opwekt en meteen gebruikt, ziet de meter niet.
+- Wat je teruglevert gaat van het bedrag af.
+- Las WattF rond middernacht of rond deze tijd gisteren niet, dan vergelijkt het niet. Je leest dan op de bladzijde waarom.
+
+Verder:
+
 - De regel staat er pas als de meter en de prijzen de hele dag dekken. Per apparaat begint het bij de eerste hele dag na het bijwerken.
 - Een vergelijking met een normale dag zit er nog niet in.
 - Dit is met nagebootste apparaten getest. Of jouw Daikin zijn verbruik meldt, is nog niet bekend.

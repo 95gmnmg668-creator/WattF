@@ -47,6 +47,7 @@ export function list(names: string[]): string {
 }
 
 export const watts = (w: number) => Math.abs(w) >= 1000 ? `${(w / 1000).toFixed(1).replace('.', ',')} kW` : `${Math.round(w)} W`;
+export const energy = (kwh: number) => `${kwh.toFixed(kwh < 9.95 ? 1 : 0).replace('.', ',').replace(',0', '')} kWh`;
 export const degrees = (c: number) => `${c.toFixed(1).replace('.', ',').replace(',0', '')} °C`;
 
 const short = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, day: 'numeric', month: 'short' });
