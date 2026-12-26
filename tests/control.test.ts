@@ -71,6 +71,18 @@ describe('starting the dishwasher', () => {
     await press(); await look(); await look();
     expect(m.writes[0]!.body).toMatchObject({ data: { options: [{ key: 'Dishcare.Dishwasher.Option.ExtraDry', value: true }, { value: 172 * 60 }] } });
   });
+  it('starts nothing by itself when someone chooses something else at the very last moment', async () => {
+    const { m, look, press, last } = await setUp();
+    await press(); await look();
+    // the last question about the state comes right before the start
+    m.asked = [];
+    let states = 0;
+    vi.spyOn(m.asked, 'push').mockImplementation((path) => { if (path.endsWith('/status') && ++states === 2) m.extras = ['Dishcare.Dishwasher.Option.HalfLoad']; return 0; });
+    await look();
+    expect(states).toBe(2);
+    expect(m.writes).toEqual([]);
+    expect(last()).toMatchObject({ by: 'rule', status: 'failed', reason: expect.stringContaining('ander programma') });
+  });
   it('uses the time that the program itself takes', async () => {
     const asked: number[] = [], { look, press } = await setUp((h) => { asked.push(h); return at(13); });
     await press(); await look(); await look();
@@ -175,7 +187,7 @@ describe('the start button on the screen', () => {
   });
   it('takes back a start that still waits', async () => {
     const { m, b, finished, last } = await button();
-    m.state = 'DelayedStart';
+    Object.assign(m, { state: 'DelayedStart', delay: 3600 });
     await b.stop(false);
     await finished;
     expect(m.state).toBe('Ready');
@@ -199,6 +211,23 @@ describe('the start button on the screen', () => {
     expect(m.writes).toHaveLength(1);
     expect(last()).toMatchObject({ status: 'failed', reason: expect.stringContaining(reason) });
     expect(stopped()).toBe(onStop === 'ignore' ? 1 : 0);
+  });
+  it('does not take back a start that is about to begin', async () => {
+    const { m, b, last } = await button();
+    Object.assign(m, { state: 'DelayedStart', delay: 90 });
+    await expect(b.stop(false)).rejects.toThrow('begint zo');
+    expect([m.writes, last()]).toEqual([[], null]);
+  });
+  it('starts nothing when someone chooses another program at the very last moment', async () => {
+    const { m, b, look, finished, last } = await button();
+    const { program } = await look();
+    m.asked = [];
+    const status = vi.spyOn(m.asked, 'push').mockImplementation((path) => { if (path.endsWith('/status')) m.program = 'Dishcare.Dishwasher.Program.Kurz60'; return 0; });
+    await b.start(program, null);
+    await finished;
+    status.mockRestore();
+    expect(m.writes).toEqual([]);
+    expect(last()).toMatchObject({ status: 'failed', reason: expect.stringContaining('ander programma') });
   });
   it.each(['', 'IetsNieuws', 'Error', 'ActionRequired'])('does not call it stopped when the machine says "%s"', async (state) => {
     const { m, b, finished, last } = await button();

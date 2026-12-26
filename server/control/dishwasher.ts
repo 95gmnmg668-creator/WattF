@@ -18,15 +18,19 @@ const CHECKS = [5_000, 15_000, 40_000];
 /** Pumping the water out takes about a minute. */
 const STOP_CHECKS = [5_000, 15_000, 40_000, 60_000];
 
+/** What is on the machine: a program with its extras. */
+export const stateOf = (c: Awaited<ReturnType<Dishwasher['selected']>>) => (c ? [c.key, [...c.extras].sort()] : null);
+export const OTHER = 'Er staat nu een ander programma op de vaatwasser.';
+
 /** When to start a run of this many hours. null while WattF does not know, for example without prices or at night. */
 export type Moment = (hours: number) => number | null;
 
 const newCommand = (device: string, start: number, at: number, by: Command['by']): Command => ({ id: randomUUID(), device, action: 'start', start, by, at, expires: at + VALID, status: 'requested' });
 
-interface Way { device: string; machine: Dishwasher; log: CommandLog; now: () => number; wait?: (ms: number) => Promise<void>; /** Called when nothing more is sent and only the outcome is still unknown. */ sent?: (command: Command) => void }
+interface Way { /** The last question before a start: why it must not go on after all, or null. */ still?: () => Promise<string | null>; device: string; machine: Dishwasher; log: CommandLog; now: () => number; wait?: (ms: number) => Promise<void>; /** Called when nothing more is sent and only the outcome is still unknown. */ sent?: (command: Command) => void }
 
 /** Sends one start and finds out whether it worked. Never repeats: a start that got lost may still have arrived. */
-export async function startOnce({ device, machine, log, now, wait, sent }: Way, program: Chosen, start: number, by: Command['by']): Promise<Command> {
+export async function startOnce({ device, machine, log, now, wait, sent, still }: Way, program: Chosen, start: number, by: Command['by']): Promise<Command> {
   let command = newCommand(device, start, now(), by);
   const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return command; };
   update({});
@@ -34,6 +38,9 @@ export async function startOnce({ device, machine, log, now, wait, sent }: Way, 
   try {
     const obstacle = await machine.obstacle();
     if (obstacle) return update({ status: 'failed', reason: obstacle });
+    // last of all: the machine itself refuses a start that it cannot do, but not one with another program
+    const changed = await still?.();
+    if (changed) return update({ status: 'failed', reason: changed });
     if (now() > command.expires) return update({ status: 'expired', reason: 'Het duurde te lang.' });
     const seconds = Math.max(0, start - now()) / 1000;
     delay = Math.min(program.longest, Math.round(seconds / program.step) * program.step);
@@ -121,12 +128,13 @@ export class DishwasherStarter {
     const possible = start - program.longest * 1000;
     if (possible > this.now()) { this.again = Math.min(this.again, possible); return; }
     this.pressed = 'used';
-    await this.send(program, start, 'rule');
+    const before = JSON.stringify(stateOf({ ...program, extras: program.set ?? program.extras }));
+    await this.send(program, start, 'rule', async () => (JSON.stringify(stateOf(await machine.selected())) === before ? null : `${OTHER} WattF heeft niets gestart.`));
   }
 
-  private send(program: Chosen, start: number, by: Command['by']): Promise<Command> {
+  private send(program: Chosen, start: number, by: Command['by'], still: Way['still']): Promise<Command> {
     const { device, machine, log, wait } = this.options;
-    return startOnce({ device, machine, log, wait, now: () => this.now() }, program, start, by);
+    return startOnce({ device, machine, log, wait, still, now: () => this.now() }, program, start, by);
   }
 
   private now() { return (this.options.clock ?? Date.now)(); }

@@ -2,7 +2,7 @@ import { localHour } from '../../shared/time.ts';
 import type { Command, StartLook, StartProgram } from '../../shared/types.ts';
 import { HttpError } from '../adapters/homeconnect-session.ts';
 import { last, programName } from '../adapters/homeconnect.ts';
-import { startOnce, stopOnce, LONG_RUN } from './dishwasher.ts';
+import { startOnce, stateOf, stopOnce, LONG_RUN, OTHER } from './dishwasher.ts';
 import type { Chosen, Dishwasher, Offer } from './homeconnect.ts';
 import type { CommandLog } from './log.ts';
 
@@ -11,6 +11,8 @@ const EXTRAS: Record<string, string> = {
 };
 /** Closer than this a later start is not worth choosing. */
 const SOON = 5 * 60_000;
+/** A waiting start this close may begin while the order to take it back is under way, and that would stop the program. */
+const CLOSE = 2 * 60_000;
 
 /** A cheaper moment for a run of this many hours, if there is one. */
 export type Cheaper = (hours: number) => { at: number; gain: number } | null;
@@ -26,7 +28,6 @@ const isAuto = (key: string) => /^Auto\d$/.test(last(key));
 const isNight = (ms: number) => localHour(ms) >= 23 || localHour(ms) < 7;
 
 type OnMachine = Awaited<ReturnType<Dishwasher['selected']>>;
-const stateOf = (c: OnMachine) => (c ? [c.key, [...c.extras].sort()] : null);
 /** Belongs to one program with its extras, and to what was on the machine when someone looked. */
 const idOf = (c: Chosen, machine: OnMachine) => JSON.stringify([c.key, [...c.extras].sort(), stateOf(machine)]);
 
@@ -100,11 +101,12 @@ export class StartButton {
     try {
       const c = this.shown.get(program);
       if (!c) throw new NotNow('Kijk het nog even na, dan kan hij starten.');
-      if (idOf(c, await machine.selected()) !== program) throw new NotNow('Er staat nu een ander programma op de vaatwasser. Kijk het nog even na.');
+      const still = async () => (idOf(c, await machine.selected()) === program ? null : `${OTHER} Kijk het nog even na.`), changed = await still();
+      if (changed) throw new NotNow(changed);
       const now = this.now();
       if (at != null && (at <= now || at - now > c.longest * 1000)) throw new NotNow('Dat moment kan niet meer. Kijk het nog even na.');
       return await new Promise<Command>((resolve, reject) => {
-        startOnce({ device, machine, log, now: () => this.now(), wait, sent: resolve }, c, at ?? now, 'person').then(resolve, reject).finally(() => { this.busy = false; done?.(); });
+        startOnce({ device, machine, log, now: () => this.now(), wait, still, sent: resolve }, c, at ?? now, 'person').then(resolve, reject).finally(() => { this.busy = false; done?.(); });
       });
     } catch (e) {
       this.busy = false;
@@ -121,12 +123,15 @@ export class StartButton {
     this.busy = true;
     const { device, machine, log, wait, done, stopped } = this.options;
     try {
+      // first when it begins, so that what it does now is the last thing asked before sending
+      const left = washing ? null : await machine.left(), begins = left == null ? null : this.now() + left * 1000;
       const { what, obstacle } = await machine.going();
       if (what === 'stopping') throw new NotNow('De vaatwasser is al aan het stoppen.');
       if (what === 'unknown') throw new NotNow('De vaatwasser zegt niet of hij bezig is. Kijk even op de machine.');
       if (!what) throw new NotNow('De vaatwasser is niet meer bezig.');
       if ((what === 'washing') !== washing) throw new NotNow(washing ? 'Het programma loopt nog niet. Kijk het nog even na.' : 'Het programma is net begonnen. Kijk het nog even na.');
       if (obstacle) throw new NotNow(obstacle);
+      if (begins != null && begins - this.now() < CLOSE) throw new NotNow('De vaatwasser begint zo. Wacht tot hij loopt, dan kun je hem stoppen.');
       return await new Promise<Command>((resolve, reject) => {
         stopOnce({ device, machine, log, now: () => this.now(), wait, sent: (c) => { stopped?.(); resolve(c); } }, washing)
           .then((c) => { if (c.status === 'confirmed') stopped?.(); resolve(c); }, reject).finally(() => { this.busy = false; done?.(); });
