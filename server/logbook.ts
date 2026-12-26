@@ -20,7 +20,7 @@ const UNASKED = 20 * MINUTE;
 const entry = z.object({
   at: z.number(),
   what: z.enum(['start', 'stop', 'crash', 'slept', 'hiccup', 'lost', 'back', 'command', 'error', 'full']),
-  /** A kind of device with a number, 'prices', 'weather', 'screen' or 'wattf'. Never a name. */
+  /** A kind of device with a number, 'prices', 'weather', 'rain', 'screen' or 'wattf'. Never a name. */
   about: z.string(),
   text: z.string().optional(),
   minutes: z.number().optional(),
@@ -188,7 +188,7 @@ export class Logbook {
   }
 
   private end() { this.flush(); this.closed = true; clearInterval(this.timer); }
-  of(id: string) { return this.about.get(id) ?? (id === 'prices' || id === 'weather' ? id : 'other'); }
+  of(id: string) { return this.about.get(id) ?? (id === 'prices' || id === 'weather' || id === 'rain' ? id : 'other'); }
 
   /** The first time at once. After that only how often, once an hour. */
   private repeated(e: Entry) {

@@ -54,6 +54,21 @@ export function codeOf(atStart: number, atEnd: number | null | undefined): numbe
   return falls(atStart) ? 3 : atStart;
 }
 
+const thunderSchema = z.object({ hourly: z.object({ time: z.array(z.number()), weather_code: numbers }) });
+
+/**
+ * The hours with thunder, by the German model ICON through Open-Meteo.com, CC BY 4.0. The model of the KNMI that the
+ * rest of the weather comes from never gives thunder.
+ */
+export async function fetchThunder(place: Place): Promise<number[]> {
+  const query = new URLSearchParams({ latitude: String(place.lat), longitude: String(place.lon), hourly: 'weather_code', models: 'icon_seamless', forecast_days: '3', timeformat: 'unixtime', timezone: 'UTC' });
+  const { hourly } = thunderSchema.parse(await getJson(`https://api.open-meteo.com/v1/forecast?${query}`));
+  return thunderFrom(hourly.time, hourly.weather_code);
+}
+
+/** Like rain, thunder is given at the end of its hour. */
+export const thunderFrom = (time: number[], codes: (number | null)[]): number[] => time.flatMap((t, i) => ((codes[i + 1] ?? 0) >= 95 ? [t * 1000] : []));
+
 /** Weather by Open-Meteo.com, CC BY 4.0. Includes past days, used to estimate prices. */
 export async function fetchWeather(place: Place): Promise<WeatherHour[]> {
   const query = new URLSearchParams({

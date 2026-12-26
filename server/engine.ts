@@ -8,6 +8,7 @@ import { boostOptions, boostQuestion, RAISE } from '../shared/boost.ts';
 import { showerTip } from '../shared/shower.ts';
 import { isOutsideRoom } from '../shared/lights.ts';
 import { weatherNotes } from '../shared/outside.ts';
+import { rainNow, STEP } from '../shared/rain.ts';
 import { remarkOf } from '../shared/remarks.ts';
 import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
@@ -15,7 +16,7 @@ import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { exampleBins } from './sim/bins.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
+import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
 import { recapOf } from '../shared/recap.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
@@ -55,10 +56,13 @@ const LAMP_WATTS = 36;
 const OVER = 12 * HOUR;
 /** The imagined household loads its dishwasher after dinner and waits for the tip on two days out of three. */
 const AFTER_DINNER = 18, EARLIER_DAYS = ['gewoon', 'zon', 'regen', 'gewoon', 'mist', 'gewoon', 'zon'];
+/** How often to ask for the rain per five minutes, and how long an answer holds. */
+const RAIN_EVERY = 5 * 60_000, RAIN_LASTS = 20 * 60_000;
 /** Hours that stay visible after they have passed. */
 const LOOK_BACK = 3;
 
-export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: Place): Promise<WeatherHour[]> }
+type Source = 'prices' | 'weather' | 'rain';
+export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: Place): Promise<WeatherHour[]>; /** The hours with thunder. */ thunder?(place: Place): Promise<number[]>; /** Rain per five minutes. */ rain?(place: Place, now: number): Promise<RainStep[]> }
 
 export class Engine {
   readonly demo: { day: string | null; hour: number | null } | null;
@@ -69,12 +73,14 @@ export class Engine {
   private history: History | null;
   private market: MarketSlot[] = [];
   private weather: WeatherHour[] = [];
-  private status: Record<'prices' | 'weather', SourceStatus> = {
+  private status: Record<Source, SourceStatus> = {
     prices: { id: 'prices', name: 'Stroomprijzen', ok: false, at: null, detail: 'Nog niet opgehaald' },
-    weather: { id: 'weather', name: 'Weer', ok: false, at: null, detail: 'Nog niet opgehaald' }
+    weather: { id: 'weather', name: 'Weer', ok: false, at: null, detail: 'Nog niet opgehaald' },
+    rain: { id: 'rain', name: 'Regen per 5 minuten', ok: false, at: null, detail: 'Nog niet opgehaald' }
   };
   private timer: NodeJS.Timeout | undefined;
-  private tried = { prices: 0, weather: 0 };
+  private tried = { prices: 0, weather: 0, rain: 0 };
+  private rain: RainStep[] = [];
   /** The last run of the washing machine. `end` is an estimate unless `sure`. */
   private washed: { since: number; end: number; sure: boolean } | null = null;
   /** The town the last weather was asked for. */
@@ -171,9 +177,11 @@ export class Engine {
   async refresh() {
     const now = this.clock();
     const complete = this.market.some((s) => s.known && s.start >= startOfDay(now, 1) + 12 * HOUR), waiting = localHour(now) >= 12.9 && !complete;
-    const due = (id: 'prices' | 'weather', minutes: number) => now - this.tried[id] >= (this.status[id].ok ? minutes : 2) * 60_000;
+    const due = (id: Source, minutes: number) => now - this.tried[id] >= (this.status[id].ok ? minutes : 2) * 60_000;
     const town = this.settings.current.place, moved = town !== this.weatherFrom;
     this.weatherFrom = town;
+    // the rain of another town says nothing here
+    if (moved) this.rain = [];
     await Promise.all([
       due('prices', waiting ? 10 : 60) && this.update('prices', now, async () => {
         const result = await this.sources.market(startOfDay(now, -14), startOfDay(now, 2));
@@ -182,15 +190,25 @@ export class Engine {
         return `${result.used.join(', ')}${result.checked ? `. ${result.checked} uur vergeleken met ANWB, ${result.differs || 'geen'} afwijkend` : ''}`;
       }),
       (moved || due('weather', 60)) && this.update('weather', now, async () => {
-        const weather = await this.sources.weather(this.place);
+        const place = this.place, [hours, thunder] = await Promise.all([
+          this.sources.weather(place),
+          // without it the rest of the weather still holds
+          this.sources.thunder?.(place).catch((e: unknown) => { console.warn(`Onweer: ${e instanceof Error ? e.message : String(e)}`); return null; })
+        ]);
+        const struck = new Set(thunder), weather = hours.map((w) => (struck.has(w.start) ? { ...w, code: 95 } : w));
         // someone may have picked another town in the meantime
         if (town === this.weatherFrom) this.weather = weather;
-        return 'Open-Meteo';
+        return thunder === null ? 'Open-Meteo. Onweer is nu niet op te halen' : 'Open-Meteo';
+      }),
+      this.sources.rain && (moved || now - this.tried.rain >= RAIN_EVERY) && this.update('rain', now, async () => {
+        const rain = await this.sources.rain!(this.place, now);
+        if (town === this.weatherFrom) this.rain = rain;
+        return 'Buienradar.nl';
       })
     ]);
   }
 
-  private async update(id: 'prices' | 'weather', now: number, work: () => Promise<string>) {
+  private async update(id: Source, now: number, work: () => Promise<string>) {
     this.tried[id] = now;
     try {
       const detail = await work();
@@ -365,6 +383,12 @@ export class Engine {
     return exampleMidnight() + ((start + this.clock() - this.shownAt) % (24 * HOUR));
   }
 
+  /** Rain from now on. null on an example day, and when it was fetched too long ago to trust. */
+  private rainAhead(now: number): RainStep[] | null {
+    const { at } = this.status.rain, ahead = this.rain.filter((s) => s.start + STEP > now);
+    return this.example() || at == null || now - at > RAIN_LASTS || ahead.length < 6 ? null : ahead;
+  }
+
   private skyAt(ms: number): WeatherHour | undefined { return this.weatherNow().find((w) => ms >= w.start && ms < w.start + HOUR); }
 
   private weatherNow(): WeatherHour[] {
@@ -460,11 +484,11 @@ export class Engine {
       // without a price nobody knows, and at night it only starts for someone who wants that
       return !advice.length || (!settings.dishwasherNight && (hour < 7 || hour >= 23)) ? null : now;
     };
-    const outlook = this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR);
+    const here = this.skyAt(now), rain = this.rainAhead(now), outlook = this.weatherNow().filter((w) => w.start > now - HOUR && w.start < now + 24 * HOUR);
     return {
       now, demo: this.demo, settings,
       contract: { id: settings.contract, name: contract?.name ?? 'Vast tarief', dynamic: !!contract, markup: contract?.markup(year) ?? 0, tax: energyTax(year), netting: isNetting(year) },
-      prices, past: this.past(now, prices, forecast), weather: this.skyAt(now) ?? null, outlook, outside: weatherNotes(outlook, now),
+      prices, past: this.past(now, prices, forecast), weather: here ? (rain ? rainNow(here, rain, now) : here) : null, outlook, rain, outside: weatherNotes(outlook, now, rain),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices), recap: this.recap(now, devices, prices, plan, loads),
       agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
@@ -476,7 +500,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: Object.values(this.status), version: this.version(), backup: this.backup && { at: this.backup.at }, logbook: !!this.logbook
+      sources: Object.values(this.status).filter((s) => s.id !== 'rain' || this.sources.rain), version: this.version(), backup: this.backup && { at: this.backup.at }, logbook: !!this.logbook
     };
   }
 

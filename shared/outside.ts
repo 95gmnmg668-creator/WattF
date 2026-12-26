@@ -1,6 +1,7 @@
 import { moment } from './format.ts';
 import { HOUR } from './time.ts';
-import type { WeatherHour } from './types.ts';
+import { showerNote, withoutRain } from './rain.ts';
+import type { RainStep, WeatherHour } from './types.ts';
 
 export type Outside = 'ice' | 'thunder' | 'wind' | 'snow' | 'fog' | 'rain' | 'drizzle';
 /** Something to know before going outside. From a forecast, so never an official warning. */
@@ -50,9 +51,13 @@ function when(hours: WeatherHour[], is: (w: WeatherHour) => boolean, now: number
   return { start, hours: spell, text: start > now ? moment(start, now).replace(/(?=\d\d:)/, 'vanaf ') : end < 0 ? 'de komende uren' : `tot ${moment(hours[end]!.start, now)}` };
 }
 
-/** What matters most first, two at most: bad weather in the next 24 hours, and rain or fog in the next 12. */
-export function weatherNotes(outlook: WeatherHour[], now: number): WeatherNote[] {
-  const hours = outlook.filter((w) => w.start + HOUR > now), near = hours.filter((w) => w.start < now + 12 * HOUR);
+/**
+ * What matters most first, two at most: bad weather in the next 24 hours, and rain or fog in the next 12.
+ * Rain per five minutes, when known, is more precise than the hours.
+ */
+export function weatherNotes(outlook: WeatherHour[], now: number, steps: RainStep[] | null = null): WeatherNote[] {
+  const all = outlook.filter((w) => w.start + HOUR > now), hours = steps ? withoutRain(all, steps) : all, shower = steps && showerNote(steps, all, now);
+  const near = hours.filter((w) => w.start < now + 12 * HOUR);
   const bad = SEVERE.flatMap((s) => { const w = when(hours, s.is, now); return w ? [{ ...s, ...w }] : []; });
   const first = bad.find((b) => b.start < now + 12 * HOUR) ?? bad[0];
   const rain = when(near, (w) => rainOf(w) != null, now), fog = when(near, ({ code }) => code === 45 || code === 48, now);
@@ -62,6 +67,10 @@ export function weatherNotes(outlook: WeatherHour[], now: number): WeatherNote[]
   ].sort((a, b) => a.start - b.start)
     // says nothing new next to weather that brings it along
     .find((u) => !first || (u.kind === 'fog' ? first.kind !== 'fog' : first.kind === 'wind' || first.kind === 'fog' || u.start < first.start - 2 * HOUR));
+  if (shower && (!first || first.start > now + 2 * HOUR || !['snow', 'rain', 'ice'].includes(first.kind))) {
+    const bad = first && { kind: first.kind, severe: true, text: `${first.name} ${first.start > now ? 'verwacht ' : ''}${first.text}` };
+    return [...(bad ? [bad] : []), shower];
+  }
   const name = { rain: 'Regen', drizzle: 'Motregen', fog: 'Mist' };
   return [
     ...(first ? [{ kind: first.kind, severe: true, text: `${first.name} ${first.start > now ? 'verwacht ' : ''}${first.text}` }] : []),
