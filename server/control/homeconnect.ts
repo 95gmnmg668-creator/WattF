@@ -5,6 +5,8 @@ import type { TokenStore } from '../tokens.ts';
 
 /** Reading and sending take a moment, and the machine counts down meanwhile. */
 const MARGIN = 180;
+/** Only these say that nothing is going on. An error, an empty or a new state says nothing. */
+const IDLE = ['Ready', 'Inactive', 'Finished'];
 const START = 'BSH.Common.Option.StartInRelative';
 const TYPE = 'application/vnd.bsh.sdk.v1+json';
 const selected = z.object({ data: z.object({ key: z.string(), options: z.array(z.object({ key: z.string(), value: z.unknown() })).default([]) }) });
@@ -28,7 +30,8 @@ export interface Chosen {
 /** A program that the machine offers, with the extra options that it takes. */
 export interface Offer { key: string; longest: number; step: number; possible: string[] }
 
-export type Going = 'washing' | 'waiting' | 'stopping' | null;
+/** null only when the machine clearly says that nothing is going on. */
+export type Going = 'washing' | 'waiting' | 'stopping' | 'unknown' | null;
 
 /** Bosch refused, so nothing has changed. Any other error leaves it unknown whether the start arrived. */
 export class Refused extends Error {}
@@ -43,7 +46,7 @@ export interface Dishwasher {
   /** Every program that can be started from a distance. */
   offers(): Promise<Offer[]>;
   start(program: Chosen, delay: number): Promise<void>;
-  /** What there is to stop: a program that runs, a start that still waits, or nothing. Always a fresh answer, with the reason when it cannot be stopped from here. */
+  /** What there is to stop: a program that runs, a start that still waits, nothing, or unknown. Always a fresh answer, with the reason when it cannot be stopped from here. */
   going(): Promise<{ what: Going; obstacle: string | null }>;
   /** Ends the program, or takes back a start that still waits. The machine pumps the water out by itself. */
   stop(): Promise<void>;
@@ -122,7 +125,7 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
     },
     async going() {
       const now = await values(), state = now.get('OperationState');
-      return { what: state === 'Run' || state === 'Pause' ? 'washing' : state === 'DelayedStart' ? 'waiting' : state === 'Aborting' ? 'stopping' : null, obstacle: busy(now) };
+      return { what: state === 'Run' || state === 'Pause' ? 'washing' : state === 'DelayedStart' ? 'waiting' : state === 'Aborting' ? 'stopping' : IDLE.includes(state ?? '') ? null : 'unknown', obstacle: busy(now) };
     },
     async stop() {
       const res = await send('DELETE');

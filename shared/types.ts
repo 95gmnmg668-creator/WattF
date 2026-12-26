@@ -217,6 +217,8 @@ export interface Command {
   status: CommandStatus;
   /** Why it failed, in words for a person. */
   reason?: string;
+  /** Not sent, because just before that someone had chosen something else, or operating was no longer allowed. */
+  kept?: 'changed' | 'off';
 }
 
 export interface PriceSlot {

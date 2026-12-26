@@ -52,6 +52,17 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.getByRole('button', { name: 'Later', exact: true }).click();
       await expect(page.getByText('naar schatting')).toBeVisible();
       await shot('kiezen');
+      // the hour passes while someone looks at it: that never becomes beginning now
+      const before = clock;
+      clock += 2 * HOUR;
+      await expect(page.getByRole('button', { name: 'Extra verwarmen' })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('button', { name: 'Begin nu' })).toHaveCount(0);
+      clock = before;
+      await page.getByRole('button', { name: 'Extra verwarmen' }).click();
+      await page.getByRole('button', { name: 'Eerder', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Begin nu' })).toBeVisible();
+      await page.getByRole('button', { name: 'Later', exact: true }).click();
+      await page.getByRole('button', { name: 'Later', exact: true }).click();
       await page.getByRole('button', { name: 'Plan in' }).click();
       const { at } = await expect.poll(() => engine.state().boost?.current).toBeTruthy().then(() => engine.state().boost!.current!);
       await expect(page.getByRole('button', { name: 'Zeg af' })).toBeVisible();
@@ -66,6 +77,15 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('bezig');
       await page.getByRole('button', { name: 'Stop', exact: true }).click();
       await expect(page.getByText('Gaat terug naar 50 °C')).toBeVisible();
+      // turned off right then: nothing is sent, and the screen says that the boiler is still warmer
+      engine.settings.update({ operateDaikin: false });
+      await expect(page.getByRole('alert')).toContainText('De boiler staat nog op 55 °C.', { timeout: 10_000 });
+      await go('Nu');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('De boiler staat nog op 55 °C.');
+      await shot('nog-warm');
+      engine.settings.update({ operateDaikin: true });
+      await go('Apparaten');
+      if (name === 'phone') await boiler();
       await engine.climate.get('boiler')!.settled;
       await engine.boost!.tick();
       await expect(page.getByText('Extra verwarmen is gestopt.')).toBeVisible({ timeout: 10_000 });

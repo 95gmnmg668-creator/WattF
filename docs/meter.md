@@ -131,6 +131,8 @@ Bij Apparaten, Boiler staat **Extra verwarmen**. Kies nu of een uur in de komend
 - Staat de boiler al op 55 °C of hoger, dan kan dit niet.
 - De warmtepomp begint pas als het water ver genoeg onder de 55 °C zit. Hoe ver, stelt de installateur in. Begint hij na een uur nog niet, dan zet WattF de boiler terug en staat dat er.
 - WattF moet op dat moment aanstaan en je computer moet wakker zijn. Is dat binnen een half uur weer zo, dan begint het alsnog. Anders slaat WattF het over en staat dat op het scherm.
+- Verander je zelf de temperatuur, dan blijft die staan. Doe je dat vlak voor het begin, dan gaat de boiler later terug naar jouw temperatuur. WattF kijkt daarvoor vlak voor elke opdracht wat Daikin meldt. Een wijziging die nog niet bij Daikin is aangekomen, ziet het niet.
+- Zet je **Daikin bedienen** uit terwijl de boiler op 55 °C staat, dan stuurt WattF niets meer, ook niet om hem terug te zetten. Dat staat dan op het scherm.
 - Slaapt je computer juist tijdens het verwarmen, dan blijft de boiler op 55 °C tot hij weer wakker is. Terugzetten is dan het eerste wat WattF doet.
 - De besparing is een schatting. WattF rekent met de echte tarieven, het verlies van het vat en een warmtepomp die bij kou minder zuinig is, maar met een gemiddeld gebruik van warm water.
 - Het kost Daikin tot ongeveer vijftig verzoeken. Zijn er minder dan zestig over, dan begint WattF er niet aan.

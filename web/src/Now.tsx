@@ -8,7 +8,7 @@ import { HOUR, localDate } from '../../shared/time.ts';
 import type { Dishes, Finish, HeatingTip, Plan, Settings, State } from '../../shared/types.ts';
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
-import { outcomeOf } from './Boost.tsx';
+import { leftWarm, outcomeOf } from './Boost.tsx';
 import { Bin } from './Bin.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import type { Heavens } from '../../shared/heavens.ts';
@@ -83,11 +83,13 @@ function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { t
 }
 
 /** The question about heating the water tonight, what was agreed, or that it did not work. */
-function boostText({ boost, now }: State): { title: string; text: string } | null {
+function boostText({ boost, now, devices }: State): { title: string; text: string } | null {
   if (!boost) return null;
   const { question, current, sleeps } = boost, mac = sleeps ? ' Je Mac moet dan wakker zijn.' : '';
   if (question) return { title: `Mag de boiler ${at(question.at, now)} extra verwarmen?`, text: `Dat scheelt naar schatting ${euro(question.gain)}. ${question.why && `${question.why} `}Zonder ja gebeurt er niets.${mac}` };
   if (current?.state === 'planned') return { title: `De boiler verwarmt ${at(current.at, now)} extra.`, text: `Tot ${degrees(current.aim)}.${mac}` };
+  const boiler = devices.find((d) => d.kind === 'boiler');
+  if (current && current.state !== 'ended' && !boiler?.control) return leftWarm(current, boiler?.report.target);
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 

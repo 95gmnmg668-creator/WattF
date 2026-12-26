@@ -200,6 +200,18 @@ describe('the start button on the screen', () => {
     expect(last()).toMatchObject({ status: 'failed', reason: expect.stringContaining(reason) });
     expect(stopped()).toBe(onStop === 'ignore' ? 1 : 0);
   });
+  it.each(['', 'IetsNieuws', 'Error', 'ActionRequired'])('does not call it stopped when the machine says "%s"', async (state) => {
+    const { m, b, finished, last } = await button();
+    Object.assign(m, { state: 'Run', onStop: 'ignore' });
+    const sent = b.stop(true);
+    await vi.waitFor(() => expect(m.writes).toHaveLength(1));
+    m.state = state;
+    await sent;
+    await finished;
+    expect(last()).toMatchObject({ status: 'failed', reason: expect.stringContaining('meldt niet') });
+    await expect(b.stop(true)).rejects.toThrow('zegt niet of hij bezig is');
+    expect(m.writes).toHaveLength(1);
+  });
   it('believes the machine when the answer to a stop got lost', async () => {
     const { m, b, finished, last } = await button();
     Object.assign(m, { state: 'Run', onStop: 'lose answer' });

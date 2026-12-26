@@ -260,9 +260,9 @@ export class Engine {
     return true;
   }
 
-  /** Plans heating the water once more, at one of the moments on the screen. false when that is not possible, or no longer. */
-  planBoost(at: number): boolean {
-    const option = this.state().boost?.options.find((o) => o.at === at || (at <= this.now() && o.at <= this.now()));
+  /** Plans heating the water once more, at one of the later moments on the screen, or begins at once. false when that is not possible, or no longer: a moment that has passed never begins. */
+  planBoost(at: number | 'now'): boolean {
+    const now = this.now(), option = this.state().boost?.options.find((o) => (at === 'now' ? o.at <= now : o.at === at && at > now));
     if (!option || !this.boost?.plan({ at: option.at, aim: option.aim, gain: option.gain, asked: false })) return false;
     void this.boost.tick();
     return true;
