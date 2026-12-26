@@ -1,3 +1,4 @@
+import { burning } from '../../shared/lights.ts';
 import { moonPhase } from '../../shared/moon.ts';
 import { heavyGusts, rainOf, windOf } from '../../shared/outside.ts';
 import { localHour } from '../../shared/time.ts';
@@ -5,8 +6,6 @@ import type { State } from '../../shared/types.ts';
 import { Moon } from './Moon.tsx';
 import { lookOutside, momentAt, moonlight, starlight, sunlight, type Moment } from './Sky.tsx';
 import { Specks } from './Specks.tsx';
-
-const roomsLit = ({ devices }: State) => devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => d.report.rooms ?? []).filter((r) => r.on).length;
 
 /** A place on the roof: `along` the ridge and `down` to the gutter, both from 0 to 1. */
 const roof = (along: number, down: number) => `${(10 + 150 * along + 62 * down).toFixed(1)} ${(478 + 100 * down).toFixed(1)}`;
@@ -47,17 +46,22 @@ const move = ({ x, y }: { x: number; y: number }) => `translate(${x.toFixed(1)}p
 /** In the order in which they light up. */
 const WINDOWS = [{ x: 96, y: 598, w: 36, h: 30 }, { x: 156, y: 598, w: 36, h: 30 }, { x: -32, y: 598, w: 40, h: 34 }, { x: -2, y: 530, w: 24, h: 26 }];
 
-/** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on. */
+/** On the wall: next to the door and at the far corner. */
+const LANTERNS = [{ x: 57, y: 596 }, { x: 202, y: 596 }];
+
+/** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on, and the lamps on the wall are the ones outside. */
 export function House({ state, seen, labels }: { state: State; seen: number | null; labels: Bubble[] }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
   const falls = moment.weather && rainOf(moment.weather), blows = moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather)), bent = blows ? (blows === 'hard' ? -7 : -13) : 0;
   const { sun, moon } = lightsAt(moment, labels), night = starlight(moment);
   // which lamps will be on later is not known, so then it is only a picture of an evening
-  const lit = seen == null ? roomsLit(state) : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
+  const now = burning(state.devices), lit = seen == null ? now.rooms : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
+  const garden = now.outside && (seen == null || !moment.weather?.isDay);
   return (
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
       <svg className="scene" aria-hidden="true" viewBox="0 0 540 540">
+        <linearGradient id="beam" x2="0" y2="1"><stop stopColor="#ffd98a" stopOpacity="0.75" /><stop offset="1" stopColor="#ffd98a" stopOpacity="0.15" /></linearGradient>
         <g className="sun" style={{ transform: move(sun), opacity: sun.glow }}>
           <circle r="56" opacity="0.12" /><circle r="40" opacity="0.2" /><circle r="26" opacity={sun.disc} />
         </g>
@@ -89,6 +93,15 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
           <path className="door" d="M26 604h24v52h-24z" />
           {WINDOWS.map(({ x, y, w, h }, i) => (
             <g key={x} className={lit > i ? 'window lit' : 'window'}><rect x={x} y={y} width={w / 2 - 1.5} height={h} /><rect x={x + w / 2 + 1.5} y={y} width={w / 2 - 1.5} height={h} /></g>
+          ))}
+        </g>
+        {/* not as hazy as the house itself: light carries further */}
+        <g transform={PLACE}>
+          {LANTERNS.map(({ x, y }) => (
+            <g key={x} className={garden ? 'lantern lit' : 'lantern'} transform={`translate(${x} ${y})`}>
+              <path className="beam" fill="url(#beam)" d="M-3 6H3L16 60H-16Z" /><ellipse className="beam" cy="61" rx="24" ry="4" />
+              <path d="M-5 0L0 -6L5 0Z" /><path className="bulb" d="M-4 0H4V9H-4Z" />
+            </g>
           ))}
         </g>
         <g className="near">

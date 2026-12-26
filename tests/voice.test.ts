@@ -147,9 +147,9 @@ describe('answers in the imitated home', () => {
     await on('mist', 17.5);
     app.engine.settings.update({ roomNames: { 'kamer-0': 'Robin' } });
     const lit = () => device('lights').report.rooms!.filter((r) => r.on).map((r) => r.name);
-    expect(lit()).toEqual(['Kamer A', 'Kamer B', 'Woonkamer']);
+    expect(lit()).toEqual(['Kamer A', 'Kamer B', 'Woonkamer', 'Tuin']);
     ask('doe het licht in Robin uit');
-    expect(lit()).toEqual(['Kamer B', 'Woonkamer']);
+    expect(lit()).toEqual(['Kamer B', 'Woonkamer', 'Tuin']);
     ask('alle lichten uit');
     expect(lit()).toEqual([]);
     expect(ask('staat er nog licht aan').say).toContain('Alle lampen zijn uit');
@@ -157,7 +157,7 @@ describe('answers in the imitated home', () => {
     // nothing was sent to the devices themselves
     expect(app.fake!.requests.filter((r) => r.device === 'hue').every((r) => r.method === 'GET')).toBe(true);
     await on('mist', 17.5);
-    expect(lit()).toHaveLength(3);
+    expect(lit()).toHaveLength(4);
   });
   it('never takes one lamp or an unknown room for the whole house', async () => {
     await on('mist', 17.5);
