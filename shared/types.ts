@@ -457,6 +457,9 @@ export interface SourceStatus { id: string; name: string; ok: boolean; at: numbe
 /** `mac`: whether WattF can keep this computer awake. `awake`: whether it does so now. */
 export interface Background { missed: number; mac: boolean; awake: boolean }
 
+/** The last seven days of the logbook, the oldest first. `days`: whether something went wrong, null before there was a logbook. */
+export interface LogbookWeek { days: number[]; rows: { name: string; how: string; days: (boolean | null)[] }[]; title: string; text: string; /** Everything that Claude needs to find out more. Without names and addresses. */ copy: string }
+
 /** The version of WattF itself. `newest` is null while nobody knows whether there is a newer one. */
 export interface Version { at: number; newest: boolean | null; /** When the newer version was made. */ next: number | null; /** null when this computer cannot install one by itself. */ update: Update | null }
 export interface Update { phase: 'ready' | 'busy' | 'failed'; /** Why the last attempt failed. */ problem: string }
@@ -516,4 +519,6 @@ export interface State {
   version: Version | null;
   /** When someone last fetched a copy of the readings. null where there is nothing to keep. */
   backup: { at: number | null } | null;
+  /** Whether this WattF keeps a logbook. */
+  logbook: boolean;
 }

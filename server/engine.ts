@@ -475,7 +475,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: Object.values(this.status), version: this.version(), backup: this.backup && { at: this.backup.at }
+      sources: Object.values(this.status), version: this.version(), backup: this.backup && { at: this.backup.at }, logbook: !!this.logbook
     };
   }
 

@@ -9,6 +9,7 @@ import { CalendarRow } from './CalendarRow.tsx';
 import { BinRow } from './BinRow.tsx';
 import { Choice } from './Choice.tsx';
 import { DemoBar } from './DemoBar.tsx';
+import { Logbook } from './Logbook.tsx';
 import { places } from './source.ts';
 import { TownPicker } from './TownPicker.tsx';
 import { UpkeepRows } from './Upkeep.tsx';
@@ -21,8 +22,10 @@ const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op koms
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {
+  const [reading, setReading] = useState(false);
   const { settings: s, contract, demo } = state, round = possible(state.devices), shown = picks(state.devices, s);
   const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
+  if (reading) return <Logbook close={() => setReading(false)} />;
   return (
     <div className="settings">
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
@@ -114,7 +117,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
           <Choice name="Mac wakker houden" value={s.keepAwake} pick={(keepAwake) => change({ keepAwake })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
         </Row>
       )}
-      <UpkeepRows state={state} refresh={refresh} />
+      <UpkeepRows state={state} refresh={refresh} read={() => setReading(true)} />
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
     </div>
   );

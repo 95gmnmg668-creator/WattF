@@ -176,7 +176,9 @@ Las WattF een tijd niet, dan blijft dat een gat. Bij Instellingen staat hoeveel 
 
 WattF houdt bij wat er misgaat, zodat je fouten en patronen kunt terugvinden: wanneer een apparaat of de prijzen niet antwoordden en hoe lang, of opdrachten lukten, fouten in WattF en op het scherm, en wanneer WattF startte, stopte of je Mac sliep. Er staan geen namen, adressen, sleutels of meterstanden in.
 
-Een samenvatting van de laatste week zie je in een tweede venster van Terminal:
+Tik bij Instellingen, **Logboek**, op **Bekijk** voor de laatste week. Met **Kopieer voor Claude** plak je de laatste 30 dagen in een gesprek met Claude, die er verbeteringen in kan zoeken. Alleen wat jij plakt, gaat van je computer af.
+
+In een tweede venster van Terminal kan het ook:
 
 ```
 cd ~/Downloads/WattF-main

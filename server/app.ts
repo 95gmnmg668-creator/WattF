@@ -10,6 +10,7 @@ import { DOWNSTAIRS, downstairs, lampsOf } from '../shared/lights.ts';
 import { tell } from './complain.ts';
 import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
+import { weekOf } from './logbook-report.ts';
 import { settingsPatch } from './settings.ts';
 import type { Running } from './setup.ts';
 import { EXAMPLES } from './sim/house.ts';
@@ -128,6 +129,12 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
         if (!oops.success) return json(400, { error: z.prettifyError(oops.error) });
         engine.logbook?.error(oops.data.text, undefined, 'screen');
         return json(200, {});
+      }
+      if (path === '/api/logbook' && req.method === 'GET') {
+        const book = engine.logbook, now = Date.now();
+        if (!book) return json(404, { error: 'De voorbeeldwoning heeft geen logboek' });
+        const devices = engine.hub.devices().filter((d) => d.availability !== 'unlinked').map((d) => ({ about: book.of(d.id), name: d.name }));
+        return json(200, weekOf(book.since(now - 30 * 86_400_000), devices, book.begun(), now));
       }
       if (path === '/api/station' && req.method === 'GET') { const orbit = await station?.current(); return json(200, orbit ? { orbit, place: engine.place } : null); }
       if (path === '/api/ask' && req.method === 'POST') {

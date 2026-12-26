@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { createApp } from '../server/app.ts';
 import { complain } from '../server/complain.ts';
 import { parseConfig } from '../server/config.ts';
-import { clean, describe as inWords, Logbook, readLogbook } from '../server/logbook.ts';
-import { report } from '../server/logbook-report.ts';
+import { clean, describe as inWords, Logbook, readLogbook, type Entry } from '../server/logbook.ts';
+import { forClaude, report, weekOf } from '../server/logbook-report.ts';
 import { startMeter } from '../server/meter.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
@@ -178,4 +178,36 @@ it('works in WattF itself: start, a silent device, its own errors, those of a sc
   expect(readdirSync(join(dir, 'logboek')).map((n) => readFileSync(join(dir, 'logboek', n), 'utf8')).join('')).not.toMatch(/127\.0\.0\.1|192\.168|na het stoppen/);
   expect(process.listenerCount('uncaughtExceptionMonitor')).toBe(before);
   warn.mockRestore();
+});
+
+describe('the last week on the screen', () => {
+  const DAY = 24 * HOUR, devices = [{ about: 'boiler', name: 'Vat van Robin' }, { about: 'lights', name: 'Verlichting' }];
+  const row = (w: ReturnType<typeof weekOf>, name: string) => w.rows.find((r) => r.name === name)!;
+  const night = (day: number): Entry[] => [{ at: NOON - day * DAY - 9 * HOUR, what: 'lost', about: 'boiler', text: 'geen antwoord' }, { at: NOON - day * DAY - 8.5 * HOUR, what: 'back', about: 'boiler', minutes: 30 }];
+
+  it('finds the pattern, on the right days, and keeps names out of what goes to Claude', () => {
+    const all = [...night(5), ...night(3), ...night(1), { at: NOON - HOUR, what: 'command', about: 'lights', action: 'on', by: 'person', status: 'confirmed', times: 4, seconds: 0.4 } satisfies Entry], w = weekOf(all, devices, NOON - 20 * DAY, NOON);
+    expect(row(w, 'Vat van Robin')).toEqual({ name: 'Vat van Robin', how: '3 keer weg, samen 2 uur', days: [false, true, false, true, false, true, false] });
+    expect(row(w, 'Verlichting').how).toBe('4 van 4 gelukt');
+    expect(w.title).toBe('Vat van Robin viel 3 keer weg.');
+    expect(w.text).toMatch(/^Samen 2 uur, vooral tussen \d+ en \d+ uur\.$/);
+    expect(w.copy).toContain('Boiler: 3 keer weg');
+    expect(w.copy).toMatch(/12-01.* command lights on person confirmed 4x 0.4 s/);
+    expect(w.copy).not.toContain('Robin');
+  });
+  it('marks every day of something that is still gone, and says that first', () => {
+    const w = weekOf([{ at: NOON - 2 * DAY, what: 'lost', about: 'lights', text: 'x' }, ...night(5), ...night(4)], devices, NOON - 20 * DAY, NOON);
+    expect(row(w, 'Verlichting').days).toEqual([false, false, false, false, true, true, true]);
+    expect(w.title).toBe('Verlichting is nu weg.');
+  });
+  it('does not know how long it went on after a restart', () => {
+    const w = weekOf([{ at: NOON - 2 * DAY, what: 'lost', about: 'lights' }, { at: NOON - 2 * DAY + HOUR, what: 'start', about: 'wattf' }], devices, NOON - 20 * DAY, NOON);
+    expect(row(w, 'Verlichting').days).toEqual([false, false, false, false, true, false, false]);
+  });
+  it('says so when it has only just begun, and leaves those days open', () => {
+    const w = weekOf([], devices, NOON - DAY, NOON);
+    expect(row(w, 'WattF zelf').days).toEqual([null, null, null, null, null, false, false]);
+    expect(w.title).toBe('Nog niets gezien dat misging.');
+    expect(forClaude([], 30, NOON)).toMatch(/niets/);
+  });
 });

@@ -7,7 +7,7 @@ import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
 import { HOUR, localHour } from '../shared/time.ts';
 import type { Station } from '../shared/station.ts';
-import type { Device, Settings, StartLook, State, WeatherHour } from '../shared/types.ts';
+import type { Device, LogbookWeek, Settings, StartLook, State, WeatherHour } from '../shared/types.ts';
 import type { Previous, Reply } from '../shared/voice/answer.ts';
 import recorded from './devices.json';
 
@@ -70,6 +70,7 @@ export const places = {
 export const ask = async (text: string, previous: Previous): Promise<Reply> => (await engine).ask(text, previous);
 
 /** There is no logbook in the preview. */
+export const logbook = async (): Promise<LogbookWeek | null> => null;
 export const oops = async (): Promise<void> => {};
 
 /** Nothing can be started in the preview. */

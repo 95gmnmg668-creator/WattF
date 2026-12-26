@@ -168,6 +168,16 @@ export class Logbook {
     this.end();
   }
 
+  /** Everything since that moment, also what is not written down yet. */
+  since(from: number): Entry[] {
+    this.flush();
+    const open = [...this.again.values()].flatMap(({ entry, times }) => (times ? [{ ...entry, times }] : []));
+    return [...readLogbook(join(this.dir, '..'), from), ...open].sort((a, b) => a.at - b.at);
+  }
+
+  /** The day from which there is a logbook. */
+  begun(): number { this.flush(); const first = names(this.dir)[0]; return (first && read(join(this.dir, first))[0]?.at) || this.clock(); }
+
   /** Once a minute. */
   tick() {
     const now = this.clock();
@@ -178,7 +188,7 @@ export class Logbook {
   }
 
   private end() { this.flush(); this.closed = true; clearInterval(this.timer); }
-  private of(id: string) { return this.about.get(id) ?? (id === 'prices' || id === 'weather' ? id : 'other'); }
+  of(id: string) { return this.about.get(id) ?? (id === 'prices' || id === 'weather' ? id : 'other'); }
 
   /** The first time at once. After that only how often, once an hour. */
   private repeated(e: Entry) {
