@@ -1,7 +1,7 @@
 import { Locked } from './access.ts';
 import { renew } from './renew.ts';
 import type { Station } from '../../shared/station.ts';
-import type { StartLook, State } from '../../shared/types.ts';
+import type { LogbookWeek, StartLook, State } from '../../shared/types.ts';
 import type { Previous, Reply } from '../../shared/voice/answer.ts';
 
 /** Talks to the WattF server. The preview without a server uses preview/source.ts instead. */
@@ -11,6 +11,12 @@ export async function request(path: string, body?: unknown): Promise<State> {
   if (!res.ok) throw new Error(`status ${res.status}`);
   renew(res.headers.get('x-wattf-version'));
   return res.json() as Promise<State>;
+}
+
+/** The last week of the logbook. null when WattF does not answer. */
+export async function logbook(): Promise<LogbookWeek | null> {
+  const res = await fetch('/api/logbook', { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  return res?.ok ? res.json() as Promise<LogbookWeek> : null;
 }
 
 /** Hands an error of the screen to the logbook of WattF. */
