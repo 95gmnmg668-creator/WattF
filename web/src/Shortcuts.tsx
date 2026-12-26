@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { DOWNSTAIRS } from '../../shared/lights.ts';
-import { aircoMode, chosen, spot, type Shortcut } from '../../shared/shortcuts.ts';
+import { aircoMode, chosen, gone, spot, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock, list } from '../../shared/format.ts';
 import type { AircoMode, Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
@@ -37,9 +37,24 @@ const left = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.flo
 
 const wrong = (c: Command | null | undefined, now: number) => (c && (c.status === 'failed' || c.status === 'expired') && now - c.at < FAILED ? c : null);
 
+/** What the ring around a circle tells: how much is on, from 0 to 1, and null when WattF cannot see the device. */
+interface Status { part: number | null; tone: 'light' | 'warm' | 'cool' | 'plain' }
+
+/** Full means everything is on. Dashes mean nobody knows, so that it does not look as if it is off. */
+function Ring({ part, tone }: Status) {
+  return (
+    <svg className="ring" aria-hidden="true" viewBox="0 0 100 100" data-tone={tone}>
+      <circle cx="50" cy="50" r="47" className={part == null ? 'gone' : 'track'} />
+      {part != null && <circle cx="50" cy="50" r="47" pathLength="100" className="part" style={{ strokeDasharray: `${part * 100} 200`, opacity: part > 0 ? 1 : 0 }} />}
+    </svg>
+  );
+}
+
+const toneOf = (mode?: string): Status['tone'] => (mode === 'heating' ? 'warm' : mode === 'cooling' ? 'cool' : 'plain');
+
 interface Tell { say: (text: string | null) => void; open: (device: string) => void; /** Whether someone pressed this circle for long, to see more. */ more: boolean; show: (more: boolean) => void }
 
-function Circle({ kind, label, on, busy = false, able = true, word, tap, hold, state }: { /** A long press, or the menu key. */ hold?: () => void; kind: Shortcut['kind']; label: string; /** null when it is no switch. */ on: boolean | null; busy?: boolean; able?: boolean; word?: string; tap: () => void; /** For the colour of the circle. */ state?: string }) {
+function Circle({ kind, label, on, busy = false, able = true, word, tap, hold, state, ring }: { ring?: Status | null; /** A long press, or the menu key. */ hold?: () => void; kind: Shortcut['kind']; label: string; /** null when it is no switch. */ on: boolean | null; busy?: boolean; able?: boolean; word?: string; tap: () => void; /** For the colour of the circle. */ state?: string }) {
   const press = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean }>({ long: false }), lift = () => clearTimeout(press.current.timer);
   // Android has its own event for a long press, so whichever comes first counts
   const held = () => { lift(); if (press.current.long) return; press.current.long = true; hold?.(); };
@@ -50,7 +65,7 @@ function Circle({ kind, label, on, busy = false, able = true, word, tap, hold, s
   return (
     <button type="button" {...(on != null && { role: 'switch', 'aria-checked': on })} aria-label={label} aria-busy={busy} aria-disabled={busy || undefined} disabled={!able && !busy} data-state={state ?? (on ? 'on' : undefined)}
       onPointerDown={down} onPointerUp={lift} onPointerLeave={lift} onPointerCancel={lift} onContextMenu={menu} onClick={click}>
-      <svg aria-hidden="true" viewBox="0 0 24 24"><path d={ICONS[kind]} /></svg>{word && <small aria-hidden="true">{word}</small>}
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d={ICONS[kind]} /></svg>{word && <small aria-hidden="true">{word}</small>}{ring && <Ring {...ring} />}
     </button>
   );
 }
@@ -71,13 +86,19 @@ function Rooms({ device, state, set }: { device: Shortcut['device']; state: Stat
   );
 }
 
+/** WattF cannot reach it, so it is neither on nor off. */
+const Gone = ({ kind, name }: { kind: Shortcut['kind']; name: string }) => <Circle kind={kind} label={`${name}, niet bereikbaar`} on={null} able={false} word="offline" state="gone" ring={{ part: null, tone: 'plain' }} tap={() => {}} />;
+
 function LampsCircle({ of: { device, kind, name }, state, set, open, more, show }: { of: Shortcut; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> } & Tell) {
-  const [tapped, setTapped] = useState<boolean | null>(null), { rooms, able, lit } = look(device, state.settings.downstairs), last = device.control!.last;
+  const [tapped, setTapped] = useState<boolean | null>(null), { rooms, able, lit, count } = look(device, state.settings.downstairs), last = device.control!.last;
   const hold = () => show(!more), others = more && <Rooms device={device} state={state} set={set} />;
+  if (gone(device)) return <Gone kind={kind} name={name} />;
   if (!rooms) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} hold={hold} />{others}</>;
+  if (!able) return <><Gone kind={kind} name={name} />{others}</>;
   const wish = tapped ?? (last?.part === DOWNSTAIRS && waits(last, state.now) ? last.action === 'on' : null);
   const tap = async () => { const to = !lit; setTapped(to); await set(device.id, DOWNSTAIRS, to); setTapped(null); };
-  return <><Circle kind={kind} label={name} on={wish ?? lit > 0} busy={wish != null} able={able && device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
+  const burns = wish == null ? lit : wish ? Math.max(lit, 1) : 0;
+  return <><Circle kind={kind} label={`${name}, ${wish != null ? going(wish).toLowerCase() : lit ? `${lit} van ${count} aan` : 'alles uit'}`} on={wish ?? lit > 0} busy={wish != null} ring={{ part: burns / count, tone: 'light' }} able={device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
 }
 
 function AircoCircle({ of: { device, kind, name }, state, several, set, more, show }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
@@ -85,10 +106,11 @@ function AircoCircle({ of: { device, kind, name }, state, several, set, more, sh
   const pending = asks(control!.last, state.now), wish = tapped ?? (pending && pending.action !== 'set' ? pending.action === 'on' : null), on = wish ?? activity === 'on', busy = wish != null || !!pending;
   const does = (wish && asked) || mode || (on ? turns : undefined), able = device.availability === 'live' && (activity === 'on' || activity === 'off');
   const ask = async (to: AircoMode | null) => { setTapped(to != null); setAsked(to); show(false); await set(device.id, to ? { on: true, mode: to } : { on: false }); setTapped(null); };
+  if (gone(device)) return <Gone kind={kind} name={name} />;
   const word = on && does ? MODES[does] : undefined;
   return (
     <>
-      <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={busy} able={able} word={several ? spot(name) : word} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void ask(on ? null : turns)} hold={() => show(!more)} />
+      <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={busy} able={able} word={several ? spot(name) : word} ring={on ? { part: 1, tone: toneOf(does) } : null} state={on ? (does === 'heating' ? 'warm' : does === 'cooling' ? 'cool' : 'on') : undefined} tap={() => void ask(on ? null : turns)} hold={() => show(!more)} />
       {more && (
         <div className="more" role="group" aria-label={`Stand van ${name}`}>
           {SWAPS.map(([to, label]) => { const now = on && does === to; return <button key={to} type="button" aria-pressed={now} disabled={busy || !able} data-state={now ? (to === 'heating' ? 'warm' : 'cool') : undefined} onClick={() => { if (now) show(false); else void ask(to); }}>{label}</button>; })}
@@ -106,8 +128,9 @@ function DishwasherCircle({ of: { device, kind, name }, state, say, open, more, 
     const forget = setTimeout(() => { setReady(null); say(null); }, ARMED);
     return () => clearTimeout(forget);
   }, [ready, say]);
+  if (gone(device)) return <Gone kind={kind} name={name} />;
   const runs = activity === 'running', later = activity === 'ready';
-  if (runs || later) return <Circle kind={kind} label={`${name} ${runs ? 'loopt' : 'start later'}, open`} on={null} state="on" word={runs ? (minutesLeft ? left(minutesLeft) : 'loopt') : startsAt ? clock(startsAt) : 'later'} tap={() => open(device.id)} />;
+  if (runs || later) return <Circle kind={kind} label={`${name} ${runs ? 'loopt' : 'start later'}, open`} on={null} state="on" ring={runs ? { part: 1, tone: 'plain' } : null} word={runs ? (minutesLeft ? left(minutesLeft) : 'loopt') : startsAt ? clock(startsAt) : 'later'} tap={() => open(device.id)} />;
   const sent = (last?.action === 'start' && (last.status === 'requested' || last.status === 'sent') && state.now - last.at < START_WAITS) || stops(last, state.now);
   const full = state.finish ? 'Er zit nog schone vaat in. ' : '';
   const ask = async () => {

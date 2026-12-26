@@ -53,6 +53,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       if (name === 'phone') { await expect(page.getByRole('button', { name: 'Snel bedienen' })).toBeVisible({ timeout: 15_000 }); await expect(row).toHaveCount(0); await shot('dicht'); }
       await unfold();
       await expect(row.getByRole('switch', { name: 'Lampen beneden' })).toBeChecked({ timeout: 15_000 });
+      // the ring shows how many of them burn: two of the three
+      const lamps = row.getByRole('switch', { name: 'Lampen beneden, 2 van 3 aan' }), part = (of: Locator) => of.locator('.part').evaluate((e) => Math.round(parseFloat((e as SVGElement).style.strokeDasharray)));
+      expect(await part(lamps)).toBe(67);
       // without the setting for the Daikin there is nothing to operate
       await expect(row.getByRole('button').or(row.getByRole('switch'))).toHaveCount(2);
       await go('Instellingen');
@@ -75,6 +78,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(airco).toHaveAttribute('aria-busy', 'true');
       await expect(airco).toHaveAttribute('aria-busy', 'false', { timeout: 25_000 });
       await expect(airco).toContainText('koel');
+      expect(await part(airco)).toBe(100);
       expect(daikin.writes.map((w) => w.body)).toEqual([{ value: 'cooling' }, { value: 'on' }]);
       // a day that does not follow the season: a long press swaps, and the airco stays on
       const swap = row.getByRole('group', { name: 'Stand van Airco Woonkamer' });
@@ -124,7 +128,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(row.locator('button')).toHaveCount(4);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toContainText('onder');
-      await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toContainText('boven');
+      // the maker says that this one has no connection, so it is neither on nor off
+      await expect(row.getByRole('button', { name: 'Airco Zolder, niet bereikbaar' })).toContainText('offline');
       // below the drawing, so nothing stands in front of the house
       if (name === 'phone') expect(await page.evaluate(() => document.querySelector('.circles button')!.getBoundingClientRect().top - document.querySelector('.dial')!.getBoundingClientRect().bottom)).toBeGreaterThan(40);
       await shot('vier');
@@ -134,7 +139,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await when('Airco Zolder', 'Altijd').click();
       await go('Nu');
       await unfold();
-      await expect(row.getByRole('switch', { name: 'Airco Zolder' })).toBeVisible();
+      await expect(row.getByRole('button', { name: 'Airco Zolder' })).toBeVisible();
       await expect(row.getByRole('switch', { name: 'Airco Woonkamer' })).toHaveCount(0);
       await expect(row.getByRole('button', { name: /vaatwasser/i })).toHaveCount(0);
     } finally { await close(); }

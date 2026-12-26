@@ -8,7 +8,7 @@ const powerSign = <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6
 /** The rooms downstairs and how many of their lamps burn. `rooms` is null as long as nobody knows which rooms those are. */
 export function look({ report: { lamps = [], groups = [] } }: Device, picked: string[] | null) {
   const rooms = downstairs(groups, picked), ids = rooms?.length ? lampsOf(groups, rooms) : [], able = lamps.filter((l) => ids.includes(l.id) && l.reachable);
-  return { rooms: ids.length ? rooms : null, able: able.length > 0, lit: able.filter((l) => l.on).length };
+  return { rooms: ids.length ? rooms : null, able: able.length > 0, count: able.length, lit: able.filter((l) => l.on).length };
 }
 
 /** All lamps downstairs on or off, between the lamps. Which rooms are downstairs someone picks once, unless a zone in the Hue app tells. */

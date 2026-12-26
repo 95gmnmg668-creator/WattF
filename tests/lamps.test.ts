@@ -328,6 +328,11 @@ describe('the round buttons', () => {
     expect(ids(all, ['vaat', 'kamer'], winter, ['kamer'])).toEqual(['vaat']);
     expect(ids(all, ['zolder'], winter)).toEqual(['zolder']);
   });
+  it('shows one for the summer in winter too while it is on, and keeps what cannot be reached', () => {
+    const on = all.map((d) => (d.id === 'zolder' ? { ...d, report: { activity: 'on' as const } } : d));
+    expect(ids(on, null)).toContain('zolder');
+    expect(ids(on.map((d) => ({ ...d, availability: 'offline' as const, report: {} })), null)).toEqual(['downstairs', 'vaat', 'kamer']);
+  });
   it('does not guess between air conditioners, and offers only what someone may operate', () => {
     expect(ids([all[0]!, device('gang', 'airco', 'Airco Gang')], null)).toEqual([]);
     expect(ids([all[0]!], null)).toEqual(['zolder']);
