@@ -6,16 +6,31 @@ const parts = new Intl.DateTimeFormat('en-CA', {
   timeZone: ZONE, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
 });
 
-function fields(ms: number) {
+function read(ms: number): number {
   const f: Record<string, number> = {};
   for (const p of parts.formatToParts(ms)) if (p.type !== 'literal') f[p.type] = Number(p.value);
-  return f as { year: number; month: number; day: number; hour: number; minute: number; second: number };
+  return Date.UTC(f.year!, f.month! - 1, f.day, f.hour, f.minute, f.second) - ms;
 }
 
-const offset = (ms: number) => {
-  const f = fields(ms);
-  return Date.UTC(f.year, f.month - 1, f.day, f.hour, f.minute, f.second) - Math.floor(ms / 1000) * 1000;
+/** How far local time is ahead, per hour. Asking the system is slow, and the clock only ever changes on the hour. */
+const ahead = new Map<number, number>();
+
+const offset = (ms: number): number => {
+  const hour = Math.floor(ms / HOUR) * HOUR;
+  let found = ahead.get(hour);
+  if (found === undefined) {
+    found = read(hour);
+    // enough for more than two years of hours
+    if (ahead.size >= 20_000) ahead.clear();
+    ahead.set(hour, found);
+  }
+  return found;
 };
+
+function fields(ms: number) {
+  const d = new Date(ms + offset(ms));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes(), second: d.getUTCSeconds() };
+}
 
 /** Local clock time as a fraction of hours, 17.5 for 17:30. */
 export function localHour(ms: number): number {
