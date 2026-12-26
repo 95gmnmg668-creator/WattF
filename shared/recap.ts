@@ -1,6 +1,6 @@
-import { at as atHour, capital, euro } from './format.ts';
-import { HOUR, localDate, ofTheDay, startOfDay } from './time.ts';
-import type { Advice, Kind, Load, PriceSlot, Recap, RecapRow } from './types.ts';
+import { at as atHour, capital, energy, euro } from './format.ts';
+import { HOUR, localDate, localHour, ofTheDay, startOfDay } from './time.ts';
+import type { Advice, Compared, Kind, Load, PriceSlot, Recap, RecapRow } from './types.ts';
 
 const QUARTER = HOUR / 4;
 
@@ -53,11 +53,11 @@ const lasted = (hours: number) => (hours < 1 ? `${Math.max(1, Math.round(hours *
 function howOf({ hours, runs, least }: DeviceDay, kwh: number): string {
   if (runs != null) return `${runs} ${runs === 1 ? 'beurt' : 'beurten'}`;
   if (hours != null) return least ? `minstens ${lasted(hours)}` : `${lasted(hours)} aan`;
-  return `${kwh.toFixed(kwh < 9.95 ? 1 : 0).replace('.', ',').replace(',0', '')} kWh`;
+  return energy(kwh);
 }
 
 /** Looks back at one whole day. null when the meter or the prices do not cover that day. */
-export function recapOf({ now, from, passed, price, devices, advice, loads }: RecapInput): Recap | null {
+export function recapOf({ now, from, passed, price, devices, advice, loads }: RecapInput): Omit<Recap, 'compared'> | null {
   const until = startOfDay(from + 12 * HOUR, 1), known = new Map(passed.map((q) => [q.start, q])), rate = new Map<number, number>();
   let total = 0, exported = 0, sun: number | null = 0, gaps = 0, sum = 0;
   for (let at = from; at < until; at += QUARTER) {
@@ -114,4 +114,52 @@ export function recapOf({ now, from, passed, price, devices, advice, loads }: Re
     long: long ? `${long.name}${long.kind === 'lights' ? ', licht' : ''} ${long.least ? 'minstens ' : ''}${lasted(long.hours)} aan. ${ofTheDay(long.kind === 'lights' ? LAMPS : SCREEN, from)}` : null,
     partial: devices.some((d) => d.least)
   };
+}
+
+/** Before this hour there is too little to compare. */
+const EARLY = 6;
+/** A difference counts from a tenth, and not over next to nothing. */
+const differs = (a: number, b: number, least: number) => (Math.abs(a - b) <= Math.max(least, 0.1 * Math.abs(b)) ? 0 : Math.sign(a - b));
+
+interface Days { now: number; /** The quarters of those days. */ today: Passed[]; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined }
+
+/** Today until now next to yesterday until the same time. */
+export function compareOf(days: Days): Compared | 'missed' | null {
+  if (localHour(days.now) < EARLY) return null;
+  // an inverter in the cloud is up to half an hour behind; stopping there tells what the house really used
+  const read = Math.max(...days.today.filter((q) => q.sun != null).map((q) => q.start + QUARTER)), late = read < days.now && days.now - read <= HOUR ? compareUntil({ ...days, now: read }) : null;
+  return late && late !== 'missed' && late.home ? late : compareUntil(days);
+}
+
+function compareUntil({ now, today, yesterday, price }: Days): Compared | 'missed' {
+  const hour = localHour(now);
+  let gaps = 0, home = true, fedBack = false;
+  /** `part`: how much of a quarter counts. */
+  const add = (from: number, until: number, passed: Passed[], part: (at: number) => number) => {
+    const known = new Map(passed.map((q) => [q.start, q]));
+    let cost = 0, net = 0, used = 0;
+    for (let at = from; at < until; at += QUARTER) {
+      const share = part(at), q = known.get(at), p = price(at);
+      if (!share) continue;
+      if (!q && at + QUARTER > now) continue;
+      // energy from an interruption around midnight or around the end may belong to the other side
+      if (!q || !p || (q.gap && (at === from || share < 1))) return null;
+      cost += share * (q.imported * p.buy - q.exported * p.sell);
+      net += share * q.imported;
+      used += share * (q.imported - q.exported + (q.sun ?? 0));
+      home &&= q.sun != null;
+      fedBack ||= q.exported > 0.01;
+      if (q.gap) gaps++;
+    }
+    return { cost, net, used };
+  };
+  const midnight = startOfDay(now), before = startOfDay(now, -1), a = add(midnight, now, today, () => 1);
+  // by the clock, also when one of the days has 23 or 25 hours
+  const b = add(before, midnight, yesterday, (at) => Math.max(0, Math.min(1, (hour - localHour(at)) * 4)));
+  if (!a || !b) return 'missed';
+  const kwh = home ? [a.used, b.used] as const : [a.net, b.net] as const, more = differs(...kwh, 0.3), dearer = differs(a.cost, b.cost, 0.1);
+  const verb = home ? 'verbruikt' : 'van het net gehaald', money = dearer > 0 ? 'duurder' : 'goedkoper';
+  const text = !more ? (dearer ? `Ongeveer evenveel ${verb} als gisteren, maar ${money}.` : `Ongeveer evenveel ${verb} als gisteren.`)
+    : `${more > 0 ? 'Meer' : 'Minder'} ${verb} dan gisteren${dearer === -more ? `, maar wel ${money}` : ''}.`;
+  return { until: now, today: { cost: a.cost, kwh: kwh[0] }, yesterday: { cost: b.cost, kwh: kwh[1] }, home, fedBack, measured: gaps <= GAPS, text };
 }
