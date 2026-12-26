@@ -25,6 +25,8 @@ export interface Chosen {
   step: number;
   /** Extra options that someone chose, such as extra dry. */
   extras: string[];
+  /** Every extra that is on, also one that this program cannot take from a distance. */
+  set?: string[];
 }
 
 /** A program that the machine offers, with the extra options that it takes. */
@@ -48,6 +50,8 @@ export interface Dishwasher {
   start(program: Chosen, delay: number): Promise<void>;
   /** What there is to stop: a program that runs, a start that still waits, nothing, or unknown. Always a fresh answer, with the reason when it cannot be stopped from here. */
   going(): Promise<{ what: Going; obstacle: string | null }>;
+  /** Seconds until a start that waits. null when none waits, or when the machine does not tell. */
+  left(): Promise<number | null>;
   /** Ends the program, or takes back a start that still waits. The machine pumps the water out by itself. */
   stop(): Promise<void>;
   /** The machine itself says that it runs, or will start after about this many seconds. */
@@ -93,7 +97,7 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
       const now = await onMachine();
       if (!now) return null;
       const { longest, step, possible } = await offer(now.key);
-      return { ...now, longest, step, extras: now.extras.filter((e) => possible.includes(e)) };
+      return { ...now, longest, step, extras: now.extras.filter((e) => possible.includes(e)), set: now.extras };
     },
     selected: onMachine,
     async offers() {
@@ -126,6 +130,14 @@ export function homeConnectDishwasher(options: HomeConnectOptions, tokens: Token
     async going() {
       const now = await values(), state = now.get('OperationState');
       return { what: state === 'Run' || state === 'Pause' ? 'washing' : state === 'DelayedStart' ? 'waiting' : state === 'Aborting' ? 'stopping' : IDLE.includes(state ?? '') ? null : 'unknown', obstacle: busy(now) };
+    },
+    async left() {
+      const answer = await session.get(`${await path()}/programs/active`).catch((e: unknown) => {
+        if (e instanceof HttpError && e.status === 404) return null;
+        throw e;
+      });
+      const left = answer && selected.parse(answer).data.options.find((o) => o.key === START)?.value;
+      return typeof left === 'number' ? left : null;
     },
     async stop() {
       const res = await send('DELETE');
