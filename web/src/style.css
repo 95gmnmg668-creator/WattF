@@ -135,6 +135,9 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .outside li { display: flex; align-items: center; gap: 0.625rem; }
 .outside svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .outside .severe { font-weight: 700; color: #ffe27a; }
+.jacket { min-height: 44px; margin: -0.5rem 0; padding: 0; display: flex; align-items: center; gap: 0.625rem; font-size: 1.125rem; font-weight: 500; text-align: left; }
+.jacket > svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jacket > span { display: grid; gap: 0.125rem; }
 .gain { margin-top: -0.625rem; }
 .next svg { height: 0.875rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .peak span { flex: none; width: 0.875rem; height: 0.875rem; border-radius: 50%; }
@@ -255,6 +258,15 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .panel li span { font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); }
 .panel li svg { width: 1.625rem; height: 1.625rem; }
 .panel li strong { font-size: 1rem; }
+.panel .to-sky { text-align: left; }
+.panel .to-sky > svg:first-child { flex: none; width: 1.5rem; }
+.panel .wearers { display: grid; gap: 0.625rem; }
+.panel .wearers li { display: grid; grid-template-columns: 1fr 1fr 1fr; justify-items: stretch; gap: 0.25rem 0.5rem; }
+.panel .wearers p { grid-column: 1 / -1; display: grid; }
+.panel .wearers li strong { overflow-wrap: anywhere; }
+.panel .wearers button { min-height: 44px; padding: 0 0.5rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; white-space: nowrap; }
+.panel .wearers [aria-pressed='true'] { background: #fff; color: #10141c; }
+.people { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .showers { font-size: 1rem; }
 .showers .bars { height: 3rem; margin-top: 0.5rem; display: flex; align-items: flex-end; gap: 0.125rem; border-bottom: 1px solid rgb(255 255 255 / 0.4); }
 .showers .bars i { flex: 1; border-radius: 0.125rem 0.125rem 0 0; background: #8fc2ff; }

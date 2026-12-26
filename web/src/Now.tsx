@@ -3,8 +3,9 @@ import { BANDS, bandOf, colorOf } from '../../shared/bands.ts';
 import { binText, type BinKind } from '../../shared/bins.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
+import { jacketLines } from '../../shared/jacket.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
-import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
+import type { Dishes, Finish, HeatingTip, Plan, Settings, State } from '../../shared/types.ts';
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { outcomeOf } from './Boost.tsx';
@@ -17,7 +18,8 @@ import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
 import { paid } from './Recap.tsx';
 import { Shortcuts } from './Shortcuts.tsx';
-import { OUTSIDE } from './hour.ts';
+import { JACKET, OUTSIDE } from './hour.ts';
+import { JacketPanel } from './Jacket.tsx';
 import { Weather, WeatherSign } from './Weather.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.', 'Oefenen jullie voor Schiphol?', 'De bank leest niet, dat heb ik gevraagd.', 'De planten vinden het gezellig, de meter ook.', 'Zelfs de maan neemt weleens een nacht vrij.'];
@@ -89,8 +91,8 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 
-export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, climate, open, lookBack, refresh }: { state: State; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
+export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, climate, open, lookBack, refresh, change }: { state: State; change: (patch: Partial<Settings>) => Promise<void>; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
+  const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | 'jacket' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state), bin = state.bins.notice, binsOver = !!state.bins.until && !state.bins.next, heavens = heavensNow(state);
   const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), closePanel = useCallback(() => setPanel(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
@@ -128,12 +130,13 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
-      {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} jacket={() => setPanel('jacket')} /> : panel === 'jacket' ? <JacketPanel state={state} close={closePanel} change={change} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <WeatherSign state={state} open={() => setPanel('weather')} />
       <HeavenSign heavens={heavens} open={() => setPanel('sky')} />
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
+        {state.jacket?.show && <button type="button" className="jacket" onClick={() => setPanel('jacket')}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={JACKET} /></svg><span>{jacketLines(state.jacket.people).map((l) => <span key={l}>{l}</span>)}</span></button>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>

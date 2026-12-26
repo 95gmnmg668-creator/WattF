@@ -1,7 +1,8 @@
 import { clock } from '../../shared/format.ts';
+import { jacketLines } from '../../shared/jacket.ts';
 import { showerNote, STEP, WET } from '../../shared/rain.ts';
 import type { RainStep, State } from '../../shared/types.ts';
-import { SKY, weatherIn } from './hour.ts';
+import { JACKET, SKY, weatherIn } from './hour.ts';
 import { Panel } from './Panel.tsx';
 
 const Icon = ({ path }: { path: string }) => <svg aria-hidden="true" viewBox="0 0 24 24"><path d={path} /></svg>;
@@ -31,13 +32,14 @@ function Rain({ steps, state }: { steps: RainStep[]; state: State }) {
 }
 
 /** The weather of now and the hours to come. */
-export function Weather({ state, close }: { state: State; close: () => void }) {
+export function Weather({ state, close, jacket }: { state: State; close: () => void; /** Opens the advice about a jacket. */ jacket: () => void }) {
   const { weather, outlook, now } = state, later = outlook.filter((w) => w.start > now), hours = [1, 3, 5, 7, 9].flatMap((i) => later[i] ?? []);
   return (
     <Panel name="Weer" title="Buiten" close={close}>
       {weather ? <div><h1>{round(weather.temperature)}, {weatherIn(weather).word}</h1><p className="gain">Wind {Math.round(weather.wind)} km per uur</p></div> : <p>Het weer is nu niet op te halen.</p>}
       {state.rain && <Rain steps={state.rain} state={state} />}
       {hours.length > 0 && <ul>{hours.map((w) => <li key={w.start} aria-label={`${clock(w.start)}, ${round(w.temperature)}, ${weatherIn(w).word}`}><span>{clock(w.start)}</span><Icon path={weatherIn(w).icon} /><strong>{round(w.temperature)}</strong></li>)}</ul>}
+      {state.jacket && <button type="button" className="to-sky" onClick={jacket}><Icon path={JACKET} />{state.jacket.tomorrow && 'Morgen: '}{jacketLines(state.jacket.people)[0]}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
     </Panel>
   );
 }

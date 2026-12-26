@@ -1,6 +1,7 @@
 import type { Look, Point } from './light.ts';
 import type { WeatherNote } from './outside.ts';
 import type { Remark } from './remarks.ts';
+import type { Jacket, Wearer } from './jacket.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 import type { BinDay } from './bins.ts';
@@ -281,6 +282,8 @@ export interface Settings {
   tipsOff: SkyKind[];
   /** Who empties the dishwasher, or nothing. */
   unloader: string;
+  /** Who gets advice of their own about a jacket. */
+  wearers: Wearer[];
   /** Ids of the devices as someone put them on the screen. Devices that are not in it come last. */
   deviceOrder: string[];
   /** Ids of the rooms with lamps that are downstairs, or null as long as nobody picked them. */
@@ -505,6 +508,8 @@ export interface State {
   sky: SkyTip[];
   /** A wink about the day outside. */
   remark: Remark | null;
+  /** Whether to wear a jacket today. null without a forecast. */
+  jacket: Jacket | null;
   money: Money;
   /** null when no device can show whether a tip was followed. */
   saved: Saved | null;
