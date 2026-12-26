@@ -46,6 +46,16 @@ Voor de komende twee uur vraagt WattF elke 5 minuten de regen op bij [Buienradar
 
 **Voorwaarden.** Volgens [anderen die ze aanhalen](https://github.com/thijse/Buienradar/blob/master/README.md) mag het alleen voor niet-commercieel gebruik en met bronvermelding. De [voorwaarden zelf](https://www.buienradar.nl/overbuienradar/gratis-weerdata) waren niet te openen, dus kijk ze na voordat je WattF voor iets anders dan thuis gebruikt. Voor commercieel gebruik is de [regenradar van het KNMI](https://dataplatform.knmi.nl/dataset/radar-forecast-2-0) een alternatief (CC BY 4.0, met een eigen sleutel).
 
+## Jas of geen jas
+
+Elke ochtend van 6 tot 11 uur staat op Nu of je een jas nodig hebt, en of hij later uit kan: "Jas aan, van 12:00 tot 19:00 kan hij uit". Een tik erop opent de uitleg. Daarna staat het advies in het paneel van het weer, en vanaf 22:00 gaat het over morgen. Het antwoordt ook op een vraag zoals "Moet ik een jas aan?". Uitzetten kan bij Instellingen, Weertips, Jas.
+
+- Het telt alle uren van nu tot 23:00 mee, dus ook de weg terug.
+- Het rekent met de gevoelstemperatuur uit temperatuur en wind, met de [formule van het KNMI](https://www.knmi.nl/kennis-en-datacentrum/uitleg/gevoelstemperatuur). Die is bedoeld voor kou. WattF gebruikt hem ook bij zachter weer, tot hij gelijk is aan de gewone temperatuur. Zon telt niet mee, dus in de zon kan het warmer voelen.
+- Onder 15 graden een jas, onder 5 graden een warme jas, en een regenjas vanaf 0,2 mm regen in een uur. Uit kan hij pas als het minstens drie uur zachter is en het 16 graden wordt. Dat zijn eigen keuzes.
+
+**Per persoon.** Bij Instellingen kun je namen invullen. In het paneel staat dan achter elke naam "Te koud" en "Te warm". Een tik schuift de grenzen voor die persoon 2 graden op, hooguit 8 in totaal. Nog een tik op dezelfde dag draait het terug. Is het advies voor iedereen gelijk, dan staat er één regel zonder namen. Zonder namen geldt de tik voor iedereen. De namen staan in `data` op je eigen computer.
+
 ## Tips door het weer
 
 Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. Ramen dicht en eerder vertrekken gaan voor, daarna de was. Elke tip is uit te zetten bij Instellingen, Weertips. Een tip die geld bespaart, verschijnt pas vanaf € 0,10. WattF bedient hier niets voor.

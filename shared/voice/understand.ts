@@ -13,6 +13,7 @@ export type Meaning =
   | { intent: 'when'; kinds: Kind[]; now: boolean }
   | { intent: 'cost'; span: 'now' | 'day' | 'rate' | 'use' | 'saved' }
   | { intent: 'forecast'; day: Day | null; about: 'all' | 'price' | 'weather' }
+  | { intent: 'jacket'; day: Day | null }
   | { intent: 'today' | 'setup' | 'status' | 'why' | 'yes' | 'no' | 'help' }
   | { intent: 'unsure'; reason: 'negation' | 'unknown' | 'other' | 'unfamiliar' | 'dimming' | 'far' | 'elsewhere' | 'later' };
 
@@ -153,7 +154,11 @@ export function understand(text: string, rooms: string[] = []): Meaning {
   };
   const thrifty = has(/\b(zuinig(er)?|zuinige|bespaar|bespaart|besparen|besparing|goedkoop|goedkoper|spaarstand|op de (kosten|centen|kleintjes)|minder (uitgeven|betalen|verbruiken|gebruiken)|(verbruik|gebruik)\b.*\bminder)\b/);
   // "weer" alone usually means "again"
-  const sky = !kinds.length && !has(/\b(oven|koelkast|vriezer|water)\b/) && (has(/^weer$|\bweer (in|op|voor|vandaag|morgen|deze|vanavond|buiten)\b|\b(weers\w+|huidige? weer|(slecht|mooi|lekker) weer|onweer\w*|temperatuur|regent|sneeuwt|vriest|stormt|bewolkt|regenachtig|winderig|buien|paraplu|(regen)?jas)\b/) || has(/\bhoeveel graden\b/));
+  const sky = !kinds.length && !has(/\b(oven|koelkast|vriezer|water)\b/) && (has(/^weer$|\bweer (in|op|voor|vandaag|morgen|deze|vanavond|buiten)\b|\b(weers\w+|huidige? weer|(slecht|mooi|lekker) weer|onweer\w*|temperatuur|regent|sneeuwt|vriest|stormt|bewolkt|regenachtig|winderig|buien|paraplu)\b/) || has(/\bhoeveel graden\b/));
+  if (!kinds.length && has(/\b(\w*jas(je)?|trui)\b|\bwat (moet|zal|kan|trek|doe) (ik|je|we) (vandaag |morgen |nu )?aan(trekken|doen)?\b/)) {
+    const m = ahead('weather');
+    return m.intent === 'forecast' ? { intent: 'jacket', day } : m;
+  }
   if (sky) return ahead('weather');
   if (has(/\b(tips?|raad je|advies|aanraden)\b/) || has(/\b(verstandig|iets slims)\b/) || (asks && has(/\b(doen|leven|letten|rekening|bespaar ik|moet ik|kan ik)\b/) && (thrifty || day === 'today' || has(/\b(slim|handig|nu)\b/)))) return { intent: 'today' };
   if (asks && has(/\b(tarie(f|ven)|prij(s|zen)|stroomprij(s|zen)|duur|dure|duurder|goedkoop|goedkoper|goedkoopst|duurst|piek)\b/) || (asks && day === 'tomorrow' && has(/\bkost\b/))) return ahead('price');

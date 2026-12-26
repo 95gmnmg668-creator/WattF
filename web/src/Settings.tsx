@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
+import { MOST_WEARERS } from '../../shared/jacket.ts';
 import { SKY_TIPS, type SkyKind } from '../../shared/skytips.ts';
 import { CONTRACTS, yearOf } from '../../shared/tariff.ts';
 import { aircoMode, MOST, picks, possible } from '../../shared/shortcuts.ts';
@@ -18,12 +19,12 @@ import { Toggle } from './Toggle.tsx';
 /** When a round button stands on the first screen. */
 type When = 'never' | 'summer' | 'always';
 
-const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen' };
+const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen', jacket: 'Jas' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {
   const [reading, setReading] = useState(false);
-  const { settings: s, contract, demo } = state, round = possible(state.devices), shown = picks(state.devices, s);
+  const { settings: s, contract, demo } = state, named = s.wearers.filter((w) => w.name), round = possible(state.devices), shown = picks(state.devices, s);
   const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
   if (reading) return <Logbook close={() => setReading(false)} />;
   return (
@@ -93,6 +94,11 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       <Row name="Weertips" note="Tik een tip uit die je niet wilt zien. De regel met het weer blijft staan.">
         <div className="choice several" role="group" aria-label="Weertips">
           {SKY_TIPS.map((id) => <button key={id} type="button" aria-pressed={!s.tipsOff.includes(id)} onClick={() => change({ tipsOff: s.tipsOff.includes(id) ? s.tipsOff.filter((x) => x !== id) : [...s.tipsOff, id] })}>{TIPS[id]}</button>)}
+        </div>
+      </Row>
+      <Row name="Wie wil eigen jasadvies?" note="Dan kan iedereen apart zeggen dat het te koud of te warm was. De namen blijven op je eigen computer. Leeg laten mag.">
+        <div className="people">
+          {[...named, ...(named.length < MOST_WEARERS ? [null] : [])].map((w, i) => <Name key={`${i}${w?.name}`} label={`Naam ${i + 1} voor jasadvies`} value={w?.name ?? ''} save={(name) => change({ wearers: [...named.slice(0, i), ...(name ? [w ? { ...w, name } : { name, shift: 0, told: null }] : []), ...named.slice(i + 1)] })} />)}
         </div>
       </Row>
       {state.devices.some((d) => d.kind === 'dishwasher' && !d.simulated && d.availability !== 'unlinked') && (
