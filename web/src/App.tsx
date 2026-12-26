@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useWattf } from './api.ts';
+import { daylightColors } from './daylight.ts';
 import { DemoBar } from './DemoBar.tsx';
 import { Devices } from './Devices.tsx';
 import { Enter } from './Enter.tsx';
@@ -29,7 +30,7 @@ export function App() {
   if (locked) return <Enter done={refresh} />;
   return (
     <div className={state?.demo ? 'stage demo' : 'stage'}>
-      <main className={sky ? 'tablet dark' : state?.settings.look === 'light' ? 'tablet' : 'tablet night'} data-sky={moment && sky ? lookOutside(moment) : undefined}>
+      <main className={sky ? 'tablet dark' : state?.settings.look === 'light' ? 'tablet' : 'tablet night'} data-sky={moment && sky ? lookOutside(moment) : undefined} style={moment && sky ? daylightColors(moment) as CSSProperties : undefined}>
         {moment && sky && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
