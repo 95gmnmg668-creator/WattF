@@ -8,11 +8,14 @@ export const MOST = 4;
 /** A round button on the first screen. The id is that of the device, or of the lamps downstairs together. */
 export interface Shortcut { id: string; kind: 'lamps' | 'dishwasher' | 'airco'; name: string; device: Device }
 
+/** WattF or its maker cannot reach it, so nobody knows whether it is on. */
+export const gone = ({ availability, report }: Device) => availability === 'offline' || availability === 'unlinked' || report.activity === 'offline';
+
 /** Everything that someone may operate with one button, in the order of the screen. */
 export function possible(devices: Device[]): Shortcut[] {
   const of = (kind: Shortcut['kind'], found: Device[]) => found.map((device) => ({ id: kind === 'lamps' ? DOWNSTAIRS : device.id, kind, name: kind === 'lamps' ? 'Lampen beneden' : device.name, device }));
   return [
-    ...of('lamps', devices.filter((d) => d.control && d.report.lamps && indoors(d.report.groups ?? []).length > 1).slice(0, 1)),
+    ...of('lamps', devices.filter((d) => d.control && d.kind === 'lights' && (indoors(d.report.groups ?? []).length > 1 || d.availability === 'offline')).slice(0, 1)),
     ...of('dishwasher', devices.filter((d) => d.control?.start)),
     ...of('airco', devices.filter((d) => d.kind === 'airco' && d.control))
   ];
@@ -40,10 +43,10 @@ export function picks(devices: Device[], { shortcuts, summerShortcuts }: Chosen)
   return { all, summer: all.filter((id) => above.includes(id)) };
 }
 
-/** The buttons that stand on the first screen now. */
+/** The buttons that stand on the first screen now. One for the summer also stands there in winter as long as the device is on, or nobody would know. */
 export function chosen(devices: Device[], settings: Chosen, now: number): Shortcut[] {
   const { all, summer: only } = picks(devices, settings);
-  return possible(devices).filter((s) => all.includes(s.id) && (summer(now) || !only.includes(s.id)));
+  return possible(devices).filter((s) => all.includes(s.id) && (summer(now) || !only.includes(s.id) || (!gone(s.device) && s.device.report.activity === 'on')));
 }
 
 /** What an air conditioner does when someone turns it on: cooling in summer and heating for the rest of the year, unless someone chose. */
