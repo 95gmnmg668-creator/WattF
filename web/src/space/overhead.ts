@@ -153,6 +153,8 @@ export function overhead({ scene, camera, now, fromVector, fromDegrees, label, l
   const turnedTo = (v: typeof look) => facing(towards(v.azimuth, v.altitude), topOf(chosen)), turned = () => turnedTo(look);
   /** How you look when the horizon stands where it is drawn on the Nu screen. The house stands in that direction. */
   const start = { ...look };
+  /** What you looked at when you went home. It stays in sight on the way. */
+  let left: string | null = null;
   resize(DRAWN);
 
   return {
@@ -217,12 +219,25 @@ export function overhead({ scene, camera, now, fromVector, fromDegrees, label, l
       Object.assign(wish, look, { open: wish.open });
       trip = null;
     },
-    /** Lowers your eyes to the house again. */
-    home(lasts: number, room: number) {
-      if (trip?.out[1] === 1) return;
-      trip = { room: [room, 0], t: 0, lasts, from: camera.quaternion.clone(), to: turnedTo(start), wide: [camera.fov, start.open], radius: [radius, radius], out: [air.uniforms.out_!.value as number, 0] };
+    /** Lowers your eyes to the house again. From deep in the telescope you come out of it first, and that takes longer. */
+    home(room: number, done: () => void) {
+      if (trip?.out[1] === 1) return done();
+      const deep = Math.log(Math.max(1, start.open / camera.fov)), lasts = Math.min(4.6, 0.9 + deep * 0.85);
+      left = chosen;
+      chosen = null;
+      trip = { room: [room, 0], t: 0, lasts, from: camera.quaternion.clone(), to: turnedTo(start), late: deep > 0.7 ? 0.4 : 0, wide: [camera.fov, start.open], radius: [radius, radius], out: [air.uniforms.out_!.value as number, 0], done };
       Object.assign(look, start);
       Object.assign(wish, start);
+    },
+    /** Drops out of space right down to the house. */
+    arrive(lasts: number, done: () => void) {
+      chosen = null;
+      Object.assign(look, start);
+      Object.assign(wish, start);
+      group.visible = true;
+      resize(DRAWN);
+      trip = { room: [0, 0], t: 0, lasts, from: turnedTo({ ...start, altitude: start.altitude + 0.6 }), to: turnedTo(start), wide: [start.open, start.open], radius: [DRAWN, DRAWN], out: [0.3, 0], done };
+      air.uniforms.out_!.value = 0.3;
     },
     /** Puts the house where it is drawn on the Nu screen. `project` sets the lens, `dot` makes a place on the screen from -1 to 1. */
     settle(drawn: DOMRect, project: () => void, dot: (x: number, y: number) => THREE.Vector3) {
@@ -277,7 +292,7 @@ export function overhead({ scene, camera, now, fromVector, fromDegrees, label, l
         const { t, from, to, wide, radius: size, out, done, lasts, leaves = 1 } = trip, part = Math.min(1, t / leaves), k = out[1] ? part * part : soft(part);
         camera.quaternion.slerpQuaternions(from, to, glide(clamp((t - (trip.late ?? 0)) / ((trip.hump !== undefined && wide[1] < 40 ? 0.76 : 1) - (trip.late ?? 0)), 0, 1)));
         // zooming goes in proportion, and to somewhere else with a wider view in between
-        const zoom = trip.hump !== undefined ? soft(clamp((t - (wide[1] < wide[0] ? 0.3 : 0)) / 0.7, 0, 1)) : k;
+        const zoom = trip.hump !== undefined ? soft(clamp((t - (wide[1] < wide[0] ? 0.3 : 0)) / 0.7, 0, 1)) : trip.late ? soft(Math.min(1, t / 0.7)) : k;
         camera.fov = Math.min(80, Math.exp(Math.log(wide[0]) * (1 - zoom) + Math.log(wide[1]) * zoom + (trip.hump ?? 0) * Math.sin(Math.PI * t) ** 2));
         if (size[0] !== size[1]) resize(size[0] + (size[1] - size[0]) * k);
         air.uniforms.out_!.value = out[0] + (out[1] - out[0]) * k;
@@ -295,7 +310,7 @@ export function overhead({ scene, camera, now, fromVector, fromDegrees, label, l
         camera.fov = look.open;
       }
       for (const s of signs) s.look.opacity += ((s.id === chosen && !trip ? 0.75 : 0) - s.look.opacity) * (1 - Math.exp(-dt * 6));
-      const photo = farOf(chosen), down = !!chosen && (middleOf(chosen)?.dot(up) ?? 1) < 0.02, close = 1 - soft(clamp((camera.fov - 5) / 30, 0, 1)), ease = 1 - Math.exp(-dt * 2.2), u = air.uniforms;
+      const photo = farOf(chosen ?? left), goal = chosen ?? (trip && trip.t < 0.72 ? left : null), down = !!goal && (middleOf(goal)?.dot(up) ?? 1) < 0.02, close = 1 - soft(clamp((camera.fov - 5) / 30, 0, 1)), ease = 1 - Math.exp(-dt * 2.2), u = air.uniforms;
       u.through!.value += ((down ? 1 : 0) - (u.through!.value as number)) * ease;
       u.lens!.value = close;
       house?.fade(1 - Math.max(u.through!.value as number, close));

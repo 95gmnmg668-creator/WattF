@@ -16,6 +16,7 @@ test('a tap on the small planet flies into the solar system and back to the cost
   await evening(page);
   await expect(page.locator('.space')).toHaveCount(0);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' });
   // first the sky as it is above you, and from there you fly to it
   await expect(space.getByRole('heading', { name: 'Boven je hoofd' })).toBeVisible();
@@ -42,6 +43,7 @@ test('a moon next to a planet is shown from the side, with the real distances', 
   await page.request.put('/api/demo', { data: { day: 'nacht', hour: 23 } });
   await page.goto('/');
   await page.getByRole('button', { name: 'Jupiter vlak bij de maan' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' });
   await space.getByRole('button', { name: 'Bekijk vanuit de ruimte' }).click({ timeout: 40_000 });
   await expect(space.getByRole('heading', { name: 'Samenstand' })).toBeVisible({ timeout: 20_000 });
@@ -57,6 +59,7 @@ test('famous spacecraft stand with their planets, and Voyager 1 looks back at ho
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' });
   await space.getByRole('button', { name: 'Zonnestelsel' }).click({ timeout: 40_000 });
   await space.getByRole('button', { name: 'Ruimtevaart' }).click({ timeout: 30_000 });
@@ -78,6 +81,7 @@ test('the card with the words slides down until only the name is left', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' }), card = space.locator('.about'), high = async () => (await card.boundingBox())!.height;
   await space.getByRole('button', { name: 'Zonnestelsel' }).click({ timeout: 40_000 });
   // still on the way up: this comes right after it
@@ -108,6 +112,7 @@ test('what is far away unfolds and can be looked at', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(String(e)));
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' });
   await expect(space.getByRole('button', { name: 'Neptunus' })).toBeVisible({ timeout: 40_000 });
   await space.getByRole('button', { name: 'Ver weg' }).click();
@@ -128,6 +133,7 @@ test('when the system takes the graphics chip away it starts again, and the seco
   test.setTimeout(90_000);
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' }), lose = () => space.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.locator('.space.ready')).toBeVisible({ timeout: 40_000 });
   await lose();
@@ -142,6 +148,7 @@ test('without 3D the flat screen with the same planet opens', async ({ page }) =
   await page.addInitScript(() => { const old = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) { return kind.startsWith('webgl') ? null : (old as (...a: unknown[]) => unknown).call(this, kind, ...more); } as typeof old; });
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   await expect(page.locator('.gaze')).toContainText('Jupiter');
 });
 
@@ -151,6 +158,7 @@ test('from the sky above you straight to Artemis II, and along with it around th
   page.on('pageerror', (e) => errors.push(String(e)));
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' });
   await expect(space.getByRole('button', { name: /^Zon op \d\d:\d\d$/ })).toBeVisible({ timeout: 40_000 });
   await space.getByRole('button', { name: 'Ruimtevaart' }).click({ timeout: 30_000 });
@@ -175,6 +183,7 @@ test('the space station tells when it comes over your own town', async ({ page }
   await page.route('**/api/station', (route) => route.fulfill({ json: { place: { lat: 52.1, lon: 5.2 }, orbit: { EPOCH: '2027-01-02T00:00:00', MEAN_MOTION: 15.49, ECCENTRICITY: 0.0004, INCLINATION: 51.63, RA_OF_ASC_NODE: 320, ARG_OF_PERICENTER: 90, MEAN_ANOMALY: 270, BSTAR: 0.0002, MEAN_MOTION_DOT: 0.0001, MEAN_MOTION_DDOT: 0 } } }));
   await evening(page);
   await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Bekijk de hemel' }).click();
   const space = page.getByRole('region', { name: 'Zonnestelsel' });
   await space.getByRole('button', { name: 'Ruimtevaart' }).click({ timeout: 40_000 });
   await space.getByRole('button', { name: 'ISS' }).click();

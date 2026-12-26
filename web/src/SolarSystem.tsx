@@ -13,6 +13,8 @@ import { FAR, smallOf } from './space/far.ts';
 import type { Space } from './space/space.ts';
 
 /** What the astronauts are doing on that part of the way. */
+/** How long the Nu screen takes to come through, in ms. */
+const FADES = 650;
 const PHASES: Record<Live['phase'], string> = {
   round: 'Eerst een dag rond de aarde, om alles te testen.',
   out: 'De motor heeft gebrand. Nu vier dagen naar de maan.',
@@ -27,15 +29,26 @@ const idOf = (name: Name) => BODIES.find((b) => b.name === name)!.id;
 export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens; date: number; close: () => void; failed: () => void }) {
   const section = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), names = useRef<HTMLDivElement>(null), row = useRef<HTMLElement>(null), space = useRef<Space>(null);
   const [first] = useState(() => ({ about: heavens.about.map(idOf), lined: heavens.about.length > 1 || !!heavens.full, date }));
-  const [focus, setFocus] = useState<Spot | null>('Sky'), [picked, setPicked] = useState<string | null>(null), [going, setGoing] = useState(false), [old, setOld] = useState<Told | null>(null), [rises, setRises] = useState<Record<string, number | null>>({}), [far, setFar] = useState(false), [near, setNear] = useState(false), [part, setPart] = useState(0), [ready, setReady] = useState(false), [distances, setDistances] = useState<Record<Id, number> | null>(null), [probes, setProbes] = useState<Record<string, number>>({}), [fleet, setFleet] = useState(false), [orbit, setOrbit] = useState<{ known: Station; passes: Pass[]; say: Pick<typeof import('../../shared/station.ts'), 'dayOf' | 'tellPass'> } | null>(null), [moment, setMoment] = useState(date), [live, setLive] = useState<Live | null>(null), [down, setDown] = useState(false), [kept, setKept] = useState(false), [round, setRound] = useState(0);
+  const [focus, setFocus] = useState<Spot | null>('Sky'), [picked, setPicked] = useState<string | null>(null), [going, setGoing] = useState(false), [landed, setLanded] = useState(false), [old, setOld] = useState<Told | null>(null), [rises, setRises] = useState<Record<string, number | null>>({}), [far, setFar] = useState(false), [near, setNear] = useState(false), [part, setPart] = useState(0), [ready, setReady] = useState(false), [distances, setDistances] = useState<Record<Id, number> | null>(null), [probes, setProbes] = useState<Record<string, number>>({}), [fleet, setFleet] = useState(false), [orbit, setOrbit] = useState<{ known: Station; passes: Pass[]; say: Pick<typeof import('../../shared/station.ts'), 'dayOf' | 'tellPass'> } | null>(null), [moment, setMoment] = useState(date), [live, setLive] = useState<Live | null>(null), [down, setDown] = useState(false), [kept, setKept] = useState(false), [round, setRound] = useState(0);
   /** Close by, the card makes room for the surface by itself, unless you pull it up again. */
   const low = near ? !kept : down, tuck = (on: boolean) => { if (near) setKept(!on); else setDown(on); };
 
   /** Back to the costs: your eyes go down to the house, and the clock comes back around it. */
   const shut = useCallback(() => {
+    if (section.current?.classList.contains('going')) return;
     setGoing(true);
-    space.current?.home();
-    setTimeout(close, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
+    // only once the house stands still the Nu screen comes through, otherwise you see it twice
+    let there = false;
+    const arrived = () => {
+      if (there) return;
+      there = true;
+      setLanded(true);
+      setTimeout(close, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FADES);
+    };
+    if (!space.current) return arrived();
+    space.current.home(arrived);
+    // also when the drawing stands still
+    setTimeout(arrived, 8000);
   }, [close]);
 
   useEffect(() => {
@@ -138,7 +151,7 @@ export function SolarSystem({ heavens, date, close, failed }: { heavens: Heavens
   const at = <p>{new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' }).format(first.date)}</p>;
 
   return (
-    <section ref={section} className={`space${ready ? ' ready' : ''}${going ? ' going' : ''}`} aria-label="Zonnestelsel" data-on={focus ?? undefined}>
+    <section ref={section} className={`space${ready ? ' ready' : ''}${going ? ' going' : ''}${landed ? ' landed' : ''}`} aria-label="Zonnestelsel" data-on={focus ?? undefined}>
       <canvas key={round} ref={canvas} aria-hidden="true" />
       <div ref={names} className="names" aria-hidden="true" />
       {sky ? <header><h1>Boven je hoofd</h1>{at}</header>
