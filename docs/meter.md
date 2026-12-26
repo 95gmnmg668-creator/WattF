@@ -107,7 +107,7 @@ Dit staat uit. Zet het aan bij **Instellingen**, onder **Daikin bedienen**. Bij 
 
 | Apparaat | Wat kan | Grenzen van WattF |
 |---|---|---|
-| Airco | Aan, uit en temperatuur | 16 tot 30 °C |
+| Airco | Aan, uit, verwarmen, koelen of alleen ventileren, temperatuur, ventilator en luchtzuivering | 16 tot 30 °C |
 | Verwarming | Temperatuur in huis, per halve graad | 16 tot 23 °C |
 | Boiler | Temperatuur van het water, per graad | 50 tot 60 °C, zie [legionella](bedienen.md#grenzen-die-in-de-code-horen) |
 
@@ -117,7 +117,8 @@ Laat Daikin minder toe, dan gelden de grenzen van Daikin.
 - WattF zet de verwarming en het warme water nooit uit. Een airco die offline is, kun je niet bedienen.
 - Kiest iemand een temperatuur, dan verandert er pas iets na een tik op **Zet op**.
 - WattF kijkt vlak voor elke opdracht hoe het apparaat staat, en daarna tot drie keer of het is gelukt. Dat kan anderhalve minuut duren. Zolang Daikin het niet bevestigt, blijft de oude stand staan. Lukt het niet, dan staat dat er.
-- Een opdracht kost Daikin hooguit vijf verzoeken.
+- De ventilator en de luchtzuivering staan er alleen als Daikin ze voor die airco doorgeeft, en werken alleen als hij aanstaat. Bij ventileren is er geen temperatuur om in te stellen.
+- Een opdracht kost Daikin hooguit zes verzoeken.
 
 Een airco is zo met een echt apparaat bediend. De rest is alleen met een nagebootste Daikin getest.
 

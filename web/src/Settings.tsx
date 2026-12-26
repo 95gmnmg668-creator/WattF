@@ -9,6 +9,7 @@ import type { AircoMode, Settings, State } from '../../shared/types.ts';
 import { CalendarRow } from './CalendarRow.tsx';
 import { BinRow } from './BinRow.tsx';
 import { Choice } from './Choice.tsx';
+import { MODES } from './Climate.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { Logbook } from './Logbook.tsx';
 import { places } from './source.ts';
@@ -61,8 +62,8 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
         </Row>
       )}
       {round.some((x) => x.kind === 'airco') && (
-        <Row name="Airco aanzetten" note={s.aircoMode ? `Hij gaat altijd ${s.aircoMode === 'heating' ? 'verwarmen' : 'koelen'}.` : `Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Nu dus ${aircoMode(s, state.now) === 'heating' ? 'verwarmen' : 'koelen'}.`}>
-          <Choice<AircoMode | null> name="Airco aanzetten" value={s.aircoMode} pick={(aircoMode) => change({ aircoMode })} options={[{ value: null, label: 'Seizoen' }, { value: 'heating', label: 'Verwarmen' }, { value: 'cooling', label: 'Koelen' }]} />
+        <Row name="Airco aanzetten" note={s.aircoMode ? `Hij gaat altijd ${MODES[s.aircoMode].toLowerCase()}.` : `Van mei tot en met september gaat hij koelen, daarbuiten verwarmen. Nu dus ${MODES[aircoMode(s, state.now)].toLowerCase()}.`}>
+          <Choice<AircoMode | null> name="Airco aanzetten" value={s.aircoMode} pick={(aircoMode) => change({ aircoMode })} options={[{ value: null, label: 'Seizoen' }, { value: 'heating', label: 'Verwarmen' }, { value: 'cooling', label: 'Koelen' }, ...(s.aircoMode === 'fanOnly' || round.some((x) => x.device.report.modes?.includes('fanOnly')) ? [{ value: 'fanOnly' as const, label: 'Ventileren' }] : [])]} />
         </Row>
       )}
       <Row name="Energiecontract" note={contract.dynamic ? `Beursprijs plus ${(contract.markup * 100).toFixed(1).replace('.', ',')} cent opslag en ${(contract.tax * 100).toFixed(1).replace('.', ',')} cent belasting per kWh in ${yearOf(state.now)}.` : 'Elk uur dezelfde prijs.'}>
@@ -109,7 +110,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       {state.calendar && <CalendarRow calendar={state.calendar} now={state.now} refresh={refresh} />}
       {!demo && <BinRow bins={state.bins} refresh={refresh} />}
       {state.climate && (
-        <Row name="Daikin bedienen" note="Airco’s aan en uit, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt. De boiler kan ook later extra verwarmen, als iemand dat inplant of er ja op zegt.">
+        <Row name="Daikin bedienen" note="Airco’s aan en uit, met hun stand, ventilator en luchtzuivering, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt. De boiler kan ook later extra verwarmen, als iemand dat inplant of er ja op zegt.">
           <Choice name="Daikin bedienen" value={s.operateDaikin} pick={(operateDaikin) => change({ operateDaikin })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />
         </Row>
       )}

@@ -18,7 +18,7 @@ const schema = z.object({
   unloader: z.string().trim().max(14),
   wearers: z.array(z.object({ name: z.string().trim().max(14), ...fit, told: z.object({ date: z.string().max(10), feel: z.enum(['cold', 'fine', 'warm']), before: z.object(fit) }).nullable() })).max(MOST_WEARERS),
   deviceOrder: z.array(z.string().max(100)).max(100),
-  downstairs: z.array(z.string().max(100)).max(100).nullable(), shortcuts: z.array(z.string().max(100)).max(20).nullable(), summerShortcuts: z.array(z.string().max(100)).max(20), aircoMode: z.enum(['heating', 'cooling']).nullable(), look: z.enum(['dark', 'light']),
+  downstairs: z.array(z.string().max(100)).max(100).nullable(), shortcuts: z.array(z.string().max(100)).max(20).nullable(), summerShortcuts: z.array(z.string().max(100)).max(20), aircoMode: z.enum(['heating', 'cooling', 'fanOnly']).nullable(), look: z.enum(['dark', 'light']),
   roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
 }).strict();
 export const settingsPatch = schema.partial();

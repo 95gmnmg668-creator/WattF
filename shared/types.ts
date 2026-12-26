@@ -69,6 +69,12 @@ export interface Report {
   heats?: 'always' | 'schedule' | 'both';
   /** Air conditioner only: what it does while it is on. */
   mode?: 'heating' | 'cooling' | 'auto' | 'dry' | 'fanOnly';
+  /** Air conditioner only: what it can do of the things WattF may ask. Left out when it does not tell. */
+  modes?: AircoMode[];
+  /** Air conditioner only, while it is on: how hard it blows, and what someone may choose. Left out when there is nothing to choose. */
+  fan?: { now: Fan; can: Fan[] };
+  /** Air conditioner only: whether it cleans the air while it is on. Left out for a model that cannot. */
+  purifies?: boolean;
   /** Whether the device lets others change the target. Left out when it does not tell. */
   adjustable?: boolean;
   /** The targets someone may choose. Left out when it cannot be changed. */
@@ -186,6 +192,12 @@ export interface Command {
   lamps?: string[];
   /** The temperature it asks for, with `set`. */
   value?: number;
+  /** What an air conditioner has to do, with `on`. */
+  mode?: AircoMode;
+  /** How hard it has to blow, with `set`. */
+  fan?: Fan;
+  /** Whether it has to clean the air, with `set`. */
+  purify?: boolean;
   /** How the lamps have to shine, with `set`. */
   look?: Look;
   /** With `stop`: whether it was already washing, or still waiting for its start. */
@@ -240,7 +252,10 @@ export interface WeatherHour {
 export interface RainStep { start: number; mm: number }
 
 /** What an air conditioner may do when WattF turns it on. */
-export type AircoMode = 'heating' | 'cooling';
+export type AircoMode = 'heating' | 'cooling' | 'fanOnly';
+
+/** How hard an air conditioner blows: by itself, as quietly as it can, or a level from 1. */
+export type Fan = 'auto' | 'quiet' | number;
 
 export interface Settings {
   /** Id from the contract catalogue, or 'fixed'. */
