@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AircoMode, Dishes, Fan, Settings, State } from '../../shared/types.ts';
 import type { Look } from '../../shared/light.ts';
+import { FarClock } from '../../shared/newyear.ts';
 import { Locked } from './access.ts';
 import { request } from './source.ts';
 
@@ -17,11 +18,13 @@ export function useWattf() {
   const [locked, setLocked] = useState(false);
   // an answer to an older question must not overwrite a newer one
   const turn = useRef(0);
+  const [clock] = useState(() => new FarClock());
 
   const run = useCallback(async function ask(path: string, body?: unknown): Promise<void> {
-    const mine = ++turn.current;
+    const mine = ++turn.current, asked = Date.now();
     try {
       const next = await request(path, body);
+      clock.heard(next.now, asked, Date.now());
       if (mine === turn.current) setState(next);
       setLost(false);
       setLocked(false);
@@ -34,7 +37,7 @@ export function useWattf() {
       setLocked(shut);
       setLost(!shut);
     }
-  }, []);
+  }, [clock]);
 
   useEffect(() => {
     let stopped = false, timer: ReturnType<typeof setTimeout>;
@@ -49,8 +52,11 @@ export function useWattf() {
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', back); };
   }, [run]);
 
+  /** What time it is for WattF. null as long as that is not known. */
+  const time = useCallback(() => clock.at(Date.now()), [clock]);
+
   return {
-    state, lost, locked,
+    state, lost, locked, time,
     /** Resolves once the answer is on the screen. */
     change: (patch: Partial<Settings>) => run('/api/settings', patch),
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
