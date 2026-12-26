@@ -19,6 +19,11 @@ describe('time in Amsterdam', () => {
   it('crosses months and years', () => {
     expect(localDate(startOfDay(Date.UTC(2026, 11, 31, 12), 1))).toBe('2027-01-01');
   });
+  it('tells the same time as the system, also around the change of the clock', () => {
+    const system = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const told = (ms: number) => { const h = localHour(ms), s = Math.round(h * 3600), two = (n: number) => String(n).padStart(2, '0'); return `${localDate(ms)}, ${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+    for (const day of [Date.UTC(2027, 2, 27, 22), Date.UTC(2027, 9, 30, 22), Date.UTC(2026, 11, 31, 20)]) for (let ms = day; ms < day + 8 * HOUR; ms += 433_777) expect(told(ms)).toBe(system.format(ms));
+  });
   it('finds the next time the clock shows an hour', () => {
     expect(localHour(nextLocalHour(at(6.5), 7))).toBe(7);
     expect(nextLocalHour(at(7.2), 7)).toBe(at(31));

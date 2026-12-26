@@ -33,4 +33,5 @@ const DRAWN = {
 };
 export type SpeckName = keyof typeof DRAWN;
 
-export const Specks = memo(({ name, opacity }: { name: SpeckName; opacity: number }) => <g className={`specks ${name}`} style={{ opacity }}>{DRAWN[name]}</g>);
+/** Hidden as well once they are gone, or the hundreds of them are drawn again with every change of colour. */
+export const Specks = memo(({ name, opacity }: { name: SpeckName; opacity: number }) => <g className={`specks ${name}`} style={{ opacity, visibility: opacity ? undefined : 'hidden' }}>{DRAWN[name]}</g>);

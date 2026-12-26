@@ -79,6 +79,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(page.getByText('Gaat terug naar 50 °C')).toBeVisible();
       // turned off right then: nothing is sent, and the screen says that the boiler is still warmer
       engine.settings.update({ operateDaikin: false });
+      await expect(page.getByRole('alert')).toContainText('55 °C', { timeout: 10_000 });
       // Daikin reports the new temperature only after a while
       await engine.climate.get('boiler')!.settled;
       await expect(page.getByRole('alert')).toContainText('De boiler staat nog op 55 °C.', { timeout: 10_000 });

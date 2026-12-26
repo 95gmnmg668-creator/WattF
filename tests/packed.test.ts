@@ -30,5 +30,10 @@ it('sends text packed to who can unpack it, and pictures as they are', async () 
       expect(plain.packed).toBeUndefined();
       expect(plain.body.toString()).toBe(text);
     }
+    const state = await get('/api/state', 'gzip'), whole = await get('/api/state');
+    expect([state.packed, whole.packed]).toEqual(['gzip', undefined]);
+    expect(Object.keys(JSON.parse(gunzipSync(state.body).toString()) as object)).toEqual(Object.keys(JSON.parse(whole.body.toString()) as object));
+    // packing a few letters only makes them longer
+    expect((await get('/api/code', 'gzip')).packed).toBeUndefined();
   } finally { server.close(); running.stop(); }
 });
