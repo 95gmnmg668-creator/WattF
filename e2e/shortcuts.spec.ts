@@ -79,6 +79,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(airco).toHaveAttribute('aria-busy', 'false', { timeout: 25_000 });
       await expect(airco).toContainText('koel');
       expect(await part(airco)).toBe(100);
+      // only the ring tells that it is on, the circle stays as see-through as that of the dishwasher, which is off
+      const fill = (of: Locator) => of.evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(await fill(airco)).toBe(await fill(row.getByRole('button', { name: 'Vaatwasser', exact: true })));
       expect(daikin.writes.map((w) => w.body)).toEqual([{ value: 'cooling' }, { value: 'on' }]);
       // a day that does not follow the season: a long press swaps, and the airco stays on
       const swap = row.getByRole('group', { name: 'Stand van Airco Woonkamer' });
