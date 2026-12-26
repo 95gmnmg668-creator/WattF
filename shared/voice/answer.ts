@@ -1,6 +1,7 @@
 import { bandOf } from '../bands.ts';
 import { COOLED } from '../boiler.ts';
 import { capital, list } from '../format.ts';
+import { dayOut, everybody, jacketFor, jacketLines } from '../jacket.ts';
 import { WORTH_A_TIP } from '../plan.ts';
 import type { Advice, HeatingTip, Kind, Room, State, WeatherHour } from '../types.ts';
 import { outlook, restOfToday, tomorrow, type Outlook } from './outlook.ts';
@@ -67,6 +68,7 @@ export function answer(text: string, state: State, weather: WeatherHour[], contr
     case 'when': return timing(m.kinds, m.now, state);
     case 'cost': return costing(m.span, state);
     case 'forecast': return forecasting(m, state, weather);
+    case 'jacket': return dressing(m.day === 'tomorrow', state, weather);
     case 'today': case 'setup': return today(m.intent, state);
     case 'status': return status(state);
     case 'why': return reply('why', previous.why ?? 'Waarover wil je dat weten?', { heating: previous.heating ?? null });
@@ -212,6 +214,15 @@ function forecasting(m: Extract<Meaning, { intent: 'forecast' }>, state: State, 
       + (view.spread >= 0.1 ? ` Het goedkoopst is ${sayTime(view.cheapest.start, now)}.` : ' De prijs blijft ongeveer gelijk.') + (view.known ? '' : ' Dat is mijn schatting.'));
   }
   return reply('forecast', parts.join(' '), { why: 'Prijzen komen van de stroombeurs. Koud, mistig en windstil weer maakt stroom meestal duurder. Zon en wind maken het goedkoper.' });
+}
+
+/** The same advice as on the screen, in words that can be read aloud. */
+function dressing(next: boolean, state: State, weather: WeatherHour[]): Reply {
+  const day = dayOut(state.now, next), time = (ms: number) => sayTime(ms, state.now).replace(/^.* om /, '');
+  const people = everybody(state.settings.wearers).flatMap(({ name, shift }) => { const a = jacketFor(weather, state.rain, day, shift, time, sayDegrees); return a ? [{ name, ...a }] : []; });
+  if (!people.length) return reply('jacket', 'Het weer weet ik nu niet.');
+  const lines = jacketLines(people), said = lines[0]!.startsWith('Jas: ') ? people.map((p) => `${p.name}: ${p.title.toLowerCase()}`) : lines;
+  return reply('jacket', `${day.tomorrow ? 'Morgen. ' : ''}${said.join('. ')}.`, { why: people[0]!.text });
 }
 
 function sky(day: string, v: Outlook): string {

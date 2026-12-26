@@ -9,6 +9,7 @@ import { showerTip } from '../shared/shower.ts';
 import { isOutsideRoom } from '../shared/lights.ts';
 import { weatherNotes } from '../shared/outside.ts';
 import { rainNow, STEP } from '../shared/rain.ts';
+import { jacketOf } from '../shared/jacket.ts';
 import { remarkOf } from '../shared/remarks.ts';
 import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
@@ -493,6 +494,7 @@ export class Engine {
       saved: this.saved(now, devices), recap: this.recap(now, devices, prices, forecast, plan, loads),
       agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
+      jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, boost, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,

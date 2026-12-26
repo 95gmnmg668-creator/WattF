@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import { MOST_SETTLED, MOST_SHIFT, MOST_WEARERS } from '../shared/jacket.ts';
 import { SKY_TIPS } from '../shared/skytips.ts';
 import { CONTRACTS } from '../shared/tariff.ts';
 import type { Settings } from '../shared/types.ts';
@@ -7,6 +8,7 @@ import { readJson, writeSafely } from './tokens.ts';
 import { findPlace } from './towns.ts';
 
 const euros = z.number().min(0).max(5);
+const fit = { shift: z.number().min(-MOST_SHIFT).max(MOST_SHIFT), settled: z.number().int().min(0).max(MOST_SETTLED) };
 const schema = z.object({
   contract: z.enum(['fixed', ...CONTRACTS.map((c) => c.id)] as [string, ...string[]]),
   fixedBuy: euros, fixedSell: euros, home: z.boolean(), worthDay: euros, worthNight: euros,
@@ -14,13 +16,14 @@ const schema = z.object({
   place: z.string().refine((name) => findPlace(name) !== null, 'onbekende plaats').nullable(),
   keepReading: z.boolean(), keepAwake: z.boolean(), operateDaikin: z.boolean(), tipsOff: z.array(z.enum(SKY_TIPS)).max(SKY_TIPS.length),
   unloader: z.string().trim().max(14),
+  wearers: z.array(z.object({ name: z.string().trim().max(14), ...fit, told: z.object({ date: z.string().max(10), feel: z.enum(['cold', 'fine', 'warm']), before: z.object(fit) }).nullable() })).max(MOST_WEARERS),
   deviceOrder: z.array(z.string().max(100)).max(100),
   downstairs: z.array(z.string().max(100)).max(100).nullable(), shortcuts: z.array(z.string().max(100)).max(20).nullable(), summerShortcuts: z.array(z.string().max(100)).max(20), aircoMode: z.enum(['heating', 'cooling', 'fanOnly']).nullable(), look: z.enum(['dark', 'light']),
   roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
 }).strict();
 export const settingsPatch = schema.partial();
 
-export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, keepReading: true, keepAwake: false, operateDaikin: false, tipsOff: [], unloader: '', deviceOrder: [], downstairs: null, shortcuts: null, summerShortcuts: [], aircoMode: null, look: 'dark', roomNames: {} };
+export const DEFAULTS: Settings = { contract: 'anwb', fixedBuy: 0.29, fixedSell: 0.06, home: true, worthDay: 0.2, worthNight: 0.1, dishwasherReady: 7, dishwasherNight: false, place: null, keepReading: true, keepAwake: false, operateDaikin: false, tipsOff: [], unloader: '', wearers: [], deviceOrder: [], downstairs: null, shortcuts: null, summerShortcuts: [], aircoMode: null, look: 'dark', roomNames: {} };
 
 export class SettingsStore {
   current: Settings;
