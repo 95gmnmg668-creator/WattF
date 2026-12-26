@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { complain } from '../complain.ts';
 import { rangeOf, targetIn, type Part, type Target } from '../adapters/onecta.ts';
 import { onectaSession, type OnectaOptions, type OnectaSession } from '../adapters/onecta-session.ts';
 import type { AircoMode, Command } from '../../shared/types.ts';
@@ -44,7 +45,7 @@ export class OnectaControl {
     try {
       const { command, check } = await this.send(wish, by);
       if (!check) this.busy = false;
-      else this.settled = this.confirm(command, wish).catch((e: unknown) => console.warn(e)).finally(() => { this.busy = false; });
+      else this.settled = this.confirm(command, wish).catch((e: unknown) => complain('Nakijken bij Daikin lukt niet', e)).finally(() => { this.busy = false; });
       return command;
     } catch (e) {
       this.busy = false;

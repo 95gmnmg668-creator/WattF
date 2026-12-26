@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import { complain } from './complain.ts';
 import type { Device, Finish } from '../shared/types.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
@@ -86,6 +87,6 @@ export class FinishWatch {
     const changed = JSON.stringify(next) !== JSON.stringify(this.state);
     this.state = next;
     // a full disk must not stop the screen
-    try { if (changed) writeSafely(this.path, JSON.stringify(next)); } catch (e) { console.warn(`Onthouden dat de vaatwasser klaar is lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+    try { if (changed) writeSafely(this.path, JSON.stringify(next)); } catch (e) { complain('Onthouden dat de vaatwasser klaar is lukt niet', e); }
   }
 }

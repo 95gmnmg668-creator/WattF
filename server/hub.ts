@@ -26,7 +26,7 @@ export class Hub {
   private entries: Entry[];
   private timer: NodeJS.Timeout | undefined;
   private listeners: ((device: Device) => void)[] = [];
-  private failures: ((device: Device) => void)[] = [];
+  private failures: ((device: Device, error: unknown) => void)[] = [];
   private simulated: boolean;
 
   constructor(config: Config, tokens: TokenStore, simulated: boolean) {
@@ -37,7 +37,7 @@ export class Hub {
   onRead(listener: (device: Device) => void) { this.listeners.push(listener); }
 
   /** Called each time a device does not answer. */
-  onFail(listener: (device: Device) => void) { this.failures.push(listener); }
+  onFail(listener: (device: Device, error: unknown) => void) { this.failures.push(listener); }
 
   /** Reads on and on, but a device is left alone while `awake` is false for it. */
   start(awake: (kind: Device['kind']) => boolean = () => true) {
@@ -85,7 +85,7 @@ export class Hub {
       e.error = message;
       e.problem = problemIn(error);
       e.fails++;
-      for (const listener of this.failures) listener(this.describe(e, Date.now()));
+      for (const listener of this.failures) listener(this.describe(e, Date.now()), error);
     }
   }
 

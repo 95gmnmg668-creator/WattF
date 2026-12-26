@@ -8,6 +8,8 @@ const KEEP = 200;
 export class CommandLog {
   private commands: Command[];
   private path: string | null;
+  /** Called when it is known how a command ended. */
+  ended: (command: Command) => void = () => {};
 
   /** Without a directory nothing is kept. */
   constructor(dir: string | null) {
@@ -24,6 +26,7 @@ export class CommandLog {
     const others = this.commands.filter((c) => c.id !== command.id);
     this.commands = [...others, command].slice(-KEEP);
     if (this.path) writeSafely(this.path, JSON.stringify(this.commands, null, 2));
+    if (command.status !== 'requested' && command.status !== 'sent') this.ended(command);
   }
 
   /** What went wrong since then, for each lamp or group that was not asked anything after it. */

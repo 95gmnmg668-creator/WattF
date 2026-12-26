@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { complain } from './complain.ts';
 import { localDate, startOfDay } from '../shared/time.ts';
 import type { Device } from '../shared/types.ts';
 
@@ -114,7 +115,7 @@ export class Readings {
 
   private safely(work: () => void) {
     // a full disk must not stop the screen
-    try { work(); } catch (e) { console.warn(`Metingen bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+    try { work(); } catch (e) { complain('Metingen bewaren lukt niet', e); }
   }
 
   /** Minutes of today without readings, up to now. */
