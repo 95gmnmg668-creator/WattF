@@ -10,7 +10,7 @@ export interface Moment extends Pick<State, 'now' | 'weather'> {
   moon: number;
   /** The date for the phase of the moon. Example days have a made-up date, so those use today's moon. */
   date: number;
-  /** Just after sunrise or in the last two hours before sunset. */
+  /** Just after sunrise or in the last hour and a half before the first dark hour. */
   low: boolean;
 }
 
@@ -23,10 +23,10 @@ export function momentAt(state: State, seen: number | null): Moment {
   const half = Math.min(9, Math.max(3, dusk - noon));
   // a later hour shows where the sun ends up in it, so in the last hour of the day it touches the hills
   const at = hour + (later ? 0.8 : 0), middle = noon + 12;
-  return { now, weather: later ?? state.weather, sun: (at - noon) / half, moon: ((at < noon ? at + 24 : at) - middle) / (12 - half), date: state.demo?.day && !state.demo.dated ? Date.now() + now - state.now : now, low: hour > dusk - 2.1 || hour < noon - half + 1.1 };
+  return { now, weather: later ?? state.weather, sun: (at - noon) / half, moon: ((at < noon ? at + 24 : at) - middle) / (12 - half), date: state.demo?.day && !state.demo.dated ? Date.now() + now - state.now : now, low: hour > dusk - 1.6 || hour < noon - half + 1.1 };
 }
 
-type Look = 'night' | 'clear' | 'partly' | 'low' | 'cloudy' | 'fog' | 'rain' | 'snow';
+export type Look = 'night' | 'clear' | 'partly' | 'low' | 'cloudy' | 'fog' | 'rain' | 'snow';
 
 /** How much of the sky is covered, from 0 to 1. Without measured cover the weather code gives a rough idea. */
 export function coverOf(weather: WeatherHour | null | undefined): number {
