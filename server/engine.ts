@@ -6,6 +6,7 @@ import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { boostOptions, boostQuestion, RAISE } from '../shared/boost.ts';
 import { showerTip } from '../shared/shower.ts';
+import { isOutsideRoom } from '../shared/lights.ts';
 import { weatherNotes } from '../shared/outside.ts';
 import { rainNow, STEP } from '../shared/rain.ts';
 import { remarkOf } from '../shared/remarks.ts';
@@ -650,7 +651,7 @@ export class Engine {
 
   private lights(now: number, devices: Device[], prices: PriceSlot[]): LightNote | null {
     const names = this.settings.current.roomNames;
-    const rooms = devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => (d.report.rooms ?? []).filter((r) => !d.report.groups?.some((g) => g.id === r.id && g.outside)))
+    const rooms = devices.filter((d) => d.kind === 'lights' && d.availability === 'live').flatMap((d) => (d.report.rooms ?? []).filter((r) => !isOutsideRoom(r, d.report.groups)))
       .filter((r) => r.since != null && now - r.since >= LIGHTS_TOO_LONG * HOUR);
     if (!rooms.length) return null;
     const from = Math.min(...rooms.map((r) => r.since!)), kw = rooms.reduce((n, r) => n + r.watts, 0) / 1000;

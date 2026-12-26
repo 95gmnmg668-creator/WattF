@@ -1,4 +1,4 @@
-import type { LampGroup } from './types.ts';
+import type { Device, LampGroup, Room } from './types.ts';
 
 /** Kinds of rooms and zones in the Hue app that are outside the house. */
 const OUTSIDE = new Set(['terrace', 'garden', 'driveway', 'carport', 'balcony', 'porch', 'barbecue', 'pool']);
@@ -25,4 +25,25 @@ export function downstairs(groups: LampGroup[], picked: string[] | null): string
 export function lampsOf(groups: LampGroup[], rooms: string[]): string[] {
   const outside = new Set(groups.filter((g) => g.outside).flatMap((g) => g.lamps));
   return [...new Set(groups.filter((g) => rooms.includes(g.id)).flatMap((g) => g.lamps))].filter((l) => !outside.has(l));
+}
+
+/** A room outside the house. Without groups, when WattF may only look, the name is all there is. */
+export const isOutsideRoom = (room: Room, groups?: LampGroup[]) => groups?.find((g) => g.id === room.id)?.outside ?? isOutside(room.name);
+
+/** What burns by the last answer of the lamps: how many rooms in the house, and whether there is light outside. */
+export function burning(devices: Device[]): { rooms: number; outside: boolean } {
+  let rooms = 0, outside = false;
+  for (const { kind, availability, report } of devices) {
+    if (kind !== 'lights' || availability !== 'live') continue;
+    const { groups, lamps = [] } = report, garden = new Set(groups?.filter((g) => g.outside).flatMap((g) => g.lamps)), lit = lamps.filter((l) => l.on).map((l) => l.id);
+    outside ||= lit.some((l) => garden.has(l));
+    for (const room of report.rooms ?? []) {
+      if (!room.on) continue;
+      const own = groups?.find((g) => g.id === room.id)?.lamps.filter((l) => lit.includes(l)) ?? [];
+      if (isOutsideRoom(room, groups)) outside = true;
+      // a lamp at the front door can be in the hall and in a zone outside
+      else if (!own.length || own.some((l) => !garden.has(l))) rooms++;
+    }
+  }
+  return { rooms, outside };
 }

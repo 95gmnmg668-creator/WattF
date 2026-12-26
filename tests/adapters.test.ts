@@ -29,8 +29,8 @@ describe('every connection against an imitated device', () => {
   it('SolarEdge', async () => expect(await read('solar')).toMatchObject({ activity: 'running', power: { value: 1500, quality: 'measured' } }));
   it('Philips Hue', async () => {
     const report = await read('lights');
-    expect(report.rooms!.map((r) => [r.name, r.on, r.lamps])).toEqual([['Kamer A', true, 4], ['Kamer B', true, 4], ['Woonkamer', true, 5]]);
-    expect(report.power).toEqual({ value: 13 * 9, quality: 'estimated' });
+    expect(report.rooms!.map((r) => [r.name, r.on, r.lamps])).toEqual([['Kamer A', true, 4], ['Kamer B', true, 4], ['Woonkamer', true, 5], ['Tuin', true, 2]]);
+    expect(report.power).toEqual({ value: 15 * 9, quality: 'estimated' });
   });
   it('Bosch dishwasher', async () => {
     expect(await read('dishwasher')).toEqual({ activity: 'on', door: 'closed' });
