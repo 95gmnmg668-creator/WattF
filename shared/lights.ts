@@ -5,9 +5,13 @@ const OUTSIDE = new Set(['terrace', 'garden', 'driveway', 'carport', 'balcony', 
 export const isOutside = (name: string, kind?: string) => OUTSIDE.has(kind ?? '') || /\b(buiten|tuin|achtertuin|voortuin|terras|balkon|oprit|veranda|overkapping|carport)/i.test(name);
 
 export const isDownstairs = (name: string, kind?: string) => kind === 'downstairs' || /\b(beneden|begane grond|downstairs)\b/i.test(name);
+export const isUpstairs = (name: string) => /^(boven|bovenverdieping|upstairs)$/i.test(name.trim());
 
 /** The command that belongs to these rooms together, next to the ids that the bridge gives to its own. */
 export const DOWNSTAIRS = 'downstairs';
+export const UPSTAIRS = 'upstairs';
+export type Floor = typeof DOWNSTAIRS | typeof UPSTAIRS;
+export const isFloor = (id: string): id is Floor => id === DOWNSTAIRS || id === UPSTAIRS;
 
 /** Rooms that can be downstairs. What is outside never takes part. */
 export const indoors = (groups: LampGroup[]) => groups.filter((g) => g.type === 'room' && !g.outside);
@@ -19,6 +23,14 @@ export function downstairs(groups: LampGroup[], picked: string[] | null): string
   // a zone for a few lamps downstairs can carry the name too, so the one with the most lamps counts
   const [zone] = groups.filter((g) => g.type === 'zone' && g.downstairs).sort((a, b) => b.lamps.length - a.lamps.length), inZone = rooms.filter((r) => r.lamps.every((l) => zone?.lamps.includes(l)));
   return inZone.length ? inZone.map((r) => r.id) : null;
+}
+
+/** Ids of the rooms on a floor. Upstairs is every room in the house that is not downstairs. null when nobody knows, or when nothing is there. */
+export function floor(groups: LampGroup[], picked: string[] | null, which: Floor): string[] | null {
+  const below = downstairs(groups, picked);
+  if (which === DOWNSTAIRS || !below?.length) return below;
+  const above = indoors(groups).filter((r) => !below.includes(r.id)).map((r) => r.id);
+  return above.length ? above : null;
 }
 
 /** Ids of the lamps in those rooms. A lamp that is also in a group outside is left alone. */

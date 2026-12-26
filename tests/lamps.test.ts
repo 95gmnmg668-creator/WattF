@@ -11,7 +11,7 @@ import { CommandLog } from '../server/control/log.ts';
 import { checkBridge, tryLamp } from '../server/lamps.ts';
 import { startWattf } from '../server/setup.ts';
 import { glow, hexAt, pointOf, reach, wheelOf } from '../shared/light.ts';
-import { downstairs, isOutside } from '../shared/lights.ts';
+import { downstairs, floor, isOutside } from '../shared/lights.ts';
 import { chosen } from '../shared/shortcuts.ts';
 import type { Device, Lamp, LampGroup } from '../shared/types.ts';
 import { startBridge } from './bridge.ts';
@@ -283,11 +283,20 @@ describe('on the screen', () => {
     expect(await below(false)).toBe(200);
     expect(await below(true)).toBe(200);
     expect(burning()).toEqual(['k1', 'h1', 't1', 's1']);
+    // upstairs is every other room in the house, and neither the garden nor downstairs takes part
+    expect(await tap({ device: 'lights', lamp: 'upstairs', on: false })).toBe(200);
+    expect(burning()).toEqual(['k1', 'h1', 't1']);
+    expect(device().control!.last).toMatchObject({ part: 'upstairs', status: 'confirmed', by: 'person' });
+    expect(await tap({ device: 'lights', lamp: 'upstairs', on: true })).toBe(200);
+    expect(burning()).toEqual(['k1', 'h1', 't1', 's1']);
   });
   it('knows what is downstairs from a zone in the Hue app, until someone picks it', () => {
     const groups: LampGroup[] = [{ id: 'k', name: 'Keuken', type: 'room', lamps: ['1', '2'] }, { id: 't', name: 'Trap', type: 'room', lamps: ['3', '4'] }, { id: 'b', name: 'Tuin', type: 'room', lamps: ['5'], outside: true }, { id: 'z', name: 'Beneden', type: 'zone', lamps: ['1', '2', '3', '5'], downstairs: true }];
     expect(downstairs(groups, null)).toEqual(['k']);
     expect(downstairs(groups, ['t', 'b'])).toEqual(['t']);
+    expect(floor(groups, null, 'upstairs')).toEqual(['t']);
+    expect(floor(groups, ['k', 't'], 'upstairs')).toBeNull();
+    expect(floor(groups.slice(0, 3), null, 'upstairs')).toBeNull();
     // another zone with that name, for a few lamps only, changes nothing
     expect(downstairs([{ id: 'y', name: 'Beneden sfeer', type: 'zone', lamps: ['3', '4'], downstairs: true }, ...groups], null)).toEqual(['k']);
     expect(downstairs(groups.slice(0, 3), null)).toBeNull();

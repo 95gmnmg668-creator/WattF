@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DOWNSTAIRS } from '../../shared/lights.ts';
+import { DOWNSTAIRS, isFloor, isUpstairs, UPSTAIRS } from '../../shared/lights.ts';
 import { aircoMode, chosen, gone, spot, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock, list } from '../../shared/format.ts';
 import type { AircoMode, Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
@@ -70,18 +70,25 @@ function Circle({ kind, label, on, busy = false, able = true, word, tap, hold, s
   );
 }
 
-/** The other rooms and zones, each with one tap on or off. */
+/** The floors with their rooms next to them, what is outside and the zones, each with one tap on or off. */
 function Rooms({ device, state, set }: { device: Shortcut['device']; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> }) {
-  const [tapped, setTapped] = useState<Record<string, boolean>>({}), { report: { lamps = [], groups = [] }, control } = device, last = control!.last;
-  const several = (g: LampGroup) => g.type === 'zone' && !g.downstairs;
+  const [tapped, setTapped] = useState<Record<string, boolean>>({}), { report: { lamps = [], groups = [] }, control } = device, last = control!.last, live = device.availability === 'live';
+  const button = (id: string, name: string, able: boolean, lit: boolean, lead = false) => {
+    const wish = tapped[id] ?? (last?.part === id && waits(last, state.now) ? last.action === 'on' : null);
+    const tap = async () => { if (wish != null) return; setTapped((t) => ({ ...t, [id]: !lit })); await set(device.id, id, !lit); setTapped((t) => Object.fromEntries(Object.entries(t).filter(([x]) => x !== id))); };
+    return <button key={id} type="button" className={lead ? 'lead' : undefined} role="switch" aria-checked={wish ?? lit} aria-busy={wish != null} aria-disabled={wish != null || undefined} disabled={wish == null && (!able || !live)} data-state={(wish ?? lit) ? 'on' : undefined} onClick={() => void tap()}>{name}</button>;
+  };
+  const group = (g: LampGroup) => {
+    const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable);
+    return button(own.length === 1 ? own[0]!.id : g.id, g.name, able.length > 0, able.some((l) => l.on));
+  };
+  const rooms = groups.filter((g) => g.type === 'room'), floors = ([[DOWNSTAIRS, 'Beneden'], [UPSTAIRS, 'Boven']] as const).map(([id, name]) => ({ id, name, ...look(device, state.settings.downstairs, id) })).filter((f) => f.rooms);
+  // the floors stand there already, also when the Hue app has a zone for them
+  const zones = groups.filter((g) => g.type === 'zone' && !g.downstairs && !(floors.length > 1 && isUpstairs(g.name))), rest = [...rooms.filter((r) => !floors.some((f) => f.rooms!.includes(r.id))), ...zones];
   return (
-    <div className="more" role="group" aria-label="Andere lampen">
-      {[...groups.filter(several), ...groups.filter((g) => g.type === 'room')].map((g) => {
-        const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.some((l) => l.on), id = own.length === 1 ? own[0]!.id : g.id;
-        const wish = tapped[id] ?? (last?.part === id && waits(last, state.now) ? last.action === 'on' : null);
-        const tap = async () => { if (wish != null) return; setTapped((t) => ({ ...t, [id]: !lit })); await set(device.id, id, !lit); setTapped((t) => Object.fromEntries(Object.entries(t).filter(([x]) => x !== id))); };
-        return <button key={g.id} type="button" role="switch" aria-checked={wish ?? lit} aria-busy={wish != null} aria-disabled={wish != null || undefined} disabled={wish == null && (!able.length || device.availability !== 'live')} data-state={(wish ?? lit) ? 'on' : undefined} onClick={() => void tap()}>{g.name}</button>;
-      })}
+    <div className="more floors" role="group" aria-label="Lampen per verdieping">
+      {floors.map((f) => <div key={f.id}>{button(f.id, f.name, f.able, f.lit > 0, true)}<div>{rooms.filter((r) => f.rooms!.includes(r.id)).map(group)}</div></div>)}
+      {rest.length > 0 && <div>{floors.length > 0 && <span className="lead">Overig</span>}<div>{rest.map(group)}</div></div>}
     </div>
   );
 }
@@ -90,15 +97,18 @@ function Rooms({ device, state, set }: { device: Shortcut['device']; state: Stat
 const Gone = ({ kind, name }: { kind: Shortcut['kind']; name: string }) => <Circle kind={kind} label={`${name}, niet bereikbaar`} on={null} able={false} word="offline" state="gone" ring={{ part: null, tone: 'plain' }} tap={() => {}} />;
 
 function LampsCircle({ of: { device, kind, name }, state, set, open, more, show }: { of: Shortcut; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> } & Tell) {
-  const [tapped, setTapped] = useState<boolean | null>(null), { rooms, able, lit, count } = look(device, state.settings.downstairs), last = device.control!.last;
+  const [tapped, setTapped] = useState<boolean | null>(null), { rooms, able, lit, count } = look(device, state.settings.downstairs), last = device.control!.last, above = look(device, state.settings.downstairs, UPSTAIRS), house = count + above.count;
   const hold = () => show(!more), others = more && <Rooms device={device} state={state} set={set} />;
   if (gone(device)) return <Gone kind={kind} name={name} />;
   if (!rooms) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} hold={hold} />{others}</>;
-  if (!able) return <><Gone kind={kind} name={name} />{others}</>;
+  if (!house) return <Gone kind={kind} name={name} />;
+  const ring = (below: number): Status => ({ part: (below + above.lit) / house, tone: 'light' }), upstairs = above.count ? `, boven ${above.lit} van ${above.count} aan` : '';
+  // no power downstairs, but upstairs can still be reached
+  if (!able) return <><Circle kind={kind} label={`${name}, niet bereikbaar${upstairs}`} on={null} ring={ring(0)} tap={hold} hold={hold} />{others}</>;
   const wish = tapped ?? (last?.part === DOWNSTAIRS && waits(last, state.now) ? last.action === 'on' : null);
   const tap = async () => { const to = !lit; setTapped(to); await set(device.id, DOWNSTAIRS, to); setTapped(null); };
   const burns = wish == null ? lit : wish ? Math.max(lit, 1) : 0;
-  return <><Circle kind={kind} label={`${name}, ${wish != null ? going(wish).toLowerCase() : lit ? `${lit} van ${count} aan` : 'alles uit'}`} on={wish ?? lit > 0} busy={wish != null} ring={{ part: burns / count, tone: 'light' }} able={device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
+  return <><Circle kind={kind} label={`${name}, ${wish != null ? going(wish).toLowerCase() : lit ? `${lit} van ${count} aan` : 'alles uit'}${upstairs}`} on={wish ?? lit > 0} busy={wish != null} ring={ring(burns)} able={device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
 }
 
 function AircoCircle({ of: { device, kind, name }, state, several, set, more, show }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
@@ -199,7 +209,7 @@ export function Shortcuts({ state, lamp, climate, open, refresh }: { state: Stat
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', key); };
   }, [more]);
   if (!shown.length) return null;
-  const failed = shown.map(({ kind, device }) => wrong(kind === 'lamps' ? device.control!.failed?.find((c) => c.part === DOWNSTAIRS || more === DOWNSTAIRS) : device.control!.last, state.now)).find((c) => c && c.id !== closed);
+  const failed = shown.map(({ kind, device }) => wrong(kind === 'lamps' ? device.control!.failed?.find((c) => isFloor(c.part ?? '') || more === DOWNSTAIRS) : device.control!.last, state.now)).find((c) => c && c.id !== closed);
   const text = said ?? (failed ? `Niet gelukt. ${failed.reason}.` : null);
   return (
     <div className="shortcuts" ref={all}>

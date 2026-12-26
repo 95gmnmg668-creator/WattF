@@ -150,7 +150,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     const { bridge, machine, url, close } = await atHome();
     bridge.lamps.push(...['Slaapkamer', 'Badkamer', 'Overloop', 'Tuin'].map((room, i) => ({ id: `x${i}`, name: `Lamp ${room}`, on: i === 0, status: 'connected', room, archetype: 'sultan_bulb' })), { id: 'x9', name: 'Nachtlamp', on: false, status: 'connected', room: 'Slaapkamer', archetype: 'sultan_bulb' });
     bridge.zones.push({ name: 'Boven', lamps: ['x0', 'x1', 'x2', 'x9'] });
-    const row = page.getByRole('group', { name: 'Snel bedienen' }), said = page.locator('.shortcuts').getByRole('status'), more = row.getByRole('group', { name: 'Andere lampen' }), programs = row.getByRole('group', { name: 'Programma’s' });
+    const row = page.getByRole('group', { name: 'Snel bedienen' }), said = page.locator('.shortcuts').getByRole('status'), more = row.getByRole('group', { name: 'Lampen per verdieping' }), programs = row.getByRole('group', { name: 'Programma’s' });
     const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rondjes-${name}-${what}.png` }); };
     const long = async (on: Locator) => { await on.hover(); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
     try {
@@ -164,13 +164,22 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       const above = more.getByRole('switch', { name: 'Boven' });
       await expect(above).toBeChecked();
       expect(bridge.writes).toEqual([]);
-      await expect(more.getByRole('switch', { name: 'Beneden' })).toHaveCount(0);
+      await expect(more.getByRole('switch', { name: 'Beneden' })).toBeChecked();
+      // the zone with that name in the Hue app does not stand there a second time
+      await expect(more.getByRole('switch', { name: 'Boven' })).toHaveCount(1);
+      // the ring counts the whole house without the garden: two of three below and one of four above
+      const part = () => lamps.locator('.part').evaluate((e) => Math.round(parseFloat((e as SVGElement).style.strokeDasharray)));
+      await expect(row.getByRole('switch', { name: 'Lampen beneden, 2 van 3 aan, boven 1 van 4 aan' })).toBeVisible();
+      expect(await part()).toBe(43);
       await shot('meer-lampen');
       expect(await more.locator('button').evaluateAll((all) => all.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; }))).toBe(true);
       await above.click();
       await expect(above).not.toBeChecked({ timeout: 500 });
       await expect(above).toHaveAttribute('aria-busy', 'false', { timeout: 10_000 });
-      expect(bridge.writes).toEqual([{ path: '/clip/v2/resource/grouped_light/alles-Boven', body: { on: { on: false } } }]);
+      // only the lamp that burned, so that exactly that one can come back
+      expect(bridge.writes).toEqual([{ path: '/clip/v2/resource/light/x0', body: { on: { on: false } } }]);
+      await expect(lamps).toBeChecked();
+      expect(await part()).toBe(29);
       await page.keyboard.press('Escape');
       await expect(more).toHaveCount(0);
 

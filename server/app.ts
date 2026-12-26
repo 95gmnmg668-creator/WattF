@@ -6,7 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { createGzip } from 'node:zlib';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
-import { DOWNSTAIRS, downstairs, lampsOf } from '../shared/lights.ts';
+import { floor, isFloor, lampsOf } from '../shared/lights.ts';
 import { tell } from './complain.ts';
 import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
@@ -196,7 +196,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           const { device, lamp } = wish.data, lamps = engine.lamps.get(device);
           if (!lamps) return json(404, { error: 'WattF mag hier geen lampen schakelen' });
           // only what the screen shows
-          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = 'on' in wish.data && lamp === DOWNSTAIRS ? downstairs(groups, engine.settings.current.downstairs) : null;
+          const groups = engine.hub.devices().find((d) => d.id === device)?.report.groups ?? [], rooms = 'on' in wish.data && isFloor(lamp) ? floor(groups, engine.settings.current.downstairs, lamp) : null;
           if (!rooms && !engine.hub.devices().some((d) => d.id === device && [...d.report.lamps ?? [], ...d.report.groups ?? []].some((l) => l.id === lamp))) return json(409, { error: 'Deze lamp staat niet op het scherm' });
           const done = 'look' in wish.data ? lamps.look(lamp, wish.data.look, 'person') : rooms ? lamps[wish.data.on ? 'back' : 'off'](lampsOf(groups, rooms), lamp, 'person') : lamps.set(lamp, wish.data.on, 'person');
           if ((await done).status === 'confirmed') await engine.hub.refresh(device);
