@@ -17,6 +17,9 @@ const CLEANING = { from: 58, above: 3 };
 
 export type Wish = { on: boolean; /** Air conditioner only: what it has to do once it is on. */ mode?: AircoMode } | { fan: Fan } | { /** Air conditioner only: whether it cleans the air. */ purify: boolean } | { target: number; /** Undoes what WattF itself changed, so it may be a temperature that nobody can choose here. */ back?: true };
 
+/** What has to hold at the very moment of sending. Between looking and sending there is time, in which someone may change their mind. */
+export interface Terms { /** Whether WattF may still send this. */ allowed?: () => boolean; /** The temperature that Daikin has to report. Another one means that someone chose it, and that stays. */ expected?: number }
+
 interface Options { device: string; part: Part; gateway?: string; link: OnectaOptions; tokens: TokenStore; log: CommandLog; clock?: () => number; wait?: (ms: number) => Promise<void>; /** After every answer from Daikin that follows a command. */ looked?: () => Promise<void> }
 
 /**
@@ -32,6 +35,7 @@ export class OnectaControl {
   busy = false;
   /** Ends when it is known whether the last command worked. */
   settled: Promise<unknown> = Promise.resolve();
+  private shown: Promise<unknown> = Promise.resolve();
 
   constructor(options: Options) {
     this.options = options;
@@ -39,11 +43,12 @@ export class OnectaControl {
   }
 
   /** Sends one command, once. Returns when it is sent or refused; whether it worked appears in the log later. null while another command runs. */
-  async set(wish: Wish, by: Command['by']): Promise<Command | null> {
+  async set(wish: Wish, by: Command['by'], terms: Terms = {}): Promise<Command | null> {
     if (this.busy) return null;
     this.busy = true;
     try {
-      const { command, check } = await this.send(wish, by);
+      const { command, check } = await this.send(wish, by, terms);
+      await this.shown;
       if (!check) this.busy = false;
       else this.settled = this.confirm(command, wish).catch((e: unknown) => complain('Nakijken bij Daikin lukt niet', e)).finally(() => { this.busy = false; });
       return command;
@@ -58,7 +63,7 @@ export class OnectaControl {
 
   close() { this.closed = true; }
 
-  private async send(wish: Wish, by: Command['by']): Promise<{ command: Command; check: boolean }> {
+  private async send(wish: Wish, by: Command['by'], { allowed = () => true, expected }: Terms): Promise<{ command: Command; check: boolean }> {
     const { device, log, link } = this.options, at = this.now();
     let command: Command = { id: randomUUID(), device, action: 'on' in wish ? (wish.on ? 'on' : 'off') : 'set', ...('target' in wish && { value: wish.target }), ...('on' in wish && wish.mode && { mode: wish.mode }), ...('fan' in wish && { fan: wish.fan }), ...('purify' in wish && { purify: wish.purify }), start: at, by, at, expires: at + VALID, status: 'requested' };
     const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return { command, check: false }; };
@@ -67,10 +72,12 @@ export class OnectaControl {
     if (this.session.left() < COST) return refuse('Daikin laat vandaag bijna geen verzoeken meer toe. Gebruik de Onecta-app of de afstandsbediening');
     let target: Target | null;
     try { target = await this.look(); } catch { return refuse('Daikin antwoordt niet. Er is niets veranderd'); }
-    // what Daikin just said may differ from what is on the screen
-    await this.options.looked?.();
+    // what Daikin just said may differ from what is on the screen. The command does not wait for that: every moment after looking counts
+    this.shown = Promise.resolve(this.options.looked?.()).catch((e: unknown) => complain('Scherm bijwerken na Daikin lukt niet', e));
     const reason = this.obstacle(target, wish);
     if (reason || !target) return refuse(reason ?? 'Dit apparaat staat niet meer in je Onecta-app');
+    const { set } = target;
+    if (expected != null && set?.value !== expected) return update({ status: 'failed', kept: 'changed', reason: 'Iemand heeft de temperatuur veranderd. WattF heeft niets verstuurd' });
     if (reached(target, wish)) return update({ status: 'confirmed' });
     const path = `${link.base}/v1/gateway-devices/${encodeURIComponent(target.gateway)}/management-points/${encodeURIComponent(target.point)}/characteristics`;
     // first heating or cooling, while it is still off: if that goes wrong, it never starts doing the opposite
@@ -80,15 +87,16 @@ export class OnectaControl {
       : [...(turns(target, wish) ? [{ to: 'operationMode', body: { value: wish.mode } }] : []), ...(target.on?.value !== wish.on ? [{ to: 'onOffMode', body: { value: wish.on ? 'on' : 'off' } }] : [])];
     for (const [i, { to, body }] of steps.entries()) {
       const same = i ? ('on' in wish ? 'De airco staat nog uit' : 'De ventilator staat nu wel op een vaste stand') : 'Er is niets veranderd';
-      let res: Response;
+      let res: Response, token: string;
+      try { token = await this.session.token(); } catch { return refuse(`Inloggen bij Daikin lukt niet. ${same}`); }
+      if (this.now() > command.expires) return update({ status: 'expired', reason: `Het duurde te lang. ${same}` });
+      // the last look before sending, so nothing may be waited for after this
+      if (!allowed()) return update({ status: 'failed', kept: 'off', reason: `WattF mag dit niet meer bedienen. ${same}` });
+      // from here on it may arrive, whatever happens
+      update({ status: 'sent' });
       try {
-        const authorization = `Bearer ${await this.session.token()}`;
-        if (this.now() > command.expires) return update({ status: 'expired', reason: `Het duurde te lang. ${same}` });
-        // from here on it may arrive, whatever happens
-        update({ status: 'sent' });
-        res = await fetch(`${path}/${to}`, { method: 'PATCH', headers: { authorization, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+        res = await fetch(`${path}/${to}`, { method: 'PATCH', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
       } catch {
-        if (command.status !== 'sent') return refuse('Inloggen bij Daikin lukt niet. Er is niets veranderd');
         // no clear answer, so the command may have arrived: look, but do not send it again
         return { command, check: true };
       }

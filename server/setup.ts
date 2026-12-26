@@ -48,6 +48,7 @@ function allowControl(dir: string, config: Config, engine: Engine, hub: Hub, tok
     dir, control, log, allowed: () => engine.settings.current.operateDaikin, clock: () => engine.now(),
     done: (b) => { if (b.outcome === 'done' && b.asked) engine.earned('boiler', b.gain); }
   });
+  if (control) hub.onRead((d) => { if (d.id === boiler.id) engine.boost!.seen(d.report.target); });
   for (const { id, link } of config.devices) if (link?.type === 'webos' && link.control) engine.tvs.set(id, new Television({ ...link, device: id, tokens, log }));
   engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {

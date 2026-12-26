@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { BoostRunner } from '../server/control/boost.ts';
 import { CommandLog } from '../server/control/log.ts';
@@ -54,11 +54,12 @@ describe('what a boost does to the bill', () => {
 });
 
 describe('carrying it out', () => {
-  let daikin: Awaited<ReturnType<typeof startDaikin>>, now: number, allowed: boolean, dir: string, over: Boost[], log: CommandLog;
-  beforeEach(async () => { daikin = await startDaikin(); daikin.water = { target: 48, now: 44, settable: true }; daikin.left = 150; now = Date.now(); allowed = true; dir = mkdtempSync(join(tmpdir(), 'wattf-')); over = []; log = new CommandLog(dir); });
+  let daikin: Awaited<ReturnType<typeof startDaikin>>, now: number, allowed: boolean, dir: string, over: Boost[], log: CommandLog, meanwhile: (() => void) | null;
+  beforeEach(async () => { daikin = await startDaikin(); daikin.water = { target: 48, now: 44, settable: true }; daikin.left = 150; now = Date.now(); allowed = true; dir = mkdtempSync(join(tmpdir(), 'wattf-')); over = []; log = new CommandLog(dir); meanwhile = null; });
   afterEach(() => daikin.close());
   const runner = () => {
-    const control = new OnectaControl({ device: 'boiler', part: 'tank', link: daikin.options, tokens: memoryTokens({ onecta: daikinToken() }), log, wait: async () => {} });
+    const own = new OnectaControl({ device: 'boiler', part: 'tank', link: daikin.options, tokens: memoryTokens({ onecta: daikinToken() }), log, wait: async () => {} });
+    const control = { set: own.set.bind(own), look: async () => { const seen = await own.look(); meanwhile?.(); meanwhile = null; return seen; }, left: () => own.left(), get busy() { return own.busy; }, get settled() { return own.settled; } };
     const boost = new BoostRunner({ dir, control, log, allowed: () => allowed, clock: () => now, done: (b) => over.push(b) });
     return { boost, async pass(minutes: number) { for (let m = 0; m < minutes; m++) { now += MINUTE; await boost.tick(); await control.settled; } } };
   };
@@ -185,6 +186,85 @@ describe('carrying it out', () => {
     expect(boost.current).toMatchObject({ outcome: 'missed', reason: 'Daikin was niet bereikbaar' });
     expect(sent()).toEqual([]);
   });
+  it('sends nothing when operating is turned off while WattF looks', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    meanwhile = () => { allowed = false; };
+    await pass(3);
+    expect([sent(), boost.current]).toMatchObject([[], { state: 'ended', outcome: 'missed', reason: 'Daikin bedienen staat uit' }]);
+  });
+  it('sends nothing when someone calls it off while WattF looks', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    meanwhile = () => boost.cancel(boost.current!.id);
+    await pass(3);
+    expect([sent(), boost.current]).toEqual([[], null]);
+  });
+  it('goes back to the temperature that someone chose right before it began', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    meanwhile = () => { daikin.water.target = 51; };
+    await pass(1);
+    expect([sent(), boost.current!.state]).toEqual([[], 'planned']);
+    await pass(1);
+    expect(boost.current).toMatchObject({ state: 'heating', before: 51 });
+    boost.cancel(boost.current!.id);
+    await pass(2);
+    expect(sent().map((w) => w.value)).toEqual([55, 51]);
+  });
+  it('does not begin when someone set the boiler as warm in the meantime, and never sets that back', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    meanwhile = () => { daikin.water.target = 55; };
+    await pass(10);
+    expect([sent(), daikin.water.target, boost.current!.outcome]).toEqual([[], 55, 'missed']);
+  });
+  it('leaves a temperature alone that someone chose while it was going back', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    await pass(1);
+    boost.cancel(boost.current!.id);
+    meanwhile = () => { daikin.water.target = 51; };
+    await pass(20);
+    expect([daikin.water.target, sent().length, boost.current!.state]).toEqual([51, 1, 'ended']);
+  });
+  it('does not set it back when operating is turned off just then, but does as soon as it is on again', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    await pass(1);
+    boost.cancel(boost.current!.id);
+    meanwhile = () => { allowed = false; };
+    await pass(5);
+    expect([sent().length, boost.current!.state]).toEqual([1, 'ending']);
+    allowed = true;
+    await pass(1);
+    expect([daikin.water.target, boost.current!.state]).toEqual([48, 'ended']);
+  });
+  it('notices with operating off that someone set the boiler back', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    await pass(1);
+    allowed = false;
+    // Daikin may still report the old temperature
+    boost.seen(48);
+    now += 10 * MINUTE;
+    boost.seen(55);
+    boost.seen(undefined);
+    expect(boost.current!.state).toBe('heating');
+    boost.seen(48);
+    expect([boost.current!.state, sent().length]).toEqual(['ended', 1]);
+  });
+  it('ends when Daikin refuses, and undoes nothing', async () => {
+    const { boost, pass } = runner();
+    boost.plan(wish(0));
+    daikin.onCommand = 400;
+    await pass(1);
+    expect(boost.current).toMatchObject({ state: 'ended', outcome: 'failed', reason: expect.stringContaining('weigert') as string });
+    daikin.onCommand = 'do';
+    daikin.water.target = 55;
+    await pass(20);
+    expect(daikin.water.target).toBe(55);
+  });
   it('has one at a time', async () => {
     const { boost, pass } = runner();
     boost.plan(wish(0));
@@ -222,6 +302,20 @@ it('goes from the question to the boiler, and only with a yes', async () => {
     const { at: chosen } = engine.state().boost!.options[2]!;
     expect((await (await put('boost', { at: chosen })).json() as State).boost!.current).toMatchObject({ state: 'planned', at: chosen, asked: false });
     expect(daikin.writes).toEqual([]);
+    // a moment that has passed never begins, also not when it was on the screen before
+    engine.stopBoost(engine.state().boost!.current!.id);
+    for (const past of [clock - 3 * HOUR, clock]) {
+      expect(engine.planBoost(past)).toBe(false);
+      expect((await (await put('boost', { at: past })).json() as State).boost!.current).toBeNull();
+    }
+    expect(engine.planBoost(chosen + 1)).toBe(false);
+    // beginning now is an order of its own
+    const plan = vi.spyOn(engine.boost!, 'plan').mockReturnValue(true);
+    await put('boost', { now: true });
+    expect(plan.mock.lastCall![0].at).toBe(clock);
+    plan.mockRestore();
+    expect((await put('boost', { now: false })).status).toBe(400);
+    expect((await (await put('boost', { at: chosen })).json() as State).boost!.current!.state).toBe('planned');
     clock = chosen;
     await engine.boost!.tick();
     expect(daikin.writes.map((w) => w.body.value)).toEqual([55]);

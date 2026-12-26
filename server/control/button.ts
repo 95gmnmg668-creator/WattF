@@ -123,6 +123,7 @@ export class StartButton {
     try {
       const { what, obstacle } = await machine.going();
       if (what === 'stopping') throw new NotNow('De vaatwasser is al aan het stoppen.');
+      if (what === 'unknown') throw new NotNow('De vaatwasser zegt niet of hij bezig is. Kijk even op de machine.');
       if (!what) throw new NotNow('De vaatwasser is niet meer bezig.');
       if ((what === 'washing') !== washing) throw new NotNow(washing ? 'Het programma loopt nog niet. Kijk het nog even na.' : 'Het programma is net begonnen. Kijk het nog even na.');
       if (obstacle) throw new NotNow(obstacle);
