@@ -3,7 +3,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import { isIP } from 'node:net';
 import { extname, join, normalize } from 'node:path';
-import { createGzip } from 'node:zlib';
+import { createGzip, gzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
 import { floor, isFloor, lampsOf } from '../shared/lights.ts';
@@ -18,6 +18,8 @@ import { EXAMPLES } from './sim/house.ts';
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
 /** Text gets much smaller when it is packed. Pictures and letters already are. */
 const PACKED = ['.html', '.js', '.css', '.svg', '.webmanifest'], takesGzip = (accepts: string | string[] | undefined) => /\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/.test(String(accepts ?? ''));
+/** The state goes to every open screen every five seconds. A short answer fits in one packet anyway. */
+const WORTH_PACKING = 1400;
 const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...string[]]).nullable(), hour: z.number().min(0).max(23.99).nullable() }).strict();
 
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
@@ -71,7 +73,10 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
   // names the files of this build, so it changes with every new version of the screen
   const version = existsSync(page) ? createHash('sha256').update(readFileSync(page)).digest('hex').slice(0, 16) : '';
   return http.createServer((req, res) => {
-    const json = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
+    const json = (status: number, body: unknown) => {
+      const text = JSON.stringify(body), packed = text.length > WORTH_PACKING && takesGzip(req.headers['accept-encoding']);
+      res.writeHead(status, { ...(packed && { 'content-encoding': 'gzip', vary: 'accept-encoding' }), 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(packed ? gzipSync(text) : text);
+    };
     void handle().catch((e: unknown) => {
       console.error(e);
       tell('Een verzoek van het scherm lukt niet', e);

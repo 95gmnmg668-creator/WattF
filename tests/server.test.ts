@@ -39,6 +39,13 @@ async function open(options: Parameters<typeof startWattf>[0]) {
   };
 }
 
+it('shows what is at home while the internet does not answer', async () => {
+  const silent = () => new Promise<never>(() => { /* never */ }), app = await open({ dir: folder(), sources: { market: silent, weather: silent } });
+  const { devices, sources: told } = await app.get();
+  expect(devices.some((d) => d.availability === 'live')).toBe(true);
+  expect(told.every((s) => !s.ok)).toBe(true);
+}, 8000);
+
 describe('demo', () => {
   let app: Awaited<ReturnType<typeof open>>;
   beforeEach(async () => { app = await open({ dir: folder(), sources }); });
