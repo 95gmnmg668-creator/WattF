@@ -151,7 +151,7 @@ export class Engine {
     this.config = config;
     this.hub = hub;
     hub.onRead((d) => { this.usage?.add(d, d.kind === 'dishwasher' ? config.devices.find((c) => c.id === d.id)?.run ?? RUNS.dishwasher : undefined); });
-    if (this.history) hub.onRead((d) => { if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
+    if (this.history) hub.onRead((d) => { if (d.report.quarters) this.history!.shine(d.report.quarters); if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
   }
 
   start() {
@@ -435,9 +435,10 @@ export class Engine {
     const net = grid?.availability === 'live' && grid.report.power ? grid.report.power.value / 1000 : null;
     // power that goes back to the grid comes from panels, also when WattF cannot read them
     const panels = !!solar || this.config.solarKwp > 0 || (net ?? 0) < 0 || (grid?.report.exportKwh ?? 0) > 1;
+    // what they gave a while ago says nothing about now: one cloud and the sum is wrong
     // after dark panels give nothing, so nothing is unknown then
     const dark = this.skyAt(now)?.isDay === false && this.skyAt(now)!.radiation < 1 && (net ?? 0) >= 0;
-    const sunNow = !panels ? 0 : !solar ? (dark ? 0 : null) : solar.availability === 'live' && solar.report.power ? solar.report.power.value / 1000 : null;
+    const sunNow = !panels ? 0 : !solar ? (dark ? 0 : null) : solar.availability === 'live' && solar.report.power && solar.report.upTo == null ? solar.report.power.value / 1000 : null;
 
     const pattern = this.history?.pattern(now, this.config.solarKwp > 0), sky = new Map(this.weatherNow().map((w) => [w.start, w])), hourEnd = Math.floor(now / HOUR) * HOUR + HOUR;
     const forecast: Forecast = (ms) => {
@@ -546,7 +547,7 @@ export class Engine {
   }
 
   private devices(now: number): Device[] {
-    const devices = this.hub.devices();
+    const devices = this.hub.devices().map((d) => (d.report.quarters ? { ...d, report: { ...d.report, quarters: undefined } } : d));
     if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id), ...(d.report.lamps && { failed: this.commands.failed(d.id, now - 60_000) }), ...(this.starts.has(d.id) && { start: true }) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;

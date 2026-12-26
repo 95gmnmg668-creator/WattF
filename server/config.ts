@@ -12,6 +12,7 @@ const host = z.string().min(1);
 const link = z.discriminatedUnion('type', [
   z.object({ type: z.literal('homewizard'), host, token: z.string().optional() }),
   z.object({ type: z.literal('solaredge'), host, port: z.number().default(1502), unit: z.number().default(1) }),
+  z.object({ type: z.literal('solaredge-cloud'), clientId: z.string(), clientSecret: z.string(), /** Number of the installation at SolarEdge. */ site: z.string(), base: z.string().default('https://monitoringapi.solaredge.com/v2'), connect: z.string().default('https://connect.solaredge.com') }),
   z.object({ type: z.literal('hue'), host, key: z.string(), rooms: z.array(z.string()).optional(), /** Someone may switch lamps on the screen. Off unless someone turns it on. */ control: z.boolean().default(false) }),
   z.object({ type: z.literal('homeconnect'), clientId: z.string(), clientSecret: z.string().optional(), appliance: z.string().default('Dishwasher'), base: z.string().default('https://api.home-connect.com'), /** WattF may start it by itself. Off unless someone turns it on. */ control: z.boolean().default(false), /** Someone may start it on the screen. Off unless someone turns it on. */ button: z.boolean().default(false) }),
   z.object({ type: z.literal('daikin'), host }),

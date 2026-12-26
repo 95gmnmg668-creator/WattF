@@ -39,7 +39,7 @@ case ${1-} in
       exit 1
     fi ;;
   wacht) wait_for ;;
-  vaatwasser | boiler | lampen | tv | apparaat) root "$@"; link "$1" ;;
+  vaatwasser | boiler | zonnepanelen | lampen | tv | apparaat) root "$@"; link "$1" ;;
   adres) root "$@"; if [ -n "${2-}" ]; then link "$2"; else link; fi ;;
   log) root "$@"; journalctl -u wattf -u wattf-update -n "${2:-60}" --no-pager ;;
   logboek) root "$@"; cd "$ROOT/current"; runuser -u wattf -- env HOME=/var/lib/wattf WATTF_DATA=/var/lib/wattf node/bin/node server/logbook-report.ts "${2:-7}" ;;
@@ -51,7 +51,7 @@ case ${1-} in
     echo 'Elk toestel moet nu opnieuw de code invullen.' ;;
   *)
     echo 'wattf              het adres en de code voor een nieuw toestel'
-    echo 'wattf vaatwasser   de vaatwasser koppelen. Ook: boiler, lampen, tv, apparaat'
+    echo 'wattf vaatwasser   de vaatwasser koppelen. Ook: boiler, zonnepanelen, lampen, tv, apparaat'
     echo 'wattf adres        het IP-adres van de P1-meter veranderen: zet het erachter'
     echo 'wattf uitloggen    elk toestel moet de code opnieuw invullen'
     echo 'wattf log          wat WattF de laatste tijd meldde'

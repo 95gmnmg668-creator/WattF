@@ -61,6 +61,12 @@ export interface Report {
   /** Lifetime counters in kWh. */
   importKwh?: number;
   exportKwh?: number;
+  /** Solar panels that tell afterwards what they gave: `power` is the average of the quarter of an hour that ended then. Left out when `power` is about now. */
+  upTo?: number;
+  /** Solar panels only: kWh since midnight, as far as known. */
+  today?: number;
+  /** Solar panels only: kWh per quarter of an hour, by its start. Quarters that are not known are left out. Not sent to the screen. */
+  quarters?: { start: number; kwh: number }[];
   /** Degrees Celsius. */
   temperature?: number;
   target?: number;

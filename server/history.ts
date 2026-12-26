@@ -20,6 +20,8 @@ export class History {
   private days = new Map<string, Map<number, Quarter>>();
   private last: Counters | undefined;
   private dirty = new Set<string>();
+  /** What the panels gave, for quarters that the meter still has to tell about. */
+  private shone = new Map<number, number>();
   private dir: string;
 
   constructor(dir: string) {
@@ -49,12 +51,23 @@ export class History {
     const length = now.at - before.at, gap = length > QUARTER;
     for (let start = Math.floor(before.at / QUARTER) * QUARTER; start < now.at; start += QUARTER) {
       const share = (Math.min(now.at, start + QUARTER) - Math.max(before.at, start)) / length;
-      const date = localDate(start), day = this.day(date), q = day.get(start) ?? { start, imported: 0, exported: 0, sun: null, gap: false };
+      const date = localDate(start), day = this.day(date), q = day.get(start) ?? { start, imported: 0, exported: 0, sun: this.shone.get(start) ?? null, gap: false };
       q.imported += imported * share;
       q.exported += exported * share;
       if (sun != null) q.sun = (q.sun ?? 0) + sun * share;
       q.gap ||= gap;
       day.set(start, q);
+      this.dirty.add(date);
+    }
+  }
+
+  /** For panels that tell afterwards what they gave in each quarter. A quarter without a reading of the meter stays unknown. */
+  shine(quarters: { start: number; kwh: number }[]) {
+    this.shone = new Map(quarters.map((q) => [q.start, q.kwh]));
+    for (const { start, kwh } of quarters) {
+      const date = localDate(start), q = this.day(date).get(start);
+      if (!q || q.sun === kwh) continue;
+      q.sun = kwh;
       this.dirty.add(date);
     }
   }

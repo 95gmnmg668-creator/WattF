@@ -4,10 +4,10 @@ WattF leest je HomeWizard P1-meter en laat op het scherm zien wat je nu verbruik
 
 ## Wat WattF wel en niet doet
 
-- WattF leest alleen de P1-meter, en de vaatwasser, de boiler, je lampen en je LG-tv's als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
+- WattF leest alleen de P1-meter, en de vaatwasser, de boiler, je zonnepanelen, je lampen en je LG-tv's als jij die koppelt. Andere apparaten benadert het niet, en het zoekt ook niet in je netwerk.
 - WattF vraagt alleen gegevens op. Het verandert niets aan de meter, start de vaatwasser alleen als jij dat aanzet en op het scherm bevestigt, en laat de boiler, verwarming en airco's met rust, tot je [bedienen](#daikin-bedienen) zelf aanzet. Koppel je je [lampen](lampen.md), dan gaat er alleen een lamp aan of uit als iemand op het scherm tikt. Een [LG-tv](#je-lg-tvs-erbij) gaat alleen uit na een tik, en alleen als je dat bij het koppelen toestaat.
 - De meter en wat je via Daikin koppelt, leest WattF ook als er geen scherm openstaat. Dat staat bij Instellingen onder **Blijven lezen** en is daar uit te zetten. Dan stopt het lezen twee minuten nadat het laatste scherm dicht is. Alleen een [opname van een apparaat](herkennen.md) die jij zelf start, loopt dan nog door tot hij klaar is.
-- De vaatwasser, de lampen en de tv's leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
+- De vaatwasser, de zonnepanelen, de lampen en de tv's leest WattF alleen zolang er ergens een scherm open is of een opname loopt.
 - Je metingen blijven op je Mac, in de map `data/meter`. Alleen prijzen en weer komen van internet. Eén keer per uur vraagt WattF aan GitHub of er een nieuwere versie is. Daarbij gaat niets over je huis mee.
 - Het scherm opent alleen op je Mac en op je eigen netwerk. Een ander toestel moet eerst één keer een code invullen.
 
@@ -134,6 +134,40 @@ Bij Apparaten, Boiler staat **Extra verwarmen**. Kies nu of een uur in de komend
 - Slaapt je computer juist tijdens het verwarmen, dan blijft de boiler op 55 °C tot hij weer wakker is. Terugzetten is dan het eerste wat WattF doet.
 - De besparing is een schatting. WattF rekent met de echte tarieven, het verlies van het vat en een warmtepomp die bij kou minder zuinig is, maar met een gemiddeld gebruik van warm water.
 - Het kost Daikin tot ongeveer vijftig verzoeken. Zijn er minder dan zestig over, dan begint WattF er niet aan.
+
+## Je zonnepanelen erbij
+
+Voor panelen met een omvormer van SolarEdge, als je zelf eigenaar bent van de installatie in mySolarEdge. WattF kijkt alleen mee, via internet. Een installateur of een netwerkkabel is niet nodig.
+
+**Bij SolarEdge, één keer**
+
+1. Log in op [developer.solaredge.com](https://developer.solaredge.com/) met je mySolarEdge-account. Vraagt SolarEdge om een profiel, kies dan *Other / Hobbyist* en *Low - personal project*. Het gratis abonnement is genoeg.
+2. Klik op **Create Application** en vul in:
+   - *Name*: `WattF`
+   - *Service*: **Monitoring API**
+   - *Access Type*: **Site Access**
+   - *Scopes*: alleen **SITE_DATA**
+   - *Allowed Origin URL*: `http://localhost:8765`
+   - *Allowed Redirect URL*: `http://localhost:8765/callback`, met een label naar keuze
+3. Bewaar de *Client ID* en het *Client Secret* in je wachtwoordbeheer. Het Secret zie je maar één keer. Deel het met niemand, ook niet in een chat.
+
+**In Terminal**
+
+4. Draait WattF nog, druk dan op Control en C.
+5. Typ `npm run meter -- zonnepanelen` en druk op Enter. Plak de Client ID en het Client Secret.
+6. Open de link die WattF toont, log in en klik op **Approve**. WattF gaat daarna vanzelf verder.
+7. Zie je een pagina die niet opent, zoals bij een Raspberry Pi, kopieer dan het hele adres uit de adresbalk en plak het in Terminal.
+
+De volgende keer is `npm run meter` genoeg. Goed om te weten:
+
+- **Het is niet live.** SolarEdge geeft het gemiddelde van elk kwartier, als dat voorbij is. Wat je ziet is overdag meestal een kwartier tot een half uur oud. WattF telt het daarom niet op bij wat de meter nu meet. Wat je huis nu echt verbruikt, blijft overdag onbekend.
+- Achteraf klopt het wel per kwartier. De [terugblik op gisteren](#gisteren) laat dan zien wat je zon scheelde.
+- SolarEdge staat 2.000 verzoeken per maand toe. WattF kijkt overdag elk kwartier, op lange zomerdagen elke twintig minuten, en 's nachts niet.
+- Was WattF meer dan een dag uit, dan haalt het gisteren en vandaag nog op. Wat ouder is, blijft onbekend.
+- Gebruik deze koppeling op één computer tegelijk. SolarEdge geeft bij elke verlenging een nieuwe sleutel, dus twee computers loggen elkaar uit.
+- De toestemming geldt hooguit 24 maanden. Staat WattF twee weken of langer uit, dan kan hij eerder verlopen. Koppel dan opnieuw.
+
+Dit is alleen met een nagebootste SolarEdge getest. De werking komt uit projecten die het met echte panelen gebruiken ([1](https://github.com/AnthonyBe/solaredge-pvoutput-uploader), [2](https://github.com/kriskomp/ha-solaredge-v2), [3](https://github.com/EVWorth/solaredge)), want de uitleg van SolarEdge zelf was niet te openen. Namen van knoppen kunnen dus iets anders zijn.
 
 ## Je LG-tv's erbij
 

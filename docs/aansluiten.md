@@ -18,6 +18,7 @@ Namen, je eigen plaats voor het weer (`location`) en het vermogen van je panelen
 |---|---|
 | HomeWizard P1-meter of meetstekker | Zet in de HomeWizard-app bij de meter *Lokale API* aan. Kan dat niet, dan vraagt WattF je om de knop op het apparaat in te drukken |
 | SolarEdge | Modbus TCP moet aanstaan in de omvormer. Dat staat standaard uit, soms moet je installateur het doen. De omvormer accepteert maar één verbinding tegelijk, dus niet samen met Home Assistant |
+| SolarEdge, zonder kabel | Via internet, met `npm run meter`. Zie [Je zonnepanelen erbij](meter.md#je-zonnepanelen-erbij) |
 | Philips Hue | Je drukt op de ronde knop van de bridge |
 | Hue Sync Box | Je houdt de knop ongeveer drie seconden ingedrukt |
 | Bosch-vaatwasser | Zie [Bosch-vaatwasser koppelen](#bosch-vaatwasser-koppelen) |
