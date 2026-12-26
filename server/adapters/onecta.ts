@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Report } from '../../shared/types.ts';
+import type { AircoMode, Fan, Report } from '../../shared/types.ts';
 import type { TokenStore } from '../tokens.ts';
 import { login, onectaSession, type OnectaOptions } from './onecta-session.ts';
 import type { Adapter } from './types.ts';
@@ -112,6 +112,26 @@ export function parseTank(body: unknown): Report {
 }
 
 const MODES: Report['mode'][] = ['heating', 'cooling', 'auto', 'dry', 'fanOnly'];
+const ASKABLE: AircoMode[] = ['heating', 'cooling', 'fanOnly'];
+
+const level = z.object({ value: z.number(), settable: z.boolean().default(false), minValue: z.number().int(), maxValue: z.number().int() });
+const speed = z.object({ currentMode: z.object({ value: z.string(), settable: z.boolean().default(false), values: z.array(z.string()).default([]) }), modes: z.object({ fixed: level.optional() }).optional() });
+const air = z.object({
+  fanControl: value(z.object({ operationModes: z.record(z.string(), z.object({ fanSpeed: speed.optional() })) })).optional().catch(undefined),
+  streamerMode: z.object({ value: z.enum(['on', 'off']), settable: z.boolean().default(false) }).optional().catch(undefined)
+});
+
+/** How hard it blows in this mode, and what else Daikin allows there. Every mode has its own. */
+function fanOf(point: unknown, mode: string | undefined): NonNullable<Target['fan']> | undefined {
+  const found = air.safeParse(point).data?.fanControl?.value.operationModes[mode ?? '']?.fanSpeed;
+  if (!found) return undefined;
+  const { currentMode: { value: now, values, settable }, modes } = found, fixed = modes?.fixed;
+  const levels = fixed?.settable && fixed.maxValue - fixed.minValue < 10 ? Array.from({ length: Math.max(0, fixed.maxValue - fixed.minValue + 1) }, (_, i) => fixed.minValue + i) : [];
+  const can: Fan[] = [...(['auto', 'quiet'] as const).filter((m) => settable && values.includes(m)), ...(now === 'fixed' || (settable && values.includes('fixed')) ? levels : [])];
+  const current = now === 'auto' || now === 'quiet' ? now : now === 'fixed' ? fixed?.value : undefined;
+  return current == null ? undefined : { now: current, can, path: `/operationModes/${mode}/fanSpeed` };
+}
+
 /** An air conditioner that is offline may come without its climate control, and an air purifier has one too. Both show in the model. */
 const isAirco = (g: z.infer<typeof gateways>[number]) => /^dx/i.test(g.deviceModel);
 
@@ -132,6 +152,10 @@ export function parseAirco(body: unknown, gateway?: string): Report {
   const set = mode && temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature;
   if (on && mode) report.mode = mode;
   if (on && set) aim(report, set, 'airco');
+  const can = z.object({ operationMode: z.object({ values: z.array(z.string()) }) }).safeParse(point).data?.operationMode.values, fan = on ? fanOf(point, mode) : undefined, streamer = air.safeParse(point).data?.streamerMode;
+  if (can) report.modes = ASKABLE.filter((m) => can.includes(m));
+  if (fan && fan.can.length > 1) report.fan = { now: fan.now, can: fan.can };
+  if (streamer) report.purifies = streamer.value === 'on';
   return report;
 }
 
@@ -151,6 +175,10 @@ export interface Target {
   mode?: { value: string; settable: boolean; can: string[] };
   /** null when there is no temperature to set now, for example because it is off. */
   set: (Setpoint & { path: string }) | null;
+  /** Air conditioner only, while it is on. */
+  fan?: { now: Fan; can: Fan[]; path: string };
+  /** Air conditioner only: the part that cleans the air. Left out for a model without one. */
+  purifier?: { on: boolean; settable: boolean };
   /** Boiler only: how warm the water is. */
   water?: number;
 }
@@ -172,7 +200,8 @@ export function targetIn(body: unknown, part: Part, gateway?: string): Target | 
   const { operationMode, temperatureControl } = climate.parse(raw), mode = operationMode?.value ?? '', set = temperatureControl?.value.operationModes[mode]?.setpoints?.roomTemperature;
   // the same rule as for reading: while the heat pump cools, this is not the temperature on the screen
   const counts = on?.value && (part === 'airco' || mode === 'auto' || mode.startsWith('heating'));
-  return { ...base, set: set && counts ? { ...set, path: `/operationModes/${mode}/setpoints/roomTemperature` } : null };
+  const fan = part === 'airco' && on?.value ? fanOf(raw, mode) : undefined, streamer = part === 'airco' ? air.safeParse(raw).data?.streamerMode : undefined;
+  return { ...base, ...(fan && { fan }), ...(streamer && { purifier: { on: streamer.value === 'on', settable: streamer.settable } }), set: set && counts ? { ...set, path: `/operationModes/${mode}/setpoints/roomTemperature` } : null };
 }
 
 const EVERY = 15 * 60_000;

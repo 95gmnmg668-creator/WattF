@@ -15,7 +15,7 @@ const schema = z.object({
   keepReading: z.boolean(), keepAwake: z.boolean(), operateDaikin: z.boolean(), tipsOff: z.array(z.enum(SKY_TIPS)).max(SKY_TIPS.length),
   unloader: z.string().trim().max(14),
   deviceOrder: z.array(z.string().max(100)).max(100),
-  downstairs: z.array(z.string().max(100)).max(100).nullable(), shortcuts: z.array(z.string().max(100)).max(20).nullable(), summerShortcuts: z.array(z.string().max(100)).max(20), aircoMode: z.enum(['heating', 'cooling']).nullable(), look: z.enum(['dark', 'light']),
+  downstairs: z.array(z.string().max(100)).max(100).nullable(), shortcuts: z.array(z.string().max(100)).max(20).nullable(), summerShortcuts: z.array(z.string().max(100)).max(20), aircoMode: z.enum(['heating', 'cooling', 'fanOnly']).nullable(), look: z.enum(['dark', 'light']),
   roomNames: z.record(z.string().max(60), z.string().max(14)).refine((r) => Object.keys(r).length <= 50, 'te veel kamers')
 }).strict();
 export const settingsPatch = schema.partial();
