@@ -1,3 +1,4 @@
+import { complain, tell } from './complain.ts';
 import type { Place } from '../shared/places.ts';
 import { HOUR, localDate, localHour, nextLocalHour, startOfDay } from '../shared/time.ts';
 import { applyContract, energyTax, findContract, isNetting, yearOf, type MarketSlot } from '../shared/tariff.ts';
@@ -30,6 +31,7 @@ import type { Backup } from './backup.ts';
 import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
+import type { Logbook } from './logbook.ts';
 import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
@@ -116,6 +118,8 @@ export class Engine {
   version: () => Version | null = () => null;
   /** Only with readings of your own. */
   backup: Backup | null = null;
+  /** What happened, for finding faults. Not in the imagined household. */
+  logbook: Logbook | null = null;
   private momentFor: Moment = () => null;
   private cheaperFor: Cheaper = () => null;
   private heatingPlan: { key: string; tip: ReturnType<typeof planHeating> } | null = null;
@@ -151,12 +155,12 @@ export class Engine {
 
   /** Follows the dishwasher, also when no screen is open. */
   private watch() {
-    try { this.state(); } catch (e) { console.warn(e); }
+    try { this.state(); } catch (e) { console.warn(e); tell('Het scherm berekenen lukt niet', e); }
   }
 
   private saveHistory() {
     // a full disk must not stop the screen
-    try { this.history?.save(); this.usage?.save(this.clock()); } catch (e) { console.warn(`Metingen bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+    try { this.history?.save(); this.usage?.save(this.clock()); } catch (e) { complain('Metingen bewaren lukt niet', e); }
   }
 
   /** The town in the settings, or else the middle of the country. */
@@ -190,10 +194,12 @@ export class Engine {
     try {
       const detail = await work();
       this.status[id] = { ...this.status[id], ok: true, at: now, detail };
+      this.logbook?.works(id);
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
       console.warn(`${this.status[id].name}: ${detail}`);
       this.status[id] = { ...this.status[id], ok: false, detail };
+      this.logbook?.fails(id, e);
     }
   }
 

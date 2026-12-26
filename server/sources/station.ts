@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import { complain } from '../complain.ts';
 import { ORBIT, usable, type Orbit } from '../../shared/station.ts';
 import { readJson, writeSafely } from '../tokens.ts';
 
@@ -56,6 +57,6 @@ export class StationKeeper {
     try {
       this.known = { at: now, orbit: await this.load() };
       if (this.path) writeSafely(this.path, JSON.stringify(this.known));
-    } catch (e) { console.warn(`Baan van het ISS: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { complain('Baan van het ISS', e); }
   }
 }

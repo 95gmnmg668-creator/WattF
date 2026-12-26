@@ -13,6 +13,9 @@ export async function request(path: string, body?: unknown): Promise<State> {
   return res.json() as Promise<State>;
 }
 
+/** Hands an error of the screen to the logbook of WattF. */
+export const oops = async (text: string): Promise<void> => { await fetch('/api/oops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(10_000) }).catch(() => null); };
+
 /** The orbit of the space station and the town to look from. null when it is not known. */
 export async function station(): Promise<Station | null> {
   const res = await fetch('/api/station', { signal: AbortSignal.timeout(12_000) });

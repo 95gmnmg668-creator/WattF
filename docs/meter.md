@@ -165,11 +165,25 @@ Alles staat in `data/meter` op je Mac:
 | Water, kamers en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
 | Stroomverbruik per kwartier, voor je kosten | Elk kwartier | Blijft staan |
 | Hoe lang lampen en tv aan waren, en wanneer vaatwasser, was, droger, oven en Daikin stroom gebruikten | Elke minuut bijgewerkt | 35 dagen |
+| [Logboek](#logboek): fouten, verbroken verbindingen en of een opdracht lukte | Als er iets gebeurt | 90 dagen |
 | Tijd en titel van je afspraken, als je je [agenda](agenda.md) koppelt | Als je iPhone ze stuurt | Tot de afspraak begint |
 
 Daarmee is later te zien hoe snel je water afkoelt, wanneer jullie het gebruiken en wat normaal is in huis. WattF rekent dat nu nog niet uit. Wat elk apparaat deed, gebruikt WattF voor de [terugblik op gisteren](#gisteren). Uit deze metingen valt af te lezen wanneer er iemand thuis is, dus deel de map niet.
 
 Las WattF een tijd niet, dan blijft dat een gat. Bij Instellingen staat hoeveel er vandaag gemist is.
+
+## Logboek
+
+WattF houdt bij wat er misgaat, zodat je fouten en patronen kunt terugvinden: wanneer een apparaat of de prijzen niet antwoordden en hoe lang, of opdrachten lukten, fouten in WattF en op het scherm, en wanneer WattF startte, stopte of je Mac sliep. Er staan geen namen, adressen, sleutels of meterstanden in.
+
+Een samenvatting van de laatste week zie je in een tweede venster van Terminal:
+
+```
+cd ~/Downloads/WattF-main
+npm run logboek
+```
+
+Voor 30 dagen typ je `npm run logboek -- 30`. WattF verstuurt het logboek nooit zelf. Aan de tijden in de map `logboek` is wel te zien wanneer iemand iets bediende.
 
 ## Gisteren
 

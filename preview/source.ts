@@ -69,6 +69,9 @@ export const places = {
 
 export const ask = async (text: string, previous: Previous): Promise<Reply> => (await engine).ask(text, previous);
 
+/** There is no logbook in the preview. */
+export const oops = async (): Promise<void> => {};
+
 /** Nothing can be started in the preview. */
 export const look = async (): Promise<StartLook | string> => 'Kan niet in het voorbeeld.';
 export const confirmStart = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
