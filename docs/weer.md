@@ -2,7 +2,7 @@
 
 Op het Nu-scherm staat een regel over het weer als er iets te melden is: motregen, regen of mist in de komende 12 uur, en slecht weer in de komende 24 uur. Is er niets, dan staat er niets. Er staan er hooguit twee, de belangrijkste eerst. De regel staat boven de tip en verandert niets aan de tip, de agenda of de melding van de vaatwasser. Alleen het grapje over de lampen wijkt.
 
-Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/docs), voor de plaats die bij Instellingen is gekozen. **Het is geen officiële waarschuwing.** Open-Meteo geeft die niet. De codes geel, oranje en rood komen van het [KNMI](https://www.knmi.nl/kennis-en-datacentrum/uitleg/kleurcodes-waarschuwingen), en WattF haalt ze niet op.
+Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/docs), en voor regen in de komende twee uur [per 5 minuten van Buienradar](#regen-per-5-minuten), voor de plaats die bij Instellingen is gekozen. **Het is geen officiële waarschuwing.** Open-Meteo geeft die niet. De codes geel, oranje en rood komen van het [KNMI](https://www.knmi.nl/kennis-en-datacentrum/uitleg/kleurcodes-waarschuwingen), en WattF haalt ze niet op.
 
 | Op het scherm | Vanaf | Bron van de grens |
 |---|---|---|
@@ -15,7 +15,8 @@ Het blijft een verwachting per uur van [Open-Meteo](https://open-meteo.com/en/do
 | Motregen | weercode voor motregen, minstens 0,1 mm in een uur | Open-Meteo |
 | Regen | minstens 0,2 mm in een uur | eigen keuze |
 | Harde regen | weercode voor zware regen, of 5 mm in een uur | Open-Meteo, en de 5 mm is een eigen keuze. Het KNMI noemt geen grens per uur voor harde regen, wel meer dan 25 mm voor een [hoosbui](https://www.knmi.nl/kennis-en-datacentrum/uitleg/regenintensiteit) |
-| Sneeuw, ijzel, onweer | weercode | Open-Meteo |
+| Sneeuw, ijzel | weercode | Open-Meteo |
+| Onweer | weercode van het model ICON | Open-Meteo |
 
 Gladheid door bevriezing van een natte weg staat er niet bij. Daarvoor is de temperatuur van de weg nodig, en die geeft de bron niet.
 
@@ -27,13 +28,23 @@ Rechtsboven op Nu staat altijd een klein rond knopje met een icoon en de tempera
 
 ## Je eigen plaats
 
-Bij Instellingen zoek je je plaats op in een lijst van alle woonplaatsen van Nederland. Die lijst zit in WattF zelf (`shared/towns.json`), dus wat je typt gaat nergens heen. Naar Open-Meteo gaat alleen het midden van de plaats, afgerond op ongeveer een kilometer. Je keuze staat in `data` op je eigen computer. Hebben plaatsen dezelfde naam, dan staat de provincie of de gemeente erachter.
+Bij Instellingen zoek je je plaats op in een lijst van alle woonplaatsen van Nederland. Die lijst zit in WattF zelf (`shared/towns.json`), dus wat je typt gaat nergens heen. Naar Open-Meteo en Buienradar gaat alleen het midden van de plaats, afgerond op ongeveer een kilometer. Je keuze staat in `data` op je eigen computer. Hebben plaatsen dezelfde naam, dan staat de provincie of de gemeente erachter.
 
 De lijst komt uit de Basisregistratie Adressen en Gebouwen (BAG), via [PDOK](https://www.pdok.nl). Bijwerken gaat met `node research/places.ts`.
 
 Voor Nederland geeft Open-Meteo het [KNMI-model HARMONIE](https://open-meteo.com/en/docs/knmi-api) terug, met vakjes van 2 km. Vergeleken op 24 december 2026: zonder keuze van een model kwamen voor een punt midden in het land precies dezelfde getallen terug als met dat model. Verder dan tweeënhalve dag vooruit komt de verwachting uit een grover model.
 
-**Onweer mist.** Volgens Open-Meteo levert dat KNMI-model geen weercode voor onweer. In de 92 dagen tot en met 24 december 2026 gaf de bron op vier punten in Nederland geen enkel uur onweer, terwijl het Duitse model ICON er vijf gaf. De melding en de tip voor onweer verschijnen dus waarschijnlijk niet.
+**Onweer** komt uit een tweede model. Volgens Open-Meteo levert het KNMI-model geen weercode voor onweer. In de 92 dagen tot en met 24 december 2026 gaf het op vier punten in Nederland geen enkel uur onweer, terwijl het Duitse model ICON er vijf gaf. Daarom vraagt WattF het onweer apart op bij ICON, ook via Open-Meteo. Lukt dat niet, dan staat dat bij Instellingen, en blijft de rest van het weer gewoon staan. ICON rekent met vakjes van ongeveer 2 km en kan een bui op de verkeerde plek of tijd zetten, dus een melding kan loos zijn en onweer kan ook zonder melding komen. Of die vijf uur klopten met echt onweer, is niet nagekeken.
+
+## Regen per 5 minuten
+
+Voor de komende twee uur vraagt WattF elke 5 minuten de regen op bij [Buienradar](https://www.buienradar.nl), voor het midden van je plaats. Op Nu staat dan bijvoorbeeld "Regen over 10 minuten, tot 14:35", en in het paneel van het weer de staafjes per 5 minuten. Zolang dat antwoord er is, gaat het voor de verwachting per uur: zegt Buienradar droog, dan verdwijnt de regenregel van dat uur. Daarna gelden de uren. Is het antwoord ouder dan 20 minuten, dan vervalt het.
+
+- Regen telt vanaf 0,1 mm per uur. Onder 0,5 mm heet het lichte regen, vanaf 10 mm harde regen. Eén los moment van 5 minuten onder 0,5 mm slaat WattF over, en een pauze tot 10 minuten hoort bij de bui. Dat zijn eigen keuzes.
+- Buienradar geeft een getal van 0 tot 255. De neerslag per uur is 10^((getal - 109) / 32) mm, volgens [anderen die het gebruiken](https://github.com/GitHub4Eddy/buienradar_rain). Een officiële beschrijving is niet gevonden.
+- Het werkt alleen voor punten in Nederland en België.
+
+**Voorwaarden.** Volgens [anderen die ze aanhalen](https://github.com/thijse/Buienradar/blob/master/README.md) mag het alleen voor niet-commercieel gebruik en met bronvermelding. De [voorwaarden zelf](https://www.buienradar.nl/overbuienradar/gratis-weerdata) waren niet te openen, dus kijk ze na voordat je WattF voor iets anders dan thuis gebruikt. Voor commercieel gebruik is de [regenradar van het KNMI](https://dataplatform.knmi.nl/dataset/radar-forecast-2-0) een alternatief (CC BY 4.0, met een eigen sleutel).
 
 ## Tips door het weer
 
