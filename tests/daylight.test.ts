@@ -23,6 +23,9 @@ describe('daylight', () => {
   it.each(KINDS)('keeps white words readable in %s weather at every hour', (_, code, cover) => {
     for (let sun = -1; sun <= 1; sun += 0.05) for (const low of [false, true]) {
       const c = daylightColors({ ...at(sun, code, cover), low });
+      // the round buttons lie on the ground and are see-through: 30% of rgb(214 228 250)
+      const button = '#' + [214, 228, 250].map((v, i) => Math.round(v * 0.3 + parseInt(c['--ground'].slice(1 + 2 * i, 3 + 2 * i), 16) * 0.7).toString(16).padStart(2, '0')).join('');
+      expect(contrast(button), `button ${sun.toFixed(2)}`).toBeGreaterThanOrEqual(READABLE);
       for (const name of ['--sky', '--cloud', '--near-cloud', '--ground'] as const) expect(contrast(c[name]), `${name} ${sun.toFixed(2)}`).toBeGreaterThanOrEqual(READABLE);
     }
   });

@@ -11,7 +11,7 @@ const NIGHT = colors('161a26 0e1118 1b2132 46526a 353f54 262c3e 10131d 1a2530 1b
 /** The colours of the drawing for each look, first with the sun at the horizon and then with the sun at its highest. */
 const LOOKS: Record<Look, [dim: Colors, noon: Colors]> = {
   night: [NIGHT, NIGHT],
-  clear: [colors('1a4a70 12324a 1f5a78 dfe6e6 b9c8cd 8a4b3c 16324f 27695f 3b6a8a'), colors('2a6f9e 1d4f4c 3c8070 ffffff dfe8ea b8604a 1d4468 3f8f6c 6fa9cc')],
+  clear: [colors('1a4a70 12324a 1f5a78 dfe6e6 b9c8cd 8a4b3c 16324f 27695f 3b6a8a'), colors('2a6f9e 1a4644 3c8070 ffffff dfe8ea b8604a 1d4468 3f8f6c 6fa9cc')],
   partly: [colors('23455f 142f41 2b566c cbd5d8 a7b6bd 7c483c 172f45 2a5f58 3f6079'), colors('356a8e 1f4a49 437b72 f7fafa d3dde0 a95c49 20435f 3f836a 6c9ab8')],
   low: [colors('4a3f5e 1f1b2e 6d4a60 d8b9a6 9c8290 8a4540 2a2440 4a4a5c 5b5272'), colors('6a5c84 33304a 8c657c f3d3bb bfa0a8 a95a50 393358 5f6a78 8579a0')],
   cloudy: [colors('252e38 161d24 2d3945 8c969e 717c85 53403c 18212a 2b4240 3a4751'), colors('54687a 2c3d46 667983 eef2f4 c8d1d7 93655a 2e4152 5a7f74 8398a8')],
