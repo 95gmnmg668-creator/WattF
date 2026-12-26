@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { complain, onComplaint } from './complain.ts';
 import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
@@ -17,6 +18,7 @@ import { Engine, type Sources } from './engine.ts';
 import { FinishWatch } from './finish.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
+import { Logbook } from './logbook.ts';
 import { Readings } from './readings.ts';
 import { Recogniser } from './recogniser.ts';
 import { Savings } from './savings.ts';
@@ -49,7 +51,7 @@ function allowControl(dir: string, config: Config, engine: Engine, hub: Hub, tok
   engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {
     const starter = new DishwasherStarter({ device: id, machine: homeConnectDishwasher(link, tokens), log, hours, moment: (h) => engine.dishwasherMoment(h), clock: () => engine.now() });
-    hub.onRead((d) => { starter.seen(d).catch((e: unknown) => console.warn(`Vaatwasser starten lukt niet: ${e instanceof Error ? e.message : String(e)}`)); });
+    hub.onRead((d) => { starter.seen(d).catch((e: unknown) => complain('Vaatwasser starten lukt niet', e)); });
   }
 }
 
@@ -64,10 +66,21 @@ export interface Running { engine: Engine; fake: FakeHome | null; /** null in th
  */
 export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather }, clock, only, awake, mac = new KeepAwake(), version }: { mac?: KeepAwake; /** Left out in tests: it asks GitHub. */ version?: VersionWatch; dir?: string; sources?: Sources; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
   const own = only ?? loadConfig(dir), demo = !own;
+  // first, so that it also hears about a damaged file
+  const logbook = demo ? null : new Logbook(dir), quiet = logbook && onComplaint((what, e) => logbook.error(what, e)), fallen = (e: unknown) => logbook?.crash(e);
+  // only listens: Node still stops, as it did before
+  if (logbook) process.on('uncaughtExceptionMonitor', fallen);
   const engine = new Engine({ demo, settings: new SettingsStore(demo ? null : dir), history: demo ? null : new History(dir), savings: new Savings(demo ? null : dir, (clock ?? Date.now)()), sources, clock });
   const fake = demo ? await startFakeHome(() => engine.house()) : null;
   const config = own ?? fake!.config, tokens = fake?.tokens ?? fileTokens(join(dir, 'tokens.json')), hub = new Hub(config, tokens, demo);
   engine.attach(config, hub);
+  if (logbook) {
+    engine.logbook = logbook;
+    logbook.knows(config);
+    hub.onRead((d) => logbook.works(d.id));
+    hub.onFail((d, e) => logbook.fails(d.id, e));
+    logbook.started(version?.current?.at ?? null);
+  }
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
   if (!demo) engine.usage = new Usage(dir);
   if (!demo) engine.calendar = new CalendarBox(dir);
@@ -84,10 +97,14 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
     sync();
     engine.background = (now) => ({ missed: readings.missedToday(now), mac: mac.possible, awake: mac.on });
   }
-  if (!demo) allowControl(dir, config, engine, hub, tokens, new CommandLog(dir));
+  if (!demo) {
+    const commands = new CommandLog(dir);
+    commands.ended = (c) => logbook?.command(c);
+    allowControl(dir, config, engine, hub, tokens, commands);
+  }
   if (version) { engine.version = () => version.current; version.start(); }
   await engine.start();
   // a recording that someone started goes on when the phone locks
   hub.start(awake && ((kind) => awake() || !!engine.recogniser?.recording || (settings.current.keepReading && BACKGROUND.has(kind))));
-  return { engine, fake, version, station: new StationKeeper(demo ? null : dir), access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); await fake?.close(); } };
+  return { engine, fake, version, station: new StationKeeper(demo ? null : dir), access: demo ? null : new Access(dir), async stop() { for (const c of engine.climate.values()) c.close(); version?.stop(); hub.stop(); engine.stop(); readings?.close(); mac.set(false); process.off('uncaughtExceptionMonitor', fallen); quiet?.(); logbook?.close(); await fake?.close(); } };
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { complain } from '../complain.ts';
 import { PATIENCE, RAISE } from '../../shared/boost.ts';
 import type { Boost } from '../../shared/types.ts';
 import { rangeOf, type Target } from '../adapters/onecta.ts';
@@ -88,7 +89,7 @@ export class BoostRunner {
   }
   /** Does what is due now. Called every minute. */
   tick(): Promise<void> {
-    return (this.going ??= this.step().catch((e: unknown) => console.warn(`Extra verwarmen: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { this.going = null; }));
+    return (this.going ??= this.step().catch((e: unknown) => complain('Extra verwarmen', e)).finally(() => { this.going = null; }));
   }
 
   private async step() {

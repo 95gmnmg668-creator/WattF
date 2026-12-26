@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { z } from 'zod';
+import { complain } from './complain.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
 const file = z.object({ since: z.number(), entries: z.array(z.object({ at: z.number(), id: z.string(), amount: z.number() })) });
@@ -31,6 +32,6 @@ export class Savings {
 
   private save() {
     // a full disk must not stop the screen
-    try { if (this.path) writeSafely(this.path, JSON.stringify({ since: this.since, entries: this.entries })); } catch (e) { console.warn(`Besparing bewaren lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+    try { if (this.path) writeSafely(this.path, JSON.stringify({ since: this.since, entries: this.entries })); } catch (e) { complain('Besparing bewaren lukt niet', e); }
   }
 }

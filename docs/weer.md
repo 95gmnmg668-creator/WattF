@@ -21,6 +21,10 @@ Gladheid door bevriezing van een natte weg staat er niet bij. Daarvoor is de tem
 
 In de tekening zie je motregen, regen en harde regen aan de druppels, en harde wind en storm aan de windvlagen en de bomen.
 
+## Het weer van nu
+
+Rechtsboven op Nu staat altijd een klein rond knopje met een icoon en de temperatuur, ook als er niets te melden is. Een tik laat op de plek van de tip zien hoe het buiten is, met de komende uren. Het huis en de kosten blijven in beeld, en na een minuut gaat het paneel vanzelf dicht. Zonder weergegevens blijft het knopje staan. Het staat in `web/src/Weather.tsx`, de iconen en woorden in `web/src/hour.ts`.
+
 ## Je eigen plaats
 
 Bij Instellingen zoek je je plaats op in een lijst van alle woonplaatsen van Nederland. Die lijst zit in WattF zelf (`shared/towns.json`), dus wat je typt gaat nergens heen. Naar Open-Meteo gaat alleen het midden van de plaats, afgerond op ongeveer een kilometer. Je keuze staat in `data` op je eigen computer. Hebben plaatsen dezelfde naam, dan staat de provincie of de gemeente erachter.

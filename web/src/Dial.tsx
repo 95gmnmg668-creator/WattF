@@ -4,6 +4,7 @@ import { rainOf } from '../../shared/outside.ts';
 import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
 import { capital, clock, dayOf, euro, watts } from '../../shared/format.ts';
+import { useUpright } from './upright.ts';
 import { House, lightsAt, type Bubble } from './House.tsx';
 import { Moon } from './Moon.tsx';
 import { coverOf, isWet, momentAt } from './Sky.tsx';
@@ -50,6 +51,14 @@ function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
 
 /** Sits on the tariff ring, so the ring says itself what it is about. */
 const bubble = (at: number, text: string): Bubble & { text: string } => ({ ...spot(at, 246), width: Math.max(46, text.length * 12 + 20), text });
+
+/** On a narrow screen the round buttons stand right next to the dial. There a label stays clear of them, and the price alone is enough. */
+const beside = (b: ReturnType<typeof bubble>) => {
+  if (b.x + b.width / 2 <= EDGE || b.y > 310) return b;
+  const text = b.text.replace(/^nu (?=.)/, ''), width = Math.max(46, text.length * 12 + 20);
+  return { ...b, text, width, x: Math.min(b.x, EDGE - width / 2) };
+};
+const EDGE = 526;
 
 function Label({ x, y, width, text }: ReturnType<typeof bubble>) {
   return <g className="label" transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}><rect x={-width / 2} y="-21" width={width} height="42" rx="21" fill="#fff" /><text y="7">{text}</text></g>;
@@ -129,7 +138,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   const time = later ? `${clock(later.start)} tot ${clock(later.end)}` : clock(now), amount = cost == null ? 'Onbekend' : euro(Math.abs(cost));
   const at = later ? later.start : now, tariff = state.prices.find((p) => at >= p.start && at < p.end);
   const rate = tariff && `${tariff.known ? '' : 'rond '}${euro(tariff.buy)} per kWh`;
-  const labels = [bubble(hour, rate && !later ? `nu ${euro(tariff.buy)}` : 'nu'), ...(rate && later ? [bubble(localHour(later.start) + 0.5, euro(tariff.buy))] : [])];
+  const upright = useUpright(), marks = [bubble(hour, rate && !later ? `nu ${euro(tariff.buy)}` : 'nu'), ...(rate && later ? [bubble(localHour(later.start) + 0.5, euro(tariff.buy))] : [])], labels = upright ? marks.map(beside) : marks;
   const lights = Object.values(lightsAt(momentAt(state, later ? seen : null), labels)).filter((l) => l.glow > 0);
   // unknown use stays unknown: an empty ring and the word, not zero
   // without a reading of the panels only what passes the meter is certain

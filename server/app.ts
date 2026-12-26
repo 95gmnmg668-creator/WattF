@@ -7,8 +7,10 @@ import { createGzip } from 'node:zlib';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
 import { DOWNSTAIRS, downstairs, lampsOf } from '../shared/lights.ts';
+import { tell } from './complain.ts';
 import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
+import { weekOf } from './logbook-report.ts';
 import { settingsPatch } from './settings.ts';
 import type { Running } from './setup.ts';
 import { EXAMPLES } from './sim/house.ts';
@@ -35,6 +37,8 @@ const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
+/** What went wrong on a screen. */
+const oopsBody = z.object({ text: z.string().max(4000) }).strict();
 const updateBody = z.object({ at: z.number() }).strict();
 const heatingAnswer = z.object({ id: z.string().max(200), yes: z.boolean() }).strict();
 
@@ -70,6 +74,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
     const json = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }).end(JSON.stringify(body));
     void handle().catch((e: unknown) => {
       console.error(e);
+      tell('Een verzoek van het scherm lukt niet', e);
       if (!res.headersSent) json(500, { error: 'Er ging iets mis in WattF' });
     });
 
@@ -115,6 +120,21 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
         // a restart would throw the recording away
         const why = engine.recogniser?.recording ? 'Er loopt nog een opname. Rond die eerst af.' : await watch?.approve(wish.data.at);
         return why === null ? json(200, engine.state()) : json(409, { error: why ?? 'Dat kan hier niet.' });
+      }
+      if (path === '/api/oops' && req.method === 'POST') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const oops = oopsBody.safeParse(body);
+        if (!oops.success) return json(400, { error: z.prettifyError(oops.error) });
+        engine.logbook?.error(oops.data.text, undefined, 'screen');
+        return json(200, {});
+      }
+      if (path === '/api/logbook' && req.method === 'GET') {
+        const book = engine.logbook, now = Date.now();
+        if (!book) return json(404, { error: 'De voorbeeldwoning heeft geen logboek' });
+        const devices = engine.hub.devices().filter((d) => d.availability !== 'unlinked').map((d) => ({ about: book.of(d.id), name: d.name }));
+        return json(200, weekOf(book.since(now - 30 * 86_400_000), devices, book.begun(), now));
       }
       if (path === '/api/station' && req.method === 'GET') { const orbit = await station?.current(); return json(200, orbit ? { orbit, place: engine.place } : null); }
       if (path === '/api/ask' && req.method === 'POST') {

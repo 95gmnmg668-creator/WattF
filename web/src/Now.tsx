@@ -4,7 +4,6 @@ import { binText, type BinKind } from '../../shared/bins.ts';
 import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, lasting, list, moment, period, versionText } from '../../shared/format.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
-import type { Outside } from '../../shared/outside.ts';
 import type { Dishes, Finish, HeatingTip, Plan, State } from '../../shared/types.ts';
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
@@ -12,20 +11,16 @@ import { outcomeOf } from './Boost.tsx';
 import { Bin } from './Bin.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import type { Heavens } from '../../shared/heavens.ts';
-import { Gaze, heavensNow, HeavenSign, isFlat } from './Heavens.tsx';
+import { Gaze, heavensNow, HeavenPanel, HeavenSign, isFlat } from './Heavens.tsx';
 import { Face } from './Face.tsx';
 import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
 import { paid } from './Recap.tsx';
 import { Shortcuts } from './Shortcuts.tsx';
+import { OUTSIDE } from './hour.ts';
+import { Weather, WeatherSign } from './Weather.tsx';
 
 const JOKES = ['Is het feest, en waarom zijn wij niet uitgenodigd?', 'De lampen vragen of ze ook even mogen gaan liggen.', 'Een vuurtoren doet het met minder.', 'Oefenen jullie voor Schiphol?', 'De bank leest niet, dat heb ik gevraagd.', 'De planten vinden het gezellig, de meter ook.', 'Zelfs de maan neemt weleens een nacht vrij.'];
-
-const CLOUD = 'M7 15a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 6.5 4.3 4.3 0 0 1 17.5 15z';
-const OUTSIDE: Record<Outside, string> = {
-  rain: `${CLOUD}M8 18.5l-1 3M12.5 18.5l-1 3M17 18.5l-1 3`, drizzle: `${CLOUD}M8 19h.01M12.5 19h.01M17 19h.01`, snow: `${CLOUD}M8 19h.01M12 21.5h.01M16 19h.01`, thunder: `${CLOUD}M13 11.5l-3 5h4l-3 5`,
-  wind: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2.5 2.5 0 1 1-2.5 2.5', fog: 'M4 7h16M6 12h12M4 17h16', ice: 'M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9'
-};
 
 /** As shown, so that the saving is exactly the difference between the two amounts on the screen. */
 const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
@@ -95,10 +90,10 @@ function boostText({ boost, now }: State): { title: string; text: string } | nul
 }
 
 export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, climate, open, lookBack, refresh }: { state: State; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
+  const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
   const { outside, sky, remark, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state), bin = state.bins.notice, binsOver = !!state.bins.until && !state.bins.next, heavens = heavensNow(state);
-  const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
+  const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), closePanel = useCallback(() => setPanel(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
   const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi'));
   const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
 
@@ -125,6 +120,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
   const most = Math.max(0.01, ...rows.map((r) => r.cost));
 
+  const look = (at: Heavens) => { setPanel(null); setFlat(isFlat(at)); setGazing(at); };
   const gaze = gazing && <Gaze heavens={gazing} date={momentAt(state, null).date} flat={flat} failed={noDepth} close={closeSky} />;
   if (gazing && flat) return gaze;
   // the sky opens over this screen, because the house in it is where you leave from
@@ -132,9 +128,10 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, lamp, cl
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
-      {asking ? <Ask open={setAsking} refresh={refresh} /> : <>
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
-      {heavens && <HeavenSign heavens={heavens} open={() => { setFlat(isFlat(heavens)); setGazing(heavens); }} />}
+      <WeatherSign state={state} open={() => setPanel('weather')} />
+      <HeavenSign heavens={heavens} open={() => setPanel('sky')} />
       <section className="advice">
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}

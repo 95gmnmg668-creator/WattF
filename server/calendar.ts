@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { complain } from './complain.ts';
 import type { Appointment } from '../shared/agenda.ts';
 import { HOUR, localHour } from '../shared/time.ts';
 import type { Calendar } from '../shared/types.ts';
@@ -85,7 +86,7 @@ export class CalendarBox {
     const { state } = this;
     if (state?.list.some((a) => a.start <= now)) {
       // a full disk must not stop the screen
-      try { this.keep({ ...state, list: state.list.filter((a) => a.start > now) }); } catch (e) { console.warn(`Voorbije afspraken wissen lukt niet: ${e instanceof Error ? e.message : String(e)}`); }
+      try { this.keep({ ...state, list: state.list.filter((a) => a.start > now) }); } catch (e) { complain('Voorbije afspraken wissen lukt niet', e); }
     }
     return state?.list.filter((a) => a.start > now) ?? [];
   }
