@@ -49,6 +49,13 @@ const clashes = (page: Page) => page.evaluate(() => {
 });
 
 test.describe('the clock', () => {
+  test('marks the most expensive hours, on a cheap day too, and nothing on a flat day', async ({ page }) => {
+    await show(page, 14, () => undefined, 'zon');
+    await expect(page.locator('.dial .crest')).toHaveCount(1);
+    await show(page, 14, (s) => { s.prices = s.prices.map((p) => ({ ...p, buy: 0.2 })); }, 'zon');
+    await expect(page.locator('.dial .crest')).toHaveCount(0);
+  });
+
   test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
   for (const [width, height] of [[960, 600], [1440, 900], [390, 844]] as const) {

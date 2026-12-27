@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { bandOf, colorOf, sizeOf } from '../../shared/bands.ts';
+import { bandOf, colorOf, dearestOf, sizeOf } from '../../shared/bands.ts';
 import { rainOf } from '../../shared/outside.ts';
 import { HOUR, localHour } from '../../shared/time.ts';
 import type { State, WeatherHour } from '../../shared/types.ts';
@@ -31,6 +31,12 @@ function ring(a: number, z: number, size: number): string {
   // short pieces: a nearly complete circle drawn in one arc shifts through rounding
   const arc = (r: number, way: 0 | 1, x: number, y: number) => Array.from({ length: pieces }, (_, k) => `A${r} ${r} 0 0 ${way} ${point(x + ((y - x) * (k + 1)) / pieces, r)}`).join('');
   return `M${point(a, INNER)}L${point(a, outer)}${arc(outer, 1, a, z)}L${point(z, INNER)}${arc(INNER, 0, z, a)}Z`;
+}
+
+/** A thin line just outside the most expensive hours of the day, one for each row of hours. */
+function crest(a: number, z: number, size: number): string {
+  const r = INNER + size + 8, pieces = Math.ceil((z - a) / 3);
+  return `M${point(a, r)}${Array.from({ length: pieces }, (_, k) => `A${r} ${r} 0 0 1 ${point(a + ((z - a) * (k + 1)) / pieces, r)}`).join('')}`;
 }
 
 function Weather({ weather, date }: { weather: WeatherHour; date: number }) {
@@ -132,6 +138,12 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   // one turn of the clock; more would put two moments in the same place. The last hours keep theirs, so the ring runs on past now
   const turn = plan.ring.filter((s) => s.start < current!.start + (HOURS - state.past.length) * HOUR);
   const passed = [...state.past, ...(current ? [{ start: current.start, end: now, price: current.price }] : [])];
+  const dearest = dearestOf(state.prices), crests: { from: number; to: number; size: number }[] = [];
+  for (const s of turn) {
+    if (!dearest.has(s.start)) continue;
+    const start = Math.max(now, s.start), last = crests.at(-1);
+    if (last?.to === start) { last.to = s.end; last.size = Math.max(last.size, sizeOf(s.price)); } else crests.push({ from: start, to: s.end, size: sizeOf(s.price) });
+  }
   const { index, handlers } = useTurn(turn, { seen, see }), later = index > 0 ? turn[index]! : null;
   const weather = later ? state.outlook.find((w) => w.start === later.start) : state.weather;
   const cost = later ? later.cost : money.perHour, label = later ? caption(later.cost, later.exporting, 'dan') : cost == null ? 'Kosten nu' : caption(cost, money.exporting, 'nu');
@@ -149,7 +161,7 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
   return (
     <div className="dial">
       <House state={state} seen={later ? seen : null} labels={labels} />
-      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${dayOf(now)}, ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.`} viewBox="0 0 540 540">
+      <svg role="img" aria-label={`${label} ${cost == null ? 'onbekend' : `${amount} per uur`}. ${rate ? `Het tarief is ${rate}. ` : ''}Het is ${dayOf(now)}, ${clock(now)}. ${usage}. De buitenste ring toont het tarief in de komende ${turn.length} uur, de binnenste je verbruik.${crests.length ? ` Het duurst van de dag: ${crests.map((c) => `${clock(c.from)} tot ${clock(c.to)}`).join(' en ')}.` : ''}`} viewBox="0 0 540 540">
         <circle className="shade" cx={C} cy={C} r="148" />
         {weather && <g className="outside" transform={later ? 'translate(192 181) scale(0.8)' : 'translate(224 177) scale(0.92)'} fill="none"><Weather weather={weather} date={momentAt(state, seen).date} /></g>}
         <text x={!weather ? 270 : later ? 289 : 306} y="187" className={later ? 'time span' : 'time'}>{time}</text>
@@ -161,6 +173,10 @@ export function Dial({ state, seen, see }: { state: State } & Seen) {
         {turn.map((s) => {
           const start = localHour(s.start), from = start + Math.max(GAP, (now - s.start) / HOUR), to = start + (s.end - s.start) / HOUR - GAP;
           return to > from && <path key={s.start} d={ring(from, to, sizeOf(s.price))} fill={colorOf(s.price)} fillOpacity={s.known ? 1 : 0.4} opacity={later && s !== later ? 0.35 : 1} data-band={bandOf(s.price).name} data-size={sizeOf(s.price).toFixed(1)} />;
+        })}
+        {crests.map((c) => {
+          const from = localHour(c.from), to = from + (c.to - c.from) / HOUR;
+          return to - from > 0.1 && <path key={c.to} className="crest" d={crest(from + 0.04, to - 0.04, c.size)} />;
         })}
         <circle className="track" cx={C} cy={C} r="154" />
         {use != null && <circle className="use" cx={C} cy={C} r="154" transform={`rotate(-90 ${C} ${C})`} pathLength={100} strokeDasharray={`${filled.toFixed(1)} 200`} />}
