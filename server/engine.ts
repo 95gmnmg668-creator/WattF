@@ -30,6 +30,7 @@ import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import { BinBox } from './bins.ts';
+import { TaskBox } from './tasks.ts';
 import type { Backup } from './backup.ts';
 import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
@@ -123,6 +124,8 @@ export class Engine {
   calendar: CalendarBox | null = null;
   /** When the bins are emptied. Kept in memory only in the imagined household, which has days of its own. */
   bins = new BinBox(null);
+  /** What the family must not forget. Kept in memory only in the imagined household. */
+  tasks = new TaskBox(null);
   /** Reading on while no screen is open, when that is a choice. */
   background: ((now: number) => Background) | null = null;
   /** Which version of WattF this is. */
@@ -299,6 +302,7 @@ export class Engine {
   ask(text: string, previous: Previous = {}): Reply {
     const reply = answer(text, this.state(), this.weatherNow(), !!this.demo, previous), now = this.now();
     if (reply.consent != null && !this.answerHeating(reply.heating!, reply.consent)) return { ...reply, say: 'Die vraag geldt niet meer. De verwarming blijft zoals hij is.', heating: null };
+    if (reply.task && !this.tasks.add(reply.task.texts, reply.task.from, now)) return { ...reply, say: 'Er staan al te veel taken. Tik er eerst een paar weg.', task: null };
     if (this.demo) for (const o of reply.orders) {
       const from = now + o.delay * 60_000;
       this.orders = [...this.orders.filter((x) => x.device !== o.device || x.room !== o.room), { ...o, from, until: o.kind === 'dishwasher' ? from + 2 * HOUR : nextLocalHour(from, 7) }];
@@ -497,7 +501,7 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: here ? (rain ? rainNow(here, rain, now) : here) : null, outlook, rain, outside: weatherNotes(outlook, now, rain),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices), recap: this.recap(now, devices, prices, forecast, plan, loads),
-      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), tasks: this.tasks.status(now), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say

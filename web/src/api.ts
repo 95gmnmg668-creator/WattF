@@ -75,6 +75,8 @@ export function useWattf() {
     dishes: (tap: Dishes) => void run('/api/finish', tap),
     /** Someone put the bin outside for this day. */
     binsOut: (out: string) => void run('/api/bins', { out }),
+    /** Ticks a family task, or takes that back. */
+    task: (id: number, done: boolean) => void run('/api/tasks', { id, done }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
   };
 }

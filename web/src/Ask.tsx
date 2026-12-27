@@ -38,7 +38,7 @@ export function Ask({ open, refresh }: { open: (open: boolean) => void; refresh:
     <section className="advice ask" ref={panel}>
       <header>Vraag iets<button type="button" className="close" aria-label="Sluiten" onClick={() => open(false)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
       <form onSubmit={submit}>
-        <input ref={field} value={text} maxLength={200} autoComplete="off" enterKeyHint="send" aria-label="Je vraag" placeholder="Typ of dicteer je vraag" onChange={(e) => setText(e.target.value)} />
+        <input ref={field} value={text} maxLength={200} autoComplete="off" enterKeyHint="send" aria-label="Je vraag" placeholder="Bijv. melk niet vergeten" onChange={(e) => setText(e.target.value)} />
         <button type="submit">Vraag</button>
       </form>
       {failed && <p role="alert">WattF antwoordt nu niet.</p>}

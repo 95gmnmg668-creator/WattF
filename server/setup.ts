@@ -4,6 +4,7 @@ import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
 import { BinBox } from './bins.ts';
+import { TaskBox } from './tasks.ts';
 import { CalendarBox } from './calendar.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { BoostRunner } from './control/boost.ts';
@@ -87,6 +88,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   if (!demo) engine.usage = new Usage(dir);
   if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) engine.bins = new BinBox(dir);
+  if (!demo) engine.tasks = new TaskBox(dir);
   if (!demo) {
     const finish = engine.finish = new FinishWatch(dir);
     hub.onRead((d) => { if (d.kind === 'dishwasher') finish.seen(d, d.seen!); });
