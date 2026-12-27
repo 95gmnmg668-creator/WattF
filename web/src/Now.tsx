@@ -140,6 +140,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, la
       <WeatherSign state={state} open={() => setPanel('weather')} />
       <HeavenSign heavens={heavens} open={() => setPanel('sky')} />
       <section className="advice">
+        <p className="today">{dayOf(seen ?? now)}</p>
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
         {state.jacket?.show && <button type="button" className="jacket" onClick={() => setPanel('jacket')}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={JACKET} /></svg><span>{jacketLines(state.jacket.people).map((l) => <span key={l}>{l}</span>)}</span></button>}
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
