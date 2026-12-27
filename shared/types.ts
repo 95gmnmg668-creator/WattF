@@ -5,6 +5,7 @@ import type { Jacket, Wearer } from './jacket.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 import type { BinDay } from './bins.ts';
+import type { Tasks } from './tasks.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
 export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
@@ -548,6 +549,8 @@ export interface State {
   /** The calendar that a phone delivers. null in the imagined home. */
   calendar: Calendar | null;
   bins: Bins;
+  /** What the family must not forget. */
+  tasks: Tasks;
   heating: HeatingTip | null;
   boost: BoostState | null;
   finish: Finish | null;

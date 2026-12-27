@@ -39,6 +39,7 @@ const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ now: z.literal(true) }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
+const taskBody = z.object({ id: z.number().int(), done: z.boolean() }).strict();
 /** What went wrong on a screen. */
 const oopsBody = z.object({ text: z.string().max(4000) }).strict();
 const updateBody = z.object({ at: z.number() }).strict();
@@ -182,7 +183,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -245,6 +246,10 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
             const problem = engine.bins.replace(wish.data.list, engine.now());
             if (problem) return json(400, { error: problem });
           }
+        } else if (path === '/api/tasks') {
+          const tap = taskBody.safeParse(body);
+          if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });
+          engine.tasks.tick(tap.data.id, tap.data.done, engine.now());
         } else if (path === '/api/heating') {
           const answer = heatingAnswer.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });
