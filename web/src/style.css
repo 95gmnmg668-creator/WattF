@@ -201,6 +201,16 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .finish .taps { flex: none; display: flex; gap: 0.5rem; margin-left: 0.5rem; }
 .finish button { flex: none; height: max(44px, 2.75rem); padding: 0 1rem; border-radius: 0.625rem; background: #16181d; color: #fff; }
 .finish button.second { background: rgb(22 24 29 / 0.08); color: inherit; }
+.tasks { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.tasks > span { flex: none; margin-right: 0.25rem; }
+.task { min-width: 0; min-height: max(44px, 2.75rem); padding: 0 0.875rem; display: flex; align-items: center; gap: 0.5rem; border-radius: 0.625rem; background: rgb(22 24 29 / 0.08); color: inherit; font-weight: 600; }
+.task:not(:has(svg)) { flex: none; }
+.task svg { flex: none; width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.task span { overflow: hidden; text-overflow: ellipsis; }
+.task[aria-pressed='true'] span { text-decoration: line-through; opacity: 0.6; }
+.panel .all { max-height: 20rem; overflow-y: auto; display: grid; justify-items: start; gap: 0.5rem; }
+.panel .all p { margin-top: 0.5rem; font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); }
+.panel .task { max-width: 100%; background: rgb(255 255 255 / 0.12); white-space: nowrap; }
 .agenda li svg { flex: none; width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .klikos { flex: none; display: flex; gap: 0.25rem; }
 .kliko { width: 2.625rem; height: 3.4rem; }
@@ -759,6 +769,8 @@ select { min-width: 13rem; }
   /* stays in sight above the menu, also when the advice is long */
   .agenda { position: sticky; order: 1; flex: none; right: auto; bottom: 0; max-width: none; align-self: stretch; margin: 0 -0.625rem; padding: 0.75rem; box-shadow: 0 0 0 0.625rem var(--ground); font-size: 1rem; }
   .agenda li, .finish { gap: 0.5rem; }
+  .tasks { flex-wrap: wrap; }
+  .tasks > span { flex: 1 0 100%; }
   .finish:has(.taps) { flex-wrap: wrap; }
   .finish .taps { flex: 1 0 100%; margin: 0; }
   .finish .taps button { flex: 1; }

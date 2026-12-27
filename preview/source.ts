@@ -90,6 +90,10 @@ export async function request(path: string, body?: unknown): Promise<State> {
     e.answerHeating(id, yes);
   }
   if (path === '/api/bins') e.bins.putOut((body as { out: string }).out);
+  if (path === '/api/tasks') {
+    const { id, done } = body as { id: number; done: boolean };
+    e.tasks.tick(id, done, e.now());
+  }
   if (path === '/api/tv') await e.turnOff((body as { device: string }).device);
   if (path === '/api/demo') {
     const { day, hour } = body as { day: string | null; hour: number | null };

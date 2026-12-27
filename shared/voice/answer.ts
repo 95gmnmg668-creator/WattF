@@ -1,8 +1,10 @@
 import { bandOf } from '../bands.ts';
 import { COOLED } from '../boiler.ts';
-import { capital, list } from '../format.ts';
+import { dayStart } from '../bins.ts';
+import { capital, dateLong, list } from '../format.ts';
 import { dayOut, everybody, jacketFor, jacketLines } from '../jacket.ts';
 import { WORTH_A_TIP } from '../plan.ts';
+import { taskIn, type TaskWish } from '../tasks.ts';
 import type { Advice, HeatingTip, Kind, Room, State, WeatherHour } from '../types.ts';
 import { outlook, restOfToday, tomorrow, type Outlook } from './outlook.ts';
 import { sayAbout, sayDegrees, sayEuro, sayPeriod, sayTime } from './speak.ts';
@@ -14,7 +16,7 @@ export interface Order { kind: Kind; device: string; /** Room id, for lights. */
 export interface Reply {
   /** Can be read aloud: short, no symbols, the most important thing first. */
   say: string;
-  intent: Meaning['intent'];
+  intent: Meaning['intent'] | 'task';
   /** Answer to "waarom?" */
   why: string | null;
   /** Id of the question about the heating that `say` ends with. */
@@ -22,6 +24,8 @@ export interface Reply {
   orders: Order[];
   /** Answer to the question about the heating that was asked before. */
   consent: boolean | null;
+  /** What to remember for the family. */
+  task: TaskWish | null;
 }
 /** What the screen remembers of the reply before. */
 export type Previous = Partial<Pick<Reply, 'why' | 'heating'>>;
@@ -52,7 +56,7 @@ const REFUSED: Partial<Record<Kind, { on?: string; off?: string }>> = {
   washer: { off: RUNNING }, dryer: { off: RUNNING }, dishwasher: { off: RUNNING }
 };
 
-const reply = (intent: Reply['intent'], say: string, rest: Partial<Omit<Reply, 'say' | 'intent'>> = {}): Reply => ({ say, why: null, heating: null, orders: [], consent: null, ...rest, intent });
+const reply = (intent: Reply['intent'], say: string, rest: Partial<Omit<Reply, 'say' | 'intent'>> = {}): Reply => ({ say, why: null, heating: null, orders: [], consent: null, task: null, ...rest, intent });
 
 /** The name someone gave a room, for example that of the person who lives in it. */
 const nameOf = (room: Room, state: State) => state.settings.roomNames[room.id]?.trim() || room.name;
@@ -60,6 +64,8 @@ const roomsOf = (state: State) => state.devices.flatMap((d) => d.report.rooms ??
 
 /** `control`: whether orders are carried out, which is only so in the imagined household. */
 export function answer(text: string, state: State, weather: WeatherHour[], control: boolean, previous: Previous = {}): Reply {
+  const wish = remembering(text, state, false);
+  if (wish) return wish;
   const m = understand(text, [...new Set(roomsOf(state).flatMap((r) => [nameOf(r, state), r.name]))]);
   switch (m.intent) {
     case 'switch': return switching(m, state, control);
@@ -75,8 +81,21 @@ export function answer(text: string, state: State, weather: WeatherHour[], contr
     case 'yes': return previous.heating ? reply('yes', 'Goed, zo doe ik het. Toch niet? Zeg dan nee.', { heating: previous.heating, consent: true }) : reply('yes', 'Waar zeg je ja op?');
     case 'no': return previous.heating ? reply('no', 'Goed, de verwarming blijft zoals hij is.', { heating: previous.heating, consent: false }) : reply('no', 'Goed, ik laat alles zoals het is.');
     case 'help': return reply('help', EXAMPLES);
-    case 'unsure': return reply('unsure', UNSURE[m.reason]);
+    case 'unsure': return (['unknown', 'other'].includes(m.reason) && remembering(text, state, true)) || reply('unsure', UNSURE[m.reason]);
   }
+}
+
+/** Something not to forget, or a question about that. null when the sentence is about something else. */
+function remembering(text: string, { now, tasks }: State, loose: boolean): Reply | null {
+  if (/^(wat|welke)\b.*\b(niet vergeten|onthouden|taken)\b/i.test(text.trim())) {
+    const open = tasks.due.filter((t) => !t.done).map((t) => t.text), later = tasks.later.filter((t) => !t.done).slice(0, 3).map((t) => `${capital(dateLong(dayStart(t.from!)))}: ${t.text}.`);
+    return reply('task', [open.length ? `Niet vergeten: ${list(open)}.` : later.length ? 'Vandaag niets.' : 'Er staat niets om te onthouden.', ...later].join(' '));
+  }
+  const wish = taskIn(text, now, loose);
+  if (!wish) return null;
+  if (wish === 'what') return reply('task', 'Wat mag je niet vergeten? Zeg bijvoorbeeld: melk niet vergeten.');
+  if (wish === 'day') return reply('task', 'Die dag ken ik niet. Noem een dag zoals zaterdag of 3 januari. Herhalen kan ik nog niet.');
+  return reply('task', `Staat erbij${wish.from ? ` voor ${dateLong(dayStart(wish.from))}` : ''}.${wish.clock ? ' Op dat tijdstip geef ik geen seintje.' : ''}`, { task: wish });
 }
 
 function switching(m: Extract<Meaning, { intent: 'switch' }>, state: State, control: boolean): Reply {
