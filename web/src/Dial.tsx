@@ -76,7 +76,7 @@ function Label({ x, y, width, text }: ReturnType<typeof bubble>) {
 
 /** What an inner ring stands for: a word above the number, and a dot in the colour of the ring. */
 function Key({ x, y, name, color, value }: { x: number; y: number; name: string; color: string; value: string | null }) {
-  return <g className="key"><text x={x} y={y}>{name}</text><text x={x} y={y + 23} className="value">{value ? <><tspan fill={color}>●</tspan> {value}</> : 'onbekend'}</text></g>;
+  return <g className="key"><text x={x} y={y}>{name}</text><text x={x} y={y + 23} className="value">{value ? <><tspan className="dot" dy="-2" fill={color}>●</tspan><tspan dx="5" dy="2">{value}</tspan></> : 'onbekend'}</text></g>;
 }
 
 /** Start of the later hour someone is looking at, or null for now. */
