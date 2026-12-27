@@ -19,22 +19,17 @@ const clashes = (page: Page) => page.evaluate(() => {
   const svg = document.querySelector<SVGSVGElement>('.dial > svg[role=img]')!, found: string[] = [];
   const px = svg.getBoundingClientRect(), scale = 540 / px.width;
   const box = (e: Element) => { const r = e.getBoundingClientRect(); return { l: (r.left - px.left) * scale, r: (r.right - px.left) * scale, t: (r.top - px.top) * scale, b: (r.bottom - px.top) * scale }; };
-  const bolt = svg.querySelector('.bolt'), at = bolt && box(bolt);
-  const texts = [...svg.querySelectorAll(':scope > text, :scope > .outside')].map((e) => {
+  const texts = [...svg.querySelectorAll(':scope > text, .key > text, :scope > .outside')].map((e) => {
     const b = box(e), size = e.tagName === 'text' ? parseFloat(getComputedStyle(e).fontSize) : 0, middle = (b.t + b.b) / 2;
     // the box of a text is higher than its letters
     return { name: e.textContent || 'weer', l: b.l, r: b.r, t: size ? middle - size * 0.36 : b.t, b: size ? middle + size * 0.36 : b.b };
   });
-  const sign = svg.querySelector('.sign');
-  if (sign) texts.push({ name: 'teken', ...box(sign) });
+  // with the ring of the panels there is less room
+  const room = svg.querySelector('.use.sun') ? 134 : 148;
   for (const t of texts) {
-    // the inner ring starts at 148; corners of round shapes count as if they were square
+    // corners of round shapes count as if they were square
     const far = Math.max(...[t.l, t.r].flatMap((x) => [t.t, t.b].map((y) => Math.hypot(x - 270, y - 270))));
-    if (far > (t.name === 'weer' ? 146 : 144)) found.push(`${t.name} tegen de ring (${far.toFixed(0)})`);
-    if (at) {
-      const x = (at.l + at.r) / 2, y = (at.t + at.b) / 2, away = Math.hypot(Math.max(t.l - x, 0, x - t.r), Math.max(t.t - y, 0, y - t.b)) - (at.r - at.l) / 2;
-      if (away < (t.name === 'weer' ? 0 : 2)) found.push(`${t.name} tegen de bliksem (${away.toFixed(1)})`);
-    }
+    if (far > (room - (t.name === 'weer' ? 2 : 4))) found.push(`${t.name} tegen de ring (${far.toFixed(0)})`);
   }
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { if (a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${a.name} over ${b.name}`); }));
   const labels = [...svg.querySelectorAll('.label rect')].map(box);
@@ -56,6 +51,25 @@ test.describe('the clock', () => {
     await expect(page.locator('.dial .crest')).toHaveCount(0);
   });
 
+  test('shows what the panels give in a ring of its own, gone when they give nothing', async ({ page }) => {
+    const panels = (watts: number, upTo?: number) => (s: State) => { s.devices.find((d) => d.kind === 'solar')!.report = { activity: 'running', power: { value: watts, quality: 'measured' }, upTo }; };
+    const ring = page.locator('.dial .use.sun'), zon = page.locator('.dial .key').filter({ hasText: 'Zon' });
+    await show(page, 13, panels(2500));
+    await expect(ring).toHaveAttribute('stroke-dasharray', '50.0 200');
+    await expect(zon).toContainText('2,5 kW');
+    // a later hour is an estimate of the use only
+    await page.locator('.turn').press('ArrowRight');
+    await expect(ring).toHaveCount(0);
+    // at home SolarEdge tells it afterwards, so only the meter is certain
+    await show(page, 13, (s) => { panels(9000, s.now - 1_200_000)(s); s.use = null; s.net = -1500; });
+    await expect(ring).toHaveAttribute('stroke-dasharray', '100.0 200');
+    await expect(page.locator('.dial .key').filter({ hasText: 'Net' })).toContainText('1,5 kW');
+    await expect(page.locator('.dial > svg[role=img]')).toHaveAttribute('aria-label', /Naar het net 1,5 kW\. De zonnepanelen leveren rond 9 kW|Naar het net 1,5 kW\. De zonnepanelen leveren rond 9,0 kW/);
+    await show(page, 13, panels(0));
+    await expect(ring).toHaveCount(0);
+    await expect(zon).toHaveCount(0);
+  });
+
   test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
 
   for (const [width, height] of [[960, 600], [1440, 900], [390, 844]] as const) {
@@ -66,6 +80,8 @@ test.describe('the clock', () => {
         await show(page, 11.13, (s) => {
           s.net = watts;
           s.use = net ? null : watts;
+          // the widest number of the panels
+          s.devices.find((d) => d.kind === 'solar')!.report.power = { value: watts === 300 ? 0 : 12_300, quality: 'measured' };
           // the widest line: an estimated price
           if (watts % 200) s.prices = s.prices.map((p) => ({ ...p, known: false }));
         });

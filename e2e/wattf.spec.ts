@@ -73,7 +73,7 @@ test('shows what an hour costs under a finger that follows the ring', async ({ p
   await expect(page.locator('.window.lit')).toHaveCount(0);
   await to(7.5);
   await expect(time).toHaveText('19:00 tot 20:00');
-  await expect(page.locator('.dial')).toContainText('Je stroom kost dan');
+  await expect(page.locator('.dial')).toContainText('Kosten per uur');
   // dark, so a light goes on
   await expect(page.locator('.window.lit')).toHaveCount(2);
   // past the last hour it stays there, instead of starting again at now
@@ -141,8 +141,8 @@ test('names the origin of the tariffs and shows the hour under the finger', asyn
 test('shows the tariff of now and of the hour under the finger on the first screen', async ({ page }) => {
   await day(page, 'Gewone dag');
   await go(page, 'Nu');
-  const rate = page.locator('.dial .rate'), now = await rate.textContent();
-  expect(now).toMatch(/Tarief €\d,\d\d per kWh$/);
+  const rate = page.locator('.dial .label').last(), now = await rate.textContent();
+  expect(now).toMatch(/^nu €\d,\d\d$/);
   await page.getByRole('slider', { name: 'Bekijk een later uur' }).focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   await expect(rate).not.toHaveText(now!);
@@ -150,8 +150,8 @@ test('shows the tariff of now and of the hour under the finger on the first scre
 
 test('shows the use of now in a ring of its own, and the expected use of a later hour', async ({ page }) => {
   await day(page, 'Koud en mistig');
-  await expect(page.locator('.dial').getByText('Verbruik 2,2 kW')).toBeVisible();
-  const length = async () => Number.parseFloat((await page.locator('.dial .use').getAttribute('stroke-dasharray'))!), now = await length();
+  await expect(page.locator('.dial .key').filter({ hasText: 'Verbruik' })).toContainText('2,2 kW');
+  const length = async () => Number.parseFloat((await page.locator('.dial .use').first().getAttribute('stroke-dasharray'))!), now = await length();
   expect(now).toBeCloseTo(43.5, 0);
   await page.getByRole('slider', { name: 'Bekijk een later uur' }).focus();
   for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight');
@@ -326,7 +326,7 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
 test('says what weather is coming, and the date', async ({ page }) => {
   await day(page, 'Regen');
   await expect(page.getByRole('list', { name: 'Weer' }).getByRole('listitem')).toHaveText(['Zware windstoten verwacht vanaf 19:00', 'Regen tot 17:00']);
-  await expect(page.locator('.dial .date')).toHaveText(/^(ma|di|wo|do|vr|za|zo) \d+ [a-z]+$/);
+  await expect(page.locator('.advice .today')).toHaveText(/^(ma|di|wo|do|vr|za|zo) \d+ [a-z]+$/);
   await day(page, 'Veel zon');
   await expect(page.getByRole('list', { name: 'Weer' })).toHaveCount(0);
 });
