@@ -311,6 +311,8 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .panel .to-sky > svg:last-child { height: 0.875rem; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .planet { position: absolute; z-index: 1; top: calc(1.75rem + 2 * max(44px, 2.75rem)); right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); padding: 0; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.09); }
 .planet > svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.panel .ahead > span { display: grid; gap: 0.125rem; padding: 0.5rem 0; }
+.panel .ahead small { font-size: 0.875rem; font-weight: 400; color: rgb(255 255 255 / 0.75); }
 /* something is going on up there */
 .planet.special { background: rgb(8 12 24 / 0.55); box-shadow: 0 0 0 2px rgb(255 217 138 / 0.9), 0 0 1.125rem 0.25rem rgb(255 205 110 / 0.45); }
 .pair { position: relative; display: block; }
@@ -531,6 +533,68 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .detail .field { margin-top: 1rem; }
 .lamps { margin-bottom: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .lamps h2 { margin-bottom: 0.25rem; font-size: 0.9375rem; font-weight: 400; color: var(--soft); }
+
+/* what is coming in the sky */
+.almanac { position: absolute; z-index: 2; inset: 0; color: #fff; background: radial-gradient(120% 60% at 80% -10%, #1c2747, transparent), #0a0e19; }
+.almanac .pages { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: calc(0.75rem + env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left)); scrollbar-width: none; }
+.almanac .pages > * { max-width: 46rem; margin-inline: auto; }
+.almanac header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; }
+.almanac header h1 { font-size: 1.75rem; line-height: 1; letter-spacing: -0.03em; }
+.almanac .close { width: max(44px, 2.75rem); height: max(44px, 2.75rem); margin-right: -0.75rem; padding: 0; display: grid; place-items: center; }
+.almanac .close svg { width: 1.125rem; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; }
+.almanac .tabs { grid-column: 1 / -1; justify-self: start; display: flex; gap: 0.25rem; padding: 0.25rem; border-radius: 99px; background: rgb(255 255 255 / 0.09); }
+.almanac .tabs button { min-height: max(40px, 2.5rem); padding: 0 1rem; border-radius: 99px; font-weight: 600; color: rgb(255 255 255 / 0.8); }
+.almanac .tabs [aria-selected='true'] { background: #fff; color: #10141c; }
+.almanac .wait { padding: 3rem 0; text-align: center; color: rgb(255 255 255 / 0.75); }
+.almanac h2 { font-size: 1.125rem; }
+.almanac section h2 { margin: 1.75rem 0 0.25rem; }
+.almanac ul { margin: 0; padding: 0; list-style: none; }
+.almanac section li + li { border-top: 1px solid rgb(255 255 255 / 0.09); }
+.almanac section li button { width: 100%; min-height: 3.75rem; padding: 0.625rem 0; display: grid; grid-template-columns: 2.5rem 3.5rem minmax(0, 1fr); align-items: center; gap: 0.75rem; text-align: left; }
+.almanac time { display: grid; justify-items: center; font-size: 0.8125rem; line-height: 1.1; color: rgb(255 255 255 / 0.75); }
+.almanac time strong { font-size: 1.375rem; color: #fff; font-variant-numeric: tabular-nums; }
+.almanac .orb { display: grid; place-items: center; }
+.almanac .what { display: grid; gap: 0.125rem; font-size: 0.9375rem; color: rgb(255 255 255 / 0.75); }
+.almanac .what strong { font-size: 1.0625rem; font-weight: 500; color: #fff; }
+.almanac .big .what strong { font-size: 1.1875rem; font-weight: 700; }
+.almanac .big .what > :last-child { margin-top: 0.125rem; text-wrap: pretty; }
+.almanac .kinds { margin-top: 1.25rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; }
+.almanac .kinds button { width: 100%; height: 100%; padding: 1.25rem 0.75rem 1rem; display: grid; grid-template-rows: 4rem 1fr auto; justify-items: center; gap: 0.5rem; border-radius: 1.125rem; background: rgb(255 255 255 / 0.07); text-align: center; font-size: 0.875rem; color: rgb(255 255 255 / 0.75); }
+.almanac .kinds strong { align-self: center; font-size: 1rem; line-height: 1.2; color: #fff; }
+.almanac .rare { margin-top: 0.75rem; }
+.almanac .rare li { padding: 1.125rem 0; display: grid; justify-items: start; gap: 0.25rem; }
+.almanac .rare li + li { border-top: 1px solid rgb(255 255 255 / 0.09); }
+.almanac .rare .date { font-size: 0.9375rem; font-weight: 600; color: #ffd98a; }
+.almanac .rare p { color: rgb(255 255 255 / 0.85); text-wrap: pretty; }
+.almanac .rare a { min-height: 44px; display: inline-flex; align-items: center; color: #a9d4ff; }
+.almanac .credit { position: static; padding: 2rem 0 0; text-align: center; text-wrap: balance; font-size: 0.8125rem; color: rgb(255 255 255 / 0.65); }
+.story { background: #05070d; }
+.story .names span { font-size: 0.8125rem; }
+.space.story .about dl { grid-template-columns: 1fr; }
+.story .window { position: absolute; top: calc(4rem + env(safe-area-inset-top)); right: calc(1.25rem + env(safe-area-inset-right)); margin: 0; width: 11rem; text-align: center; font-size: 0.8125rem; line-height: 1.2; color: rgb(255 255 255 / 0.85); pointer-events: none; text-shadow: 0 0 0.5rem #000; }
+.story .window canvas { position: static; display: block; width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 0.5rem; border-radius: 50%; opacity: 1; background: #070b16; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35), 0 0.5rem 2rem rgb(0 0 0 / 0.6); }
+.story .time { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(0.75rem + var(--under)); height: 4rem; display: grid; grid-template-columns: auto minmax(0, 1fr) 11.5rem; align-items: center; gap: 1rem; }
+.story .time button { width: 3rem; height: 3rem; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 0.14); }
+.story .time button svg { width: 1.375rem; fill: currentColor; }
+.story .time output { font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 0 0.5rem #000; }
+.story .track { position: relative; display: grid; align-items: center; }
+.story .track i { position: absolute; left: 50%; width: 3px; height: 1.25rem; margin-left: -1.5px; border-radius: 2px; background: #ffd98a; }
+.story input[type='range'] { position: relative; width: 100%; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.story input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.35); }
+.story input[type='range']::-moz-range-track { height: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.35); }
+.story input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 1.5rem; height: 1.5rem; margin-top: calc(2px - 0.75rem); border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.5); }
+.story input[type='range']::-moz-range-thumb { width: 1.5rem; height: 1.5rem; border: 0; border-radius: 50%; background: #fff; }
+@media (max-aspect-ratio: 1/1) {
+  .story .window { top: calc(4rem + env(safe-area-inset-top)); right: calc(0.875rem + env(safe-area-inset-right)); width: 8rem; }
+  .story .time { grid-template-columns: auto minmax(0, 1fr); gap: 0 0.75rem; height: 4.25rem; }
+  .story .time button { grid-row: 1 / 3; }
+  .story .time output { grid-row: 1; grid-column: 2; justify-self: center; font-size: 0.9375rem; }
+  .story .track { margin-top: -0.625rem; }
+  .almanac .pages { padding-inline: 1.25rem; }
+  .almanac .tabs { width: 100%; }
+  .almanac .tabs button { flex: 1 1 auto; padding: 0 0.5rem; }
+}
+
 .lamps .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
 /* a card takes the colour of its light */
 .lamps .card, .lamps li { padding: 0.25rem 0.875rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.75rem; border-radius: 1rem; background: var(--card); }

@@ -1,5 +1,6 @@
 import { AngleBetween, ApsisKind, Body, Constellation, Equator, GeoVector, Horizon, Illumination, JupiterMoons, Observer, SearchAltitude, SearchLocalSolarEclipse, SearchPlanetApsis, Seasons, SearchLunarEclipse, SearchMoonPhase, SearchRelativeLongitude, SearchRiseSet } from 'astronomy-engine';
 import { clock } from './format.ts';
+import { showerNight, SHOWERS } from './showers.ts';
 import { HOUR, localDate } from './time.ts';
 
 export type Name = 'Zon' | 'Maan' | 'Venus' | 'Jupiter' | 'Mars' | 'Saturnus' | 'Mercurius';
@@ -64,11 +65,6 @@ const CONSTELLATIONS: Record<string, string> = {
   Capricornus: 'Steenbok', Aquarius: 'Waterman', Pisces: 'Vissen', Ophiuchus: 'Slangendrager', Cetus: 'Walvis', Orion: 'Orion', Auriga: 'Voerman', Sextans: 'Sextant'
 };
 
-/** Nights with many shooting stars, and per hour under a perfect sky. After the IMO calendar for 2027; the date is that of the morning. */
-const SHOWERS: Record<string, { name: string; most: number }> = {
-  '01-04': { name: 'Quadrantiden', most: 80 }, '08-13': { name: 'Perseïden', most: 110 }, '12-14': { name: 'Geminiden', most: 150 }, '12-15': { name: 'Geminiden', most: 150 }
-};
-
 function spotOf(body: Body, ms: number): Spot {
   const at = new Date(ms), { ra, dec } = Equator(body, at, HERE, true, true), { azimuth, altitude } = Horizon(at, HERE, ra, dec, 'normal');
   return { azimuth, altitude };
@@ -111,6 +107,17 @@ function eclipse(ms: number): Headline | null {
   if (!half || Math.abs(peak - ms) > half) return null;
   const total = e.sd_total > 0;
   return { about: ['Maan'], red: total, name: 'Maansverduistering', title: 'De maan schuift door de schaduw van de aarde.', text: total ? 'Op het hoogtepunt kleurt hij koperrood. Kijken kan veilig met het blote oog.' : 'Een deel van de maan wordt donker. Kijken kan veilig met het blote oog.' };
+}
+
+let last: { night: string; found: Headline | null } | undefined;
+/** Only in the nights in which many of them can be seen from here. */
+function fallingStars(ms: number): Headline | null {
+  // a night belongs to the day on which it began
+  const night = localDate(ms - 11 * HOUR);
+  if (last?.night === night) return last.found;
+  const noon = Date.parse(`${night}T11:00Z`), found = SHOWERS.filter((s) => s.most >= 80).map((s) => ({ s, seen: showerNight(s, noon, HERE) })).find(({ seen }) => seen && seen.rate >= 50);
+  last = { night, found: found ? { about: [], name: 'Vallende sterren vannacht', title: 'Vannacht vallen er veel sterren.', text: `Het zijn de ${found.s.name}. Onder een perfecte hemel ongeveer ${Math.round(found.seen!.rate / 10) * 10} per uur, in het echt minder. Kijk tussen ${clock(found.seen!.from)} en ${clock(found.seen!.to)}, op een donkere plek.` } : null };
+  return last.found;
 }
 
 function meeting(lights: Light[], ms: number): Headline | null {
@@ -172,10 +179,9 @@ export function heavensAt(ms: number): Heavens | null {
   if (height > -7) return height > 0 ? sunny(ms) : null;
   const at = new Date(ms), dawn = SearchAltitude(Body.Sun, HERE, 1, at, 1, -7)?.date.getTime() ?? Infinity;
   const lights = BODIES.flatMap((b) => lightAt(b, ms, dawn) ?? []), moon = lights.some((l) => l.name === 'Maan');
-  // the night of a shower starts on the evening before
-  const shower = SHOWERS[localDate(ms + 2 * HOUR).slice(5)];
+  const falling = fallingStars(ms);
   const first = (moon && eclipse(ms))
-    || (shower && { about: [], name: 'Vallende sterren vannacht', title: 'Vannacht vallen er veel sterren.', text: `Het zijn de ${shower.name}. Onder een perfecte hemel tot ${shower.most} per uur, in het echt minder. Kijk na middernacht, op een donkere plek.` })
+    || falling
     || (moon && fullMoon(ms)) || meeting(lights, ms) || best(lights, ms);
   return first ? { ...first, lights } : null;
 }

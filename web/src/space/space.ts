@@ -1,4 +1,4 @@
-import { GeoVector, HelioVector, JupiterMoons, MakeTime, RotateVector, Rotation_EQD_EQJ, Rotation_EQJ_ECL, RotationAxis, Body, Vector } from 'astronomy-engine';
+import { GeoVector, HelioVector, JupiterMoons, MakeTime, RotateVector, Rotation_EQD_EQJ, Body, Vector } from 'astronomy-engine';
 import { followed, usable, type Followed, type Orbit } from '../../../shared/station.ts';
 import type { Place } from '../../../shared/places.ts';
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { BODIES, type Id, type Info, type Spot } from './bodies.ts';
 import { CLOSEST_AT as PATH_CLOSEST, liveAt, loopOf, type Live, type Loop } from './artemis.ts';
 import { craftOf, type Craft, type CraftId } from './craft.ts';
 import { FAR, largeOf } from './far.ts';
+import { fromPlace, fromVector, stand } from './frame.ts';
 import { handsOn } from './hands.ts';
 import { parked, turned } from './hangar.ts';
 import { pictureOf } from './house.ts';
@@ -62,10 +63,6 @@ export interface SpaceOptions {
 }
 export interface Space { /** Chooses something in the sky. */ choose: (what: string | null) => void; /** At a Voyager: looks back at where it came from. */ back: () => void; /** Rides along with Artemis II, or stops doing so. */ ride: () => void; /** The orbit of the space station, once it is known. */ follow: (orbit: Orbit, place: Place) => void; /** Whether the card with the words is down, so that the picture may have its room. */ tuck: (low: boolean) => void; /** Goes back to the house, to close. Tells when you stand still there. */ home: (arrived: () => void) => void; fly: (id: Spot | null) => void; stop: () => void }
 
-const toScene = Rotation_EQJ_ECL();
-/** From directions in the sky to the drawing: the orbit of the earth lies flat. */
-const fromVector = (v: Vector) => { const e = RotateVector(toScene, v); return new V3(e.x, e.z, -e.y); };
-
 /** In kilometres from the earth, and for the earth itself from the sun. */
 export function distancesAt(date: number): Record<Id, number> {
   const at = new Date(date);
@@ -75,7 +72,7 @@ export function distancesAt(date: number): Record<Id, number> {
 /** Draws the solar system of that moment on a canvas. Throws when the screen has no 3D. */
 export async function openSpace({ canvas, names, date, land: { drawing, drawn: standing }, about, lined, lost, progress, ready, focus: tell, close: tellClose, live: tellLive, chosen: tellChosen }: SpaceOptions, signal: AbortSignal): Promise<Space> {
   const now = new Date(date), time = MakeTime(now), toEquinox = Rotation_EQD_EQJ(time), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fromDegrees = (ra: number, dec: number) => fromVector(new Vector(Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD), time));
+  const fromDegrees = (ra: number, dec: number) => fromPlace(ra, dec, time);
   /** The direction is right, the distance is squeezed: otherwise there is only emptiness to see. */
   const placeOf = (id: Id, at: Date) => { const v = fromVector(HelioVector(id as Body, at)), r = v.length(); return v.multiplyScalar((9 * r ** 0.45) / r); };
 
@@ -108,14 +105,6 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
     return e;
   }
 
-  /** Puts a ball as it stands now: its axis tilted, and turned to the right hour. */
-  function turn(mesh: THREE.Mesh, id: Id) {
-    const axis = RotationAxis(id as Body, now), n = fromVector(axis.north).normalize(), ra = axis.ra * 15 * RAD, q = fromVector(new Vector(-Math.sin(ra), Math.cos(ra), 0, time)).normalize(), w = axis.spin * RAD;
-    const m = q.clone().multiplyScalar(Math.cos(w)).add(new V3().crossVectors(n, q).multiplyScalar(Math.sin(w)));
-    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(m, n, new V3().crossVectors(m, n)));
-    return n;
-  }
-
   function orbit(id: Id, days: number) {
     const points = Array.from({ length: 257 }, (_, i) => placeOf(id, new Date(date + (i / 256) * days * DAY))), tint = new Float32Array(points.length * 3);
     // bright right behind the planet, and then slowly gone
@@ -145,7 +134,7 @@ export async function openSpace({ canvas, names, date, land: { drawing, drawn: s
     const group = new THREE.Group();
     if (id === 'Moon') group.position.copy(placeOf('Earth', now)).addScaledVector(fromVector(GeoVector(Body.Moon, now, true)).normalize(), 1.75);
     else if (year) { group.position.copy(placeOf(id, now)); orbit(id, year); }
-    const ball = new THREE.Mesh(sphere), pole = turn(ball, id), centre = group.position.clone(), look = id === 'Sun' ? sun(map) : planet({ map, relief, water, clouds, lights, ring }, air, info.wind, size, pole, centre);
+    const ball = new THREE.Mesh(sphere), pole = stand(ball, id as Body, time), centre = group.position.clone(), look = id === 'Sun' ? sun(map) : planet({ map, relief, water, clouds, lights, ring }, air, info.wind, size, pole, centre);
     ball.material = look;
     ball.scale.set(size, size * (1 - (info.flat ?? 0)), size);
     group.add(ball);

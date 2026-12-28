@@ -15,7 +15,8 @@ WattF is een open source scherm (MIT) voor een kleine tablet aan de muur, en dez
 | Een tik opent een gedetailleerd scherm | Gebouwd en goedgekeurd |
 | Een zonnestelsel waarin je vloeiend inzoomt, details erbij krijgt en op planeten tikt, "visueel echt fantastisch" | Gebouwd en goedgekeurd: "fantastisch" |
 | De sfeer van de oude BBC-app Wonders of the Universe, met de mogelijkheden van nu | Alleen als inspiratie, geen beeld of tekst overnemen |
-| Bijzondere verschijnselen ook vanuit de ruimte bekijken | Samenstand en volle maan gebouwd, nog geen reactie. Verduistering en vallende sterren zijn open |
+| Bijzondere verschijnselen ook vanuit de ruimte bekijken | Gebouwd in de kalender: elk verschijnsel dat vaker terugkomt heeft een uitleg in het zonnestelsel |
+| Een kalender van wat eraan komt, met voorbeelden van alle verschijnselen en uitleg in het zonnestelsel; zeldzame alleen kort, met een link | Gebouwd, nog geen reactie |
 | Vallende sterren in de getekende lucht op Nu | Open, idee is goed ontvangen |
 | Noorderlicht in de getekende lucht | Open, idee is goed ontvangen |
 | Door de tijd schuiven | Open, voorstel van Claude |
@@ -44,6 +45,10 @@ Regels voor het ontwerp: Nederlands, korte zinnen, niets uitleggen wat vanzelf s
 | `web/src/SolarSystem.tsx` | Het scherm om het zonnestelsel heen: teksten, knoppen, de rij planeten |
 | `web/src/space/space.ts` | Het zonnestelsel zelf: `openSpace({ canvas, names, date, start, … })` geeft `fly` en `stop` |
 | `web/src/space/bodies.ts` | Teksten, feiten, maten en plekken op het oppervlak |
+| `shared/almanac.ts`, `shared/showers.ts` | Wat er het komende jaar te zien is, met de beste nacht en uren; de lijst met zeldzame verschijnselen |
+| `web/src/Almanac.tsx`, `web/src/Story.tsx` | De kalender, en één verschijnsel met uitleg en tijdbalk |
+| `web/src/space/story.ts` | De uitleg in 3D: per soort een klein toneel dat met de tijd meebeweegt |
+| `web/src/fromHere.ts`, `web/src/stories.ts` | Het ronde venster met wat je vanaf hier ziet, en de woorden |
 | `web/src/space/shaders.ts` | Licht en oppervlak |
 | `preview/sky/` | Klikbaar voorbeeld met een gewone dag en zeven echte avonden: `npm run preview:sky`, resultaat in `dist-preview/` |
 | `tests/heavens.test.ts`, `tests/space.test.ts`, `e2e/space.spec.ts` | Tests |
@@ -66,6 +71,24 @@ Het ISS staat op zijn echte plek van dit moment en beweegt mee, met de aarde alt
 
 Bij Artemis II vlieg je het rondje om de maan van april 2026 mee, tien dagen in ruim veertig seconden (`artemis.ts`). De baan, dagen, afstanden en snelheden komen uit vluchtgegevens van NASA; de eerste vijf uur ontbreken daarin. De maan staat stil en de aarde, de maan en Orion zijn te groot, dus dicht bij de aarde en de maan loopt de getekende baan ruimer. De zon staat ten opzichte van de aarde en de maan zoals op 6 april.
 
+
+## De kalender
+
+In het paneel achter het hemelknopje opent "Binnenkort aan de hemel" drie lijsten: het komende jaar, van elke soort een voorbeeld, en zeldzaam. Alles in de eerste twee wordt op het scherm zelf berekend, zonder internet, voor het midden van het land. Wat hier onder de horizon of bij daglicht gebeurt, staat er niet in. Bewolking telt niet mee.
+
+Een tik opent de uitleg. Die loopt één keer af, van ruim voor tot ruim na het moment, en daarna schuif je zelf door de tijd. Het gele streepje is het moment zelf. Het ronde venster toont tegelijk wat je vanaf hier ziet, uit dezelfde berekening. Per soort staat op de kaart wat in de tekening is aangepast.
+
+| Soort | Wat je in 3D ziet |
+| --- | --- |
+| Vallende sterren | De aarde vliegt door een stofspoor. De baan daarvan volgt uit de richting en de snelheid van de zwerm |
+| Maans- en zonsverduistering | De echte plek van de maan naast de lijn door de zon en de aarde, met de schaduw op ware breedte |
+| Volle maan en supermaan | Een maand rond de aarde |
+| Samenstand | De kijklijnen vanaf de aarde, bij twee of drie hemellichamen |
+| Planeet op zijn mooist | De aarde haalt hem in |
+| Avond- en ochtendster | De hoek met de zon |
+| Seizoenen, zon dichtbij en ver weg | Een jaar rond de zon |
+
+Zeldzame verschijnselen staan met één zin en een link in `RARITIES`. Een tekening maken we pas als er een aankomt. Vanzelf kalenders op internet nakijken is een idee en nog niet gebouwd.
 
 ## Echt en aangepast
 
@@ -99,7 +122,7 @@ Nog niet getest op een echte tablet, en van de versie in WattF ook niet op een e
 - Ruimtevaart: modellen van NASA, vrij te gebruiken met naamsvermelding; de logo's zijn eraf gehaald. Orion is zelf getekend, de baan van Artemis II komt van NASA.
 - Nevels en stelsels: ESA/Hubble, ESO, NOIRLab, NASA (Roman) en Stellarium, met per foto de maker op het scherm. Zie `web/src/space/README.md`.
 - Sterren: d3-celestial, © Olaf Frohn, BSD 3-Clause.
-- Data van zwermen: kalender 2027 van de International Meteor Organization. In augustus zijn het de Perseïden, de Leoniden vallen in november.
+- Zwermen: richting, snelheid, aantal en piek komen uit de kalender 2027 van de International Meteor Organization. De piek hoort bij een plek van de aarde in haar baan en klopt daardoor ook in andere jaren, op een paar uur na. In augustus zijn het de Perseïden, de Leoniden vallen in november.
 - Noorderlicht: nog geen bron gekozen. De ruimteweerdienst van NOAA is een kandidaat; zoek uit vanaf welke sterkte het in Nederland echt te zien is.
 
 ## Vaste regel
