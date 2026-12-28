@@ -6,6 +6,7 @@ import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 import type { BinDay } from './bins.ts';
 import type { Tasks } from './tasks.ts';
+import type { Trip, TripNotice } from './trips.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
 export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
@@ -518,6 +519,9 @@ export interface Calendar { linked: boolean; at: number | null; count: number; a
 /** `count`: collections still to come. `until`: the last day in the list, null without a list. `notice`: what has to be put outside now. */
 export interface Bins { count: number; next: BinDay | null; until: string | null; notice: BinDay | null }
 
+/** `key`: whether there is a key for the traffic. `notices`: who has to leave soon or now, the first to go first. */
+export interface Trips { key: boolean; list: (Omit<Trip, 'from' | 'to'> & { from: string; to: string })[]; notices: TripNotice[] }
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null; /** The example stands on a real date, so the sky is that of that date. */ dated?: boolean } | null;
@@ -551,6 +555,8 @@ export interface State {
   bins: Bins;
   /** What the family must not forget. */
   tasks: Tasks;
+  /** When someone has to leave to be on time. */
+  trips: Trips;
   heating: HeatingTip | null;
   boost: BoostState | null;
   finish: Finish | null;

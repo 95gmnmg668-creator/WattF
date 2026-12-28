@@ -5,6 +5,7 @@ import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
 import { BinBox } from './bins.ts';
 import { TaskBox } from './tasks.ts';
+import { TripBox, type Roads } from './trips.ts';
 import { CalendarBox } from './calendar.ts';
 import { DATA_DIR, loadConfig, type Config } from './config.ts';
 import { BoostRunner } from './control/boost.ts';
@@ -67,7 +68,7 @@ export interface Running { engine: Engine; fake: FakeHome | null; /** null in th
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
  * connection to any device in your home.
  */
-export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather, thunder: fetchThunder, rain: fetchRain }, clock, only, awake, mac = new KeepAwake(), version }: { mac?: KeepAwake; /** Left out in tests: it asks GitHub. */ version?: VersionWatch; dir?: string; sources?: Sources; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
+export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather, thunder: fetchThunder, rain: fetchRain }, roads, clock, only, awake, mac = new KeepAwake(), version }: { mac?: KeepAwake; /** Left out in tests: it asks GitHub. */ version?: VersionWatch; dir?: string; sources?: Sources; /** Where the addresses and the traffic come from. */ roads?: Roads; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
   const own = only ?? loadConfig(dir), demo = !own;
   // first, so that it also hears about a damaged file
   const logbook = demo ? null : new Logbook(dir), quiet = logbook && onComplaint((what, e) => logbook.error(what, e)), fallen = (e: unknown) => logbook?.crash(e);
@@ -89,6 +90,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) engine.bins = new BinBox(dir);
   if (!demo) engine.tasks = new TaskBox(dir);
+  if (!demo) engine.trips = new TripBox(dir, roads);
   if (!demo) {
     const finish = engine.finish = new FinishWatch(dir);
     hub.onRead((d) => { if (d.kind === 'dishwasher') finish.seen(d, d.seen!); });

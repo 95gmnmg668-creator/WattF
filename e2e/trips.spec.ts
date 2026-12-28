@@ -1,0 +1,86 @@
+import { mkdtempSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { createApp } from '../server/app.ts';
+import { startWattf } from '../server/setup.ts';
+import { HOUR, startOfDay } from '../shared/time.ts';
+import { market, weather } from '../tests/helpers.ts';
+
+test.use({ deviceScaleFactor: 2 });
+
+for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
+  test(`says when someone has to leave, on a ${name}`, async ({ page }) => {
+    const midnight = startOfDay(Date.now());
+    const minutes = 40;
+    let clock = midnight + 5 * HOUR;
+    const sources = {
+      market: async (from: number, to: number) => ({ slots: market(from, (to - from) / HOUR, () => 0.12), used: ['voorbeeld'], failed: [], checked: 0, differs: 0 }),
+      weather: async () => weather(startOfDay(midnight, -1), 240, (i) => ({ temperature: 7, isDay: i % 24 > 8 && i % 24 < 17 }))
+    };
+    const roads = { find: async (text: string) => ({ name: `${text}, Voorbeeldstad`, lat: 52, lon: 5 }), drive: async (_a: unknown, _b: unknown, _key: string, at: number) => ({ at, seconds: minutes * 60, usual: 28 * 60 }) };
+    const running = await startWattf({ dir: mkdtempSync(join(tmpdir(), 'wattf-')), sources, roads, clock: () => clock, only: { location: { lat: 52, lon: 5 }, solarKwp: 0, devices: [] } });
+    const server = createApp(running, join(import.meta.dirname, '..', 'dist'));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/vertrek-${name}-${what}.png` }); };
+    const go = (to: string) => page.getByRole('navigation').getByRole('button', { name: to }).click(), form = page.getByRole('form', { name: 'Vertrek' });
+    const later = async (hour: number) => { clock = midnight + hour * HOUR; await running.engine.trips.tick(clock); };
+    // counts the notes instead of playing them
+    await page.addInitScript(() => { const w = window as unknown as { rung: number }; w.rung = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (when) { w.rung++; start.call(this, when); }; });
+    const rung = () => page.evaluate(() => (window as unknown as { rung: number }).rung);
+    const add = async (who: string, time: string) => {
+      await page.getByRole('button', { name: 'Voeg toe' }).click();
+      await form.getByLabel('Wie').fill(who);
+      await form.getByLabel('Van').fill('Kerkstraat 1');
+      await form.getByLabel('Naar').fill('Dorpsplein 2');
+      await form.getByLabel('Er zijn om').fill(time);
+      for (const d of ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']) await form.getByRole('button', { name: d, exact: true }).click();
+      if (who === 'Robin') { await form.scrollIntoViewIfNeeded(); await shot('invullen'); }
+      await form.getByRole('button', { name: 'Bewaar' }).click();
+      await expect(form).toHaveCount(0);
+    };
+    try {
+      await page.setViewportSize({ width, height });
+      await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+      await go('Instellingen');
+      await page.getByLabel('Sleutel van TomTom').fill('verzonnen-sleutel');
+      await page.locator('.row', { hasText: 'Op tijd vertrekken' }).getByRole('button', { name: 'Bewaar' }).click();
+      await add('Robin', '08:30');
+      await add('Sam', '08:45');
+      const row = page.locator('.row', { hasText: 'Robin, 08:30' });
+      await expect(row).toContainText('Elke dag. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, meestal 28 min.');
+      await row.scrollIntoViewIfNeeded();
+      await shot('ingevuld');
+
+      await later(7 + 20 / 60);
+      await go('Prijzen');
+      await go('Nu');
+      const robin = page.locator('.leave', { hasText: 'Robin' }), sam = page.locator('.leave', { hasText: 'Sam' });
+      await expect(robin).toContainText('Robin, vertrek vandaag om 07:50.', { timeout: 10_000 });
+      await expect(robin).toHaveAttribute('data-crowd', 'busy');
+      await shot('vooraf');
+      await sam.getByRole('button', { name: 'Vandaag niet' }).click();
+      await expect(sam).toHaveCount(0);
+      expect(await rung()).toBe(0);
+
+      // the message comes into view by itself, with one sound
+      await go('Prijzen');
+      await later(7 + 50 / 60);
+      await expect(robin).toContainText('Robin, je moet nu weg.', { timeout: 10_000 });
+      expect(await rung()).toBe(6);
+      await shot('nu');
+      const inside = await robin.evaluate((el) => { const a = el.closest('.agenda')!.getBoundingClientRect(), b = el.querySelector('button')!.getBoundingClientRect(); return b.right <= a.right && b.bottom <= a.bottom && a.left >= 0 && a.right <= innerWidth; });
+      expect(inside).toBe(true);
+      await later(7 + 57 / 60);
+      await expect(robin).toContainText('je komt 7 min te laat', { timeout: 10_000 });
+      expect(await rung()).toBe(6);
+      await shot('laat');
+      await robin.getByRole('button', { name: 'Ik ga' }).click();
+      await expect(robin).toHaveCount(0);
+    } finally {
+      server.close(); server.closeAllConnections();
+      await running.stop();
+    }
+  });
+}

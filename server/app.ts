@@ -13,6 +13,7 @@ import { NotNow } from './control/button.ts';
 import { weekOf } from './logbook-report.ts';
 import { settingsPatch } from './settings.ts';
 import type { Running } from './setup.ts';
+import { tripBody } from './trips.ts';
 import { EXAMPLES } from './sim/house.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
@@ -39,6 +40,7 @@ const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ now: z.literal(true) }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
+const tripsBody = z.union([z.object({ key: z.string().trim().regex(/^[\w-]{8,100}$/).nullable() }).strict(), z.object({ save: tripBody }).strict(), z.object({ remove: z.number().int() }).strict(), z.object({ leave: z.number().int() }).strict()]);
 const taskBody = z.object({ id: z.number().int(), done: z.boolean() }).strict();
 /** What went wrong on a screen. */
 const oopsBody = z.object({ text: z.string().max(4000) }).strict();
@@ -183,7 +185,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks', '/api/trips'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -250,6 +252,18 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           const tap = taskBody.safeParse(body);
           if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });
           engine.tasks.tick(tap.data.id, tap.data.done, engine.now());
+        } else if (path === '/api/trips') {
+          const wish = tripsBody.safeParse(body);
+          if (!wish.success) return json(400, { error: 'Vul alles in. Aankomen kan vanaf 03:00.' });
+          const { data } = wish, now = engine.now();
+          if ('leave' in data) engine.leave(data.leave);
+          else if (engine.demo) return json(404, { error: 'De voorbeeldwoning heeft een eigen vertrektijd' });
+          else if ('remove' in data) engine.trips.remove(data.remove);
+          else if ('key' in data && data.key == null) engine.trips.forget();
+          else {
+            const problem = 'save' in data ? await engine.trips.save(data.save, now) : await engine.trips.link(data.key!, now);
+            if (problem) return json(400, { error: problem });
+          }
         } else if (path === '/api/heating') {
           const answer = heatingAnswer.safeParse(body);
           if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });
