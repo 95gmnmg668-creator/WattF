@@ -12,6 +12,7 @@ export async function startSolaredge() {
     requests: [] as string[],
     /** Watts in the quarter that begins then. null as SolarEdge does when it has heard nothing. */
     watts: (at: number): number | null => (sunHeight(at) > 3 ? 1200 : null),
+    /** How it wants to be asked for a token. Projects that work with the real one differ. */ wants: 'json' as 'json' | 'form',
     status: 200, headers: {} as Record<string, string>, /** Replaces the answer. */ body: undefined as unknown,
     options: { clientId: 'voorbeeld', clientSecret: 'geheim', base: '', connect: 'https://connect.example' },
     close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); })
@@ -22,8 +23,11 @@ export async function startSolaredge() {
       const url = new URL(req.url!, 'http://localhost'), reply = (status: number, data: unknown, headers = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(data));
       s.requests.push(`${req.method} ${url.pathname}`);
       if (url.pathname === '/oauth2/token') {
-        const form = JSON.parse(text) as Record<string, string>;
-        if (form.client_secret !== 'geheim' || (form.code ?? form.refresh_token) !== valid) return reply(400, { error: 'invalid_grant' });
+        const json = req.headers['content-type'] === 'application/json';
+        if (json !== (s.wants === 'json')) return reply(400, { error: 'invalid_request' });
+        const form = (json ? JSON.parse(text) : Object.fromEntries(new URLSearchParams(text))) as Record<string, string>;
+        if (!json) form.client_secret = Buffer.from(req.headers.authorization!.slice(6), 'base64').toString().split(':')[1]!;
+        if (form.client_secret !== 'geheim' || (form.code ?? form.refresh_token) !== valid) return reply(400, { error: 'invalid_grant', message: `${form.client_secret} hoort niet bij ${form.code}` });
         if (form.code && form.redirect_uri !== 'http://localhost:8765/callback') return reply(400, { error: 'invalid_grant' });
         valid = `refresh-${++count}`;
         return reply(200, { access_token: `access-${count}`, refresh_token: valid, expires_in: 7200 });

@@ -18,13 +18,41 @@ const MINUTE = 60_000, QUARTER = HOUR / 4;
 
 const answer = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
 
-async function login(options: SolaredgeOptions, form: Record<string, string>): Promise<Token | null> {
-  const body = JSON.stringify({ ...form, client_id: options.clientId, client_secret: options.clientSecret });
-  const res = await fetch(`${options.base}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(15_000) });
-  if (res.status === 400 || res.status === 401) return null;
-  if (!res.ok) throw new Error(`inloggen bij SolarEdge mislukt, status ${res.status}`);
-  const t = answer.parse(await res.json());
-  return { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 };
+/** Where SolarEdge turned out to want a form instead of JSON. */
+const formOnly = new Set<string>();
+
+/** The words of SolarEdge itself, short and without anything that was sent. */
+function reason(text: string, sent: string[]): string {
+  let said = text;
+  try {
+    const { error, error_description, message, detail } = JSON.parse(text) as Record<string, unknown>;
+    said = [error, error_description, message, detail].filter((v) => typeof v === 'string').join(', ');
+  } catch { /* plain text */ }
+  for (const value of sent) said = said.replaceAll(value, '…');
+  return said.startsWith('<') ? '' : said.replace(/[^\p{L}\p{N}\p{P} ]+/gu, ' ').trim().slice(0, 160);
+}
+
+/**
+ * Asks for a token. The explanation of SolarEdge could not be opened, and working projects differ: some send JSON, others a form
+ * with the secret in the header. So a refusal of the one is followed by the other. `refused` says what SolarEdge answered.
+ */
+async function login(options: SolaredgeOptions, form: Record<string, string>): Promise<Token | { refused: string }> {
+  const { clientId, clientSecret, base } = options, refusals: string[] = [];
+  const json = { name: 'json', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...form, client_id: clientId, client_secret: clientSecret }) };
+  const basic = { name: 'formulier', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}` }, body: new URLSearchParams(form).toString() };
+  for (const { name, headers, body } of formOnly.has(base) ? [basic] : [json, basic]) {
+    const res = await fetch(`${base}/oauth2/token`, { method: 'POST', headers: { ...headers, accept: 'application/json' }, body, signal: AbortSignal.timeout(15_000) });
+    if (res.status === 400 || res.status === 401) {
+      const said = reason(await res.text(), [clientSecret, clientId, form.code, form.refresh_token].filter((v) => !!v) as string[]);
+      refusals.push(`${name} ${res.status}${said && `, ${said}`}`);
+      continue;
+    }
+    if (!res.ok) throw new Error(`inloggen bij SolarEdge mislukt, ${[...refusals, `${name} ${res.status}`].join('; ')}`);
+    if (name === basic.name) formOnly.add(base);
+    const t = answer.parse(await res.json());
+    return { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 };
+  }
+  return { refused: refusals.join('; ') };
 }
 
 /** Reads the address where the browser ended up. SolarEdge leaves out `state`, so only a wrong one tells something. */
@@ -68,7 +96,7 @@ export async function pairSolaredge(options: SolaredgeOptions, tokens: TokenStor
   }
   const { code, site } = landed(address, state);
   const token = await login(options, { grant_type: 'authorization_code', code, redirect_uri: REDIRECT });
-  if (!token) throw new Error('SolarEdge weigert de code. Hij is maar kort geldig. Klopt het Client Secret?');
+  if ('refused' in token) throw new Error(`SolarEdge weigert de code. Hij is maar kort geldig. Klopt het Client Secret? Antwoord van SolarEdge: ${token.refused}`);
   tokens.set('solaredge', token);
   return site;
 }
@@ -120,7 +148,7 @@ export function solaredgeCloud(options: SolaredgeOptions & { site: string }, tok
     if (saved.expires > Date.now() + MINUTE) return saved.access;
     if (refused === saved.refresh) throw new Error('koppel de zonnepanelen opnieuw');
     const fresh = await login(options, { grant_type: 'refresh_token', refresh_token: saved.refresh });
-    if (!fresh) { refused = saved.refresh; throw new Error('koppel de zonnepanelen opnieuw'); }
+    if ('refused' in fresh) { refused = saved.refresh; throw new Error('koppel de zonnepanelen opnieuw'); }
     // the old one no longer works from here on
     tokens.set('solaredge', fresh);
     return fresh.access;
