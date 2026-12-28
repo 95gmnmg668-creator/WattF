@@ -69,6 +69,12 @@ export async function saveBins(list: string | null): Promise<string | null> {
   return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
 }
 
+/** Keeps or removes a time to leave, or the key for the traffic. null when it worked, otherwise what went wrong. */
+export async function saveTrip(wish: { key: string | null } | { remove: number } | { save: { id: number | null; name: string; from: string; to: string; days: number[]; arrive: number } }): Promise<string | null> {
+  const res = await fetch('/api/trips', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(wish), signal: AbortSignal.timeout(30_000) }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
+}
+
 /** The code that lets another device in. null when WattF does not answer. */
 export async function enterCode(): Promise<string | null> {
   const res = await fetch('/api/code', { signal: AbortSignal.timeout(10_000) }).catch(() => null);

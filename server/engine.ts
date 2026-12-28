@@ -15,6 +15,7 @@ import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTi
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { exampleBins } from './sim/bins.ts';
+import { exampleTrips } from './sim/trips.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
@@ -31,6 +32,7 @@ import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import { BinBox } from './bins.ts';
 import { TaskBox } from './tasks.ts';
+import { TripBox } from './trips.ts';
 import type { Backup } from './backup.ts';
 import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
@@ -126,6 +128,10 @@ export class Engine {
   bins = new BinBox(null);
   /** What the family must not forget. Kept in memory only in the imagined household. */
   tasks = new TaskBox(null);
+  /** Who has to leave when. Not used in the imagined household, which has someone of its own. */
+  trips = new TripBox(null);
+  /** The day on which someone tapped the message in the imagined household. */
+  private left: string | null = null;
   /** Reading on while no screen is open, when that is a choice. */
   background: ((now: number) => Background) | null = null;
   /** Which version of WattF this is. */
@@ -161,7 +167,8 @@ export class Engine {
   }
 
   start() {
-    this.timer = setInterval(() => { void this.refresh(); this.saveHistory(); this.watch(); void this.boost?.tick(); }, 60_000);
+    this.timer = setInterval(() => { void this.refresh(); void this.trips.tick(this.clock()); this.saveHistory(); this.watch(); void this.boost?.tick(); }, 60_000);
+    void this.trips.tick(this.clock());
     // without internet it takes long to find out, and what is at home can be shown meanwhile
     return Promise.race([this.refresh(), new Promise<void>((go) => { setTimeout(go, PATIENCE).unref(); })]);
   }
@@ -249,6 +256,7 @@ export class Engine {
     this.answer = null;
     this.orders = [];
     this.waiting = null;
+    this.left = null;
     this.savings.clear();
   }
 
@@ -277,6 +285,12 @@ export class Engine {
     if (!question || question.id !== id || !this.boost) return false;
     if (!yes) this.boost.decline(nextLocalHour(this.now(), 12));
     return !yes || this.boost.plan({ at: question.at, aim: question.aim, gain: question.gain, asked: true });
+  }
+
+  /** Someone is going, or stays at home today. */
+  leave(id: number) {
+    if (this.demo) this.left = localDate(this.now());
+    else this.trips.leave(id, this.now());
   }
 
   /** A tip that was followed. */
@@ -501,7 +515,7 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: here ? (rain ? rainNow(here, rain, now) : here) : null, outlook, rain, outside: weatherNotes(outlook, now, rain),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices), recap: this.recap(now, devices, prices, forecast, plan, loads),
-      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), tasks: this.tasks.status(now), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), tasks: this.tasks.status(now), trips: this.demo ? exampleTrips(now, this.left === localDate(now)) : this.trips.status(now), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say
@@ -511,7 +525,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: Object.values(this.status).filter((s) => s.id !== 'rain' || this.sources.rain), version: this.version(), backup: this.backup && { at: this.backup.at }, logbook: !!this.logbook
+      sources: [...Object.values(this.status).filter((s) => s.id !== 'rain' || this.sources.rain), ...(this.trips.traffic ? [this.trips.traffic] : [])], version: this.version(), backup: this.backup && { at: this.backup.at }, logbook: !!this.logbook
     };
   }
 

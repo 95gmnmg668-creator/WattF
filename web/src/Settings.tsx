@@ -13,6 +13,7 @@ import { MODES } from './Climate.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { Logbook } from './Logbook.tsx';
 import { places } from './source.ts';
+import { TripRows } from './TripRows.tsx';
 import { TownPicker } from './TownPicker.tsx';
 import { UpkeepRows } from './Upkeep.tsx';
 import { Toggle } from './Toggle.tsx';
@@ -109,6 +110,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       )}
       {state.calendar && <CalendarRow calendar={state.calendar} now={state.now} refresh={refresh} />}
       {!demo && <BinRow bins={state.bins} refresh={refresh} />}
+      <TripRows trips={state.trips} demo={!!demo} refresh={refresh} />
       {state.climate && (
         <Row name="Daikin bedienen" note="Airco’s aan en uit, met hun stand, ventilator en luchtzuivering, en de temperatuur van airco’s, verwarming en boiler. Er verandert alleen iets als iemand tikt. De boiler kan ook later extra verwarmen, als iemand dat inplant of er ja op zegt.">
           <Choice name="Daikin bedienen" value={s.operateDaikin} pick={(operateDaikin) => change({ operateDaikin })} options={[{ value: false, label: 'Uit' }, { value: true, label: 'Aan' }]} />

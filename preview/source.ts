@@ -80,6 +80,7 @@ export const enterCode = async (): Promise<string | null> => null;
 export const approve = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const linkCalendar = async (): Promise<string | null> => null;
 export const saveBins = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
+export const saveTrip = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const confirmStop = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 
 export async function request(path: string, body?: unknown): Promise<State> {
@@ -90,6 +91,7 @@ export async function request(path: string, body?: unknown): Promise<State> {
     e.answerHeating(id, yes);
   }
   if (path === '/api/bins') e.bins.putOut((body as { out: string }).out);
+  if (path === '/api/trips') e.leave((body as { leave: number }).leave);
   if (path === '/api/tasks') {
     const { id, done } = body as { id: number; done: boolean };
     e.tasks.tick(id, done, e.now());

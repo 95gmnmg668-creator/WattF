@@ -204,6 +204,23 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .finish .taps { flex: none; display: flex; gap: 0.5rem; margin-left: 0.5rem; }
 .finish button { flex: none; height: max(44px, 2.75rem); padding: 0 1rem; border-radius: 0.625rem; background: #16181d; color: #fff; }
 .finish button.second { background: rgb(22 24 29 / 0.08); color: inherit; }
+/* the colour is about the road, never about being late */
+.leave { display: flex; align-items: center; gap: 0.875rem; }
+.leave i { flex: none; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 0.75rem; background: #cfd3db; }
+.leave svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.leave[data-crowd='normal'] i { background: #4fc47f; }
+.leave[data-crowd='busier'] i { background: #ffd23f; }
+.leave[data-crowd='busy'] i { background: #ff8a34; }
+.leave[data-crowd='jammed'] i { background: #ff3b30; color: #fff; }
+.leave p { flex: 1; }
+.leave span { display: block; font-size: 1rem; font-weight: 400; color: #565c68; }
+.leave button { flex: none; min-height: max(44px, 2.75rem); padding: 0 1rem; border-radius: 0.625rem; background: rgb(22 24 29 / 0.08); color: inherit; font-weight: 600; }
+.leave.big { padding: 0.5rem 0.25rem; gap: 1rem; font-size: 1.75rem; line-height: 1.15; }
+.leave.big i { width: 4.5rem; height: 4.5rem; border-radius: 1rem; }
+.leave.big svg { width: 2.75rem; height: 2.75rem; }
+.leave.big span { margin-top: 0.375rem; font-size: 1.125rem; }
+.leave.big button { padding: 0 1.25rem; background: #16181d; color: #fff; font-size: 1.125rem; }
+.agenda:has(.leave.big) { max-width: 40rem; }
 .tasks { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
 .tasks > span { flex: none; margin-right: 0.25rem; }
 .task { min-width: 0; min-height: max(44px, 2.75rem); padding: 0 0.875rem; display: flex; align-items: center; gap: 0.5rem; border-radius: 0.625rem; background: rgb(22 24 29 / 0.08); color: inherit; font-weight: 600; }
@@ -693,6 +710,12 @@ nav .recording i { width: 1.125rem; height: 1.125rem; margin: 0.25rem 0; }
 .link .as-button { display: flex; align-items: center; min-height: max(44px, 3rem); padding: 0 1.125rem; border-radius: 0.625rem; background: var(--panel); font-weight: 600; text-decoration: none; }
 .controls .code { align-self: center; font-size: 1.75rem; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
 select { min-width: 13rem; }
+.trip { padding: 1rem 0 1.25rem; display: flex; flex-wrap: wrap; align-items: end; gap: 0.875rem; border-bottom: 1px solid var(--line); }
+.trip .field { flex: 1 1 14rem; }
+.trip .field.small { flex: 0 1 9rem; }
+.trip .choice { flex: none; }
+.trip .link { flex: 1 0 100%; justify-content: flex-start; }
+.trip p { flex: 1 0 100%; }
 .town { position: relative; width: 18rem; max-width: 100%; }
 .found { position: absolute; z-index: 5; top: calc(100% + 0.25rem); left: 0; right: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 0.625rem; background: var(--card); }
 .found ul { margin: 0; padding: 0; list-style: none; }
@@ -773,6 +796,11 @@ select { min-width: 13rem; }
   .agenda { position: sticky; order: 1; flex: none; right: auto; bottom: 0; max-width: none; align-self: stretch; margin: 0 -0.625rem; padding: 0.75rem; box-shadow: 0 0 0 0.625rem var(--ground); font-size: 1rem; }
   .agenda li, .finish { gap: 0.5rem; }
   .tasks { flex-wrap: wrap; }
+  .leave.big { flex-wrap: wrap; padding: 0.25rem 0; gap: 0.75rem; font-size: 1.5rem; }
+  .leave.big i { width: 3.25rem; height: 3.25rem; }
+  .leave.big svg { width: 2rem; height: 2rem; }
+  .leave.big span { font-size: 1rem; }
+  .leave.big button { flex: 1 0 100%; }
   .tasks > span { flex: 1 0 100%; }
   .finish:has(.taps) { flex-wrap: wrap; }
   .finish .taps { flex: 1 0 100%; margin: 0; }

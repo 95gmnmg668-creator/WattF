@@ -10,6 +10,7 @@ import { Prices } from './Prices.tsx';
 import { Recap } from './Recap.tsx';
 import { SettingsScreen } from './Settings.tsx';
 import { Sky, lookOutside, momentAt } from './Sky.tsx';
+import { useBell } from './bell.ts';
 import { useNewYear } from './useNewYear.ts';
 
 const SCREENS = [
@@ -20,11 +21,13 @@ const SCREENS = [
 ] as const;
 
 export function App() {
-  const { state, lost, locked, time, change, example, answer, dishes, binsOut, task, learn, lamp, look, scene, climate, boost, tvOff, refresh } = useWattf();
+  const { state, lost, locked, time, change, example, answer, dishes, binsOut, task, learn, lamp, look, scene, climate, boost, tvOff, leave, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu'), [device, open] = useState<string | null>(null);
   const [back, setBack] = useState(false), recap = back && screen === 'nu' ? state?.recap : null, sky = screen === 'nu' && !recap;
   // whatever is on the screen, it counts down; another screen can still be chosen
   const newYear = useNewYear(time, useCallback(() => { setScreen('nu'); setBack(false); }, []));
+  // a sound needs a reason on the screen, but nobody loses what they were typing
+  useBell(state, useCallback(() => { setBack(false); setScreen((s) => (s === 'instellingen' ? s : 'nu')); }, []));
   const recording = state?.devices.find((d) => d.recognise?.recording);
 
   // the background shows the weather of the hour under someone's finger
@@ -48,7 +51,7 @@ export function App() {
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
           : recap ? <Recap recap={recap} close={() => setBack(false)} />
           : screen === 'nu' && newYear ? <NewYear state={state} {...newYear} />
-          : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} binsOut={binsOut} task={task} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} lookBack={() => setBack(true)} refresh={refresh} change={change} />
+          : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} binsOut={binsOut} task={task} leave={leave} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} lookBack={() => setBack(true)} refresh={refresh} change={change} />
           : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen state={state} change={change} example={example} refresh={refresh} />}
