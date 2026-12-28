@@ -289,7 +289,8 @@ describe('on the screen', () => {
     expect(device().control!.last).toMatchObject({ part: 'upstairs', status: 'confirmed', by: 'person' });
     expect(await tap({ device: 'lights', lamp: 'upstairs', on: true })).toBe(200);
     expect(burning()).toEqual(['k1', 'h1', 't1', 's1']);
-  });
+    // four switches in a row, and WattF may wait up to five seconds for the bridge at each of them
+  }, 20_000);
   it('knows what is downstairs from a zone in the Hue app, until someone picks it', () => {
     const groups: LampGroup[] = [{ id: 'k', name: 'Keuken', type: 'room', lamps: ['1', '2'] }, { id: 't', name: 'Trap', type: 'room', lamps: ['3', '4'] }, { id: 'b', name: 'Tuin', type: 'room', lamps: ['5'], outside: true }, { id: 'z', name: 'Beneden', type: 'zone', lamps: ['1', '2', '3', '5'], downstairs: true }];
     expect(downstairs(groups, null)).toEqual(['k']);
