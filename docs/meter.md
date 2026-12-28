@@ -160,6 +160,8 @@ Voor panelen met een omvormer van SolarEdge, als je zelf eigenaar bent van de in
 6. Open de link die WattF toont, log in en klik op **Approve**. WattF gaat daarna vanzelf verder.
 7. Zie je een pagina die niet opent, zoals bij een Raspberry Pi, kopieer dan het hele adres uit de adresbalk en plak het in Terminal.
 
+Lukt het niet, dan staat in Terminal wat SolarEdge antwoordde, zonder je Secret of code. WattF toont ook hoeveel tekens je als Secret plakte, zodat je ziet of het compleet is.
+
 De volgende keer is `npm run meter` genoeg. Goed om te weten:
 
 - **Het is niet live.** SolarEdge geeft het gemiddelde van elk kwartier, als dat voorbij is. Wat je ziet is overdag meestal een kwartier tot een half uur oud. WattF telt het daarom niet op bij wat de meter nu meet. Wat je huis nu echt verbruikt, blijft overdag onbekend.

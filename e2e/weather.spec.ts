@@ -30,7 +30,8 @@ for (const [name, width, height] of [['wall', 1005, 600], ['phone', 390, 844]] a
     await above.getByRole('button', { name: 'Bekijk de hemel' }).click();
     const sky = page.getByRole('region', { name: 'Zonnestelsel' });
     await expect(sky.getByRole('heading', { name: 'Boven je hoofd' })).toBeVisible();
-    await expect(sky.getByRole('button', { name: 'Vlieg erheen' })).toBeVisible({ timeout: 40_000 });
+    // with two of them close together, which depends on today's sky, the button has the other name
+    await expect(sky.getByRole('button', { name: /Vlieg erheen|Bekijk vanuit de ruimte/ })).toBeVisible({ timeout: 40_000 });
     await sky.getByRole('button', { name: 'Sluiten' }).click();
     await expect(sign).toBeVisible();
   });

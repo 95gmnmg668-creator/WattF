@@ -183,11 +183,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
       const clientId = await ask('Client ID van developer.solaredge.com: ');
       const clientSecret = await askHidden('Client Secret, je ziet niet wat je plakt: ');
+      // what was pasted stays hidden, its length shows whether it was cut off or pasted twice
+      console.log(`Client Secret ontvangen, ${clientSecret.length} tekens.${clientSecret === clientId ? ' Dit is de Client ID, niet het Secret.' : ''}`);
       const linked = await linkSolar({ clientId, clientSecret }, dir, ask), { today } = linked.report;
       solar = linked.solar;
       console.log(`\nGelukt. ${today == null ? '' : `Je panelen gaven vandaag tot nu toe ${today.toFixed(1).replace('.', ',')} kWh. `}WattF kijkt alleen mee.`);
     } catch (e) {
-      console.error(`\nDe zonnepanelen koppelen lukt niet, er is niets aan veranderd: ${e instanceof z.ZodError ? 'SolarEdge gaf een onverwacht antwoord' : e instanceof Error ? e.message : String(e)}`);
+      console.error(`\nDe zonnepanelen koppelen lukt niet, er is niets aan veranderd: ${e instanceof z.ZodError ? `SolarEdge gaf een onverwacht antwoord (${e.issues.slice(0, 3).map((i) => i.path.join('.')).join(', ')})` : e instanceof Error ? e.message : String(e)}`);
       console.error('Nog eens proberen? Typ npm run meter -- zonnepanelen. Zonder zonnepanelen verder? Typ npm run meter.');
       process.exit(1);
     }

@@ -54,6 +54,21 @@ describe('login at SolarEdge', () => {
     await expect(pairSolaredge({ ...edge.options, clientSecret: 'fout' }, tokens, paste('code=code-1&site_id=123'))).rejects.toThrow('Client Secret');
     expect(tokens.get('solaredge')).toBeUndefined();
   });
+  it('tells what SolarEdge answered, without the secret or the code', async () => {
+    const failed = await pairSolaredge({ ...edge.options, clientSecret: 'fout-geheim' }, memoryTokens(), paste('code=code-1&site_id=123')).catch((e: Error) => e.message);
+    expect(failed).toContain('json 400, invalid_grant, … hoort niet bij …; formulier 400, invalid_request');
+    expect(failed).not.toMatch(/fout-geheim|code-1/);
+  });
+  it('sends a form when SolarEdge refuses JSON, and remembers that', async () => {
+    edge.wants = 'form';
+    const tokens = memoryTokens();
+    expect(await pairSolaredge(edge.options, tokens, paste('code=code-1&site_id=123'))).toBe('123');
+    expect(edge.requests).toHaveLength(2);
+    tokens.set('solaredge', { ...tokens.get('solaredge')!, expires: 0 });
+    later(NOON);
+    await panels(tokens).read();
+    expect(edge.requests.filter((r) => r.startsWith('POST'))).toHaveLength(3);
+  });
 });
 
 describe('reading the panels', () => {
@@ -165,7 +180,8 @@ describe('keeping the link', () => {
       later(NOON + m * MINUTE);
       expect(problemIn(await adapter.read().catch((e: unknown) => e))).toMatch(/Koppel het apparaat opnieuw/);
     }
-    expect(edge.requests).toEqual(['POST /oauth2/token']);
+    // once in each of the two forms, and never again
+    expect(edge.requests).toEqual(['POST /oauth2/token', 'POST /oauth2/token']);
   });
 });
 
