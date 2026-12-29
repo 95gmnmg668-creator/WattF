@@ -9,16 +9,17 @@ import saturn from './planets/saturn.jpg';
 import sun from './planets/sun.jpg';
 import venus from './planets/venus.jpg';
 
-const MAPS: Record<Name, string> = { Zon: sun, Maan: moon, Venus: venus, Jupiter: jupiter, Mars: mars, Saturnus: saturn, Mercurius: mercury };
+export const MAPS: Record<Name, string> = { Zon: sun, Maan: moon, Venus: venus, Jupiter: jupiter, Mars: mars, Saturnus: saturn, Mercurius: mercury };
 /** The part of the map that faces us. The moon always shows the same side; for Jupiter it is the side with the red spot. */
 const FACING: Partial<Record<Name, number>> = { Jupiter: 0.37, Mars: 0.4 };
+export const RING_MAP = ring;
 /** The rings reach this far, in radii of Saturn. */
 const RINGS = 2.27, FROM = 1.15;
 const RAD = Math.PI / 180;
 
-interface Pixels { data: Uint8ClampedArray; width: number; height: number }
+export interface Pixels { data: Uint8ClampedArray; width: number; height: number }
 const loaded = new Map<string, Promise<Pixels>>();
-function pixels(url: string): Promise<Pixels> {
+export function pixels(url: string): Promise<Pixels> {
   let found = loaded.get(url);
   if (!found) {
     found = (async () => {
@@ -34,10 +35,10 @@ function pixels(url: string): Promise<Pixels> {
   return found;
 }
 
-type Look = Pick<Light, 'name' | 'lit' | 'right' | 'tilt'> & Pick<Heavens, 'red' | 'bite'>;
+export type Look = Pick<Light, 'name' | 'lit' | 'right' | 'tilt'> & Pick<Heavens, 'red' | 'bite'>;
 
 /** A real map wrapped around a ball, lit from where the sun is. `r` is the radius in pixels, from the middle of the picture. */
-function paint(out: Pixels, map: Pixels, rings: Pixels | null, r: number, { name, lit, right, tilt, red, bite }: Look) {
+export function paint(out: Pixels, map: Pixels, rings: Pixels | null, r: number, { name, lit, right, tilt, red, bite }: Look) {
   const cx = out.width / 2, cy = out.height / 2, own = name === 'Zon', turn = FACING[name] ?? 0.5;
   // angle between the sun and us, seen from there
   const phase = Math.acos(Math.min(1, Math.max(-1, 2 * lit - 1))), sx = (right ? 1 : -1) * Math.sin(phase), sz = Math.cos(phase);
@@ -81,7 +82,7 @@ function paint(out: Pixels, map: Pixels, rings: Pixels | null, r: number, { name
 }
 
 /** A planet, the moon or the sun as it really looks. `size` is the width of the ball in rem; the rings stick out. */
-export function Globe({ light: { name, lit, right, tilt }, red, bite, size }: { light: Light; size: number } & Pick<Heavens, 'red' | 'bite'>) {
+export function Globe({ light: { name, lit, right, tilt }, red, bite, size }: { light: Pick<Light, 'name' | 'lit' | 'right' | 'tilt'>; size: number } & Pick<Heavens, 'red' | 'bite'>) {
   const canvas = useRef<HTMLCanvasElement>(null), wide = name === 'Saturnus' ? RINGS + 0.05 : 1.04;
   const phase = Math.round(lit * 100) / 100, lean = Math.round(tilt * 2) / 2, x = bite?.x, y = bite?.y, over = bite?.size;
   useEffect(() => {

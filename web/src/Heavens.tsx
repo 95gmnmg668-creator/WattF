@@ -6,6 +6,8 @@ import { Globe, Meteor } from './Globe.tsx';
 import { SolarSystem } from './SolarSystem.tsx';
 import { Panel } from './Panel.tsx';
 import { coverOf, momentAt, starlight, sunlight } from './Sky.tsx';
+import { useAlmanac } from './Almanac.tsx';
+import { inDays } from './soon.ts';
 
 /** The screen closes by itself, so the one on the wall goes back to the costs. */
 export const IDLE = 120_000;
@@ -43,12 +45,13 @@ export function HeavenSign({ heavens, open }: { heavens: Heavens | null; open: (
 }
 
 /** What can be seen right now, with the way to the sky itself. */
-export function HeavenPanel({ state, close, go }: { state: State; close: () => void; go: (heavens: Heavens) => void }) {
-  const heavens = skyNow(state), { lights } = heavens, hidden = state.weather && coverOf(state.weather) >= 0.85;
+export function HeavenPanel({ state, close, go, ahead }: { state: State; close: () => void; go: (heavens: Heavens) => void; /** Opens what is coming. */ ahead: () => void }) {
+  const now = momentAt(state, null).date, next = useAlmanac(now)?.find((h) => h.big), heavens = skyNow(state), { lights } = heavens, hidden = state.weather && coverOf(state.weather) >= 0.85;
   return (
     <Panel name="Hemel" title="Hemel" close={close}>
       <div><h1>{heavens.title}</h1><p className="gain">{hidden ? 'Er hangen nu wolken voor.' : heavens.text}</p></div>
       <button type="button" className="to-sky" onClick={() => go(heavens)}><Picture heavens={heavens} size={2} />Bekijk de hemel<svg aria-hidden="true" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" /></svg></button>
+      <button type="button" className="to-sky ahead" onClick={ahead}><span>Binnenkort aan de hemel{next && <small>{next.name}, {inDays(next.at, now)}</small>}</span><svg aria-hidden="true" viewBox="0 0 10 16"><path d="M2 2l6 6-6 6" /></svg></button>
       {lights.length > 1 && <ul>{lights.slice(0, 5).map((l) => <li key={l.name}><span className="orb"><Globe light={l} size={l.name === 'Saturnus' ? 0.9 : 1.75} /></span><strong>{l.name}</strong>{Number.isFinite(l.until) && <span>tot {clock(l.until)}</span>}</li>)}</ul>}
     </Panel>
   );

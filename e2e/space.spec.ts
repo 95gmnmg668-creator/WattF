@@ -193,3 +193,30 @@ test('the space station tells when it comes over your own town', async ({ page }
   await expect(space.getByRole('heading', { name: 'Hubble' })).toBeVisible({ timeout: 20_000 });
   expect(errors).toEqual([]);
 });
+
+test('the calendar shows what is coming and explains it in the solar system', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await evening(page);
+  await page.getByRole('button', { name: 'Jupiter is goed te zien' }).click();
+  await page.getByRole('button', { name: 'Binnenkort aan de hemel' }).click();
+  const almanac = page.getByRole('region', { name: 'Binnenkort aan de hemel' });
+  await expect(almanac.getByRole('button', { name: 'Zonsverduistering' })).toContainText('10:09 tot 12:04');
+  await almanac.getByRole('tab', { name: 'Zeldzaam' }).click();
+  await expect(almanac.getByRole('link', { name: 'Uitleg bij ESA' })).toHaveAttribute('href', /esa\.int/);
+  await almanac.getByRole('tab', { name: 'Voorbeelden' }).click();
+  await almanac.getByRole('button', { name: 'Totale maansverduistering' }).click();
+  const story = page.getByRole('region', { name: 'Totale maansverduistering' }), time = story.getByRole('slider', { name: 'Tijd' });
+  await expect(page.locator('.story.ready')).toBeVisible({ timeout: 40_000 });
+  await time.fill('0');
+  await expect(story).toContainText('31 december om 17:51');
+  await expect(story.getByRole('button', { name: 'Speel af' })).toBeVisible();
+  await story.getByRole('button', { name: 'Kalender' }).click();
+  await expect(story).toHaveCount(0);
+  await almanac.getByRole('button', { name: 'Sluiten' }).click();
+  await expect(almanac).toHaveCount(0);
+  await expect(page.locator('.dial')).toBeVisible();
+  expect(errors).toEqual([]);
+});
