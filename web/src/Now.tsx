@@ -5,7 +5,7 @@ import { moodOf } from '../../shared/dishes.ts';
 import { ago, at, capital, clock, dayName, dayOf, degrees, euro, euroRound, lasting, list, moment, monthOnly, period, versionText } from '../../shared/format.ts';
 import { jacketLines } from '../../shared/jacket.ts';
 import { HOUR, localDate } from '../../shared/time.ts';
-import type { Dishes, Finish, HeatingTip, Plan, Settings, State } from '../../shared/types.ts';
+import type { Dishes, Finish, HeatingShift, HeatingTip, Plan, Settings, State } from '../../shared/types.ts';
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { leftWarm, outcomeOf } from './Boost.tsx';
@@ -76,12 +76,25 @@ const storage = {
 };
 
 /** The question about the heating, or what was agreed. `then` is about the cooler hours after the warmer ones. */
-function heatingText({ warm, rest, asks, answer }: HeatingTip, now: number): { title: string; then: string } {
-  const first = warm ?? rest!, how = `${period(first, now)} een halve graad ${warm ? 'warmer' : 'koeler'}`;
+function heatingText({ warm, rest, asks, answer }: HeatingTip, shift: HeatingShift | null, now: number): { title: string; then: string } {
+  // what is over needs no words any more
+  const first = answer && warm && rest && now >= warm.end ? rest : warm ?? rest!, how = `een halve graad ${first === warm ? 'warmer' : 'koeler'}`, when = answer && now >= first.start ? `tot ${clock(first.end)}` : period(first, now);
+  // it only is so once Daikin confirmed it
+  const done = now >= first.start && (!shift || shift.did.includes(first.start));
   return {
-    title: answer ? `Het wordt ${how}.` : asks ? `Mag het ${how}?` : `Zet de verwarming ${how}.`,
-    then: warm && rest ? `${capital(period(rest, now))} een halve graad koeler. ` : ''
+    title: answer ? `Het ${done ? 'is' : 'wordt'} ${when} ${how}.` : asks ? `Mag het ${when} ${how}?` : `Zet de verwarming ${when} ${how}.`,
+    then: first === warm && rest ? `${capital(period(rest, now))} een halve graad koeler. ` : ''
   };
+}
+
+/** What someone has to know about a yes that did not go as agreed. */
+function shiftText(s: HeatingShift | null, able: boolean): { title: string; text: string; over: boolean } | null {
+  if (!s) return null;
+  if (s.state === 'ended') return s.reason ? { title: s.outcome === 'stopped' ? 'De verwarming schuift niet verder.' : 'De verwarming is niet verschoven zoals gepland.', text: `${s.reason}.`, over: true } : null;
+  const at = degrees(s.sent?.to ?? s.held), back = degrees(s.target);
+  if (!able && (s.sent || s.held !== s.target)) return { title: `De verwarming kan nog op ${at} staan.`, text: `Bedienen staat uit, dus WattF zet hem niet terug naar ${back}. Doe dat op de thermostaat, of zet Daikin bedienen weer aan.`, over: false };
+  if (s.stuck) return { title: `De verwarming kan nog op ${degrees(s.held)} staan.`, text: `Terugzetten naar ${back} lukt nog niet. WattF probeert het opnieuw.`, over: false };
+  return s.state === 'ending' ? { title: `De verwarming gaat terug naar ${back}.`, text: 'Dat kan een paar minuten duren.', over: false } : null;
 }
 
 /** The question about heating the water tonight, what was agreed, or that it did not work. */
@@ -110,22 +123,28 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
   const note = lights && !outside.length && calm && closed !== today ? lights : null;
   // one tip at a time: the dishwasher first, except during a peak, when there is more to win elsewhere
   const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
-  const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating ? ['heating' as const] : [])];
+  const own = [...plan.tips, ...(shower ? ['shower' as const] : []), ...(heating && !shiftText(state.shift, state.devices.some((d) => d.kind === 'heatpump' && d.control)) ? ['heating' as const] : [])];
   const usual = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
   // the question about tonight has to be answered this evening, so it goes before the other tips
   const water = boostText(state), asked = state.boost?.question, planned = state.boost?.current?.state === 'planned' ? state.boost.current : null, over = state.boost?.current?.state === 'ended' ? state.boost.current : null;
+  const pump = state.devices.find((d) => d.kind === 'heatpump'), shift = shiftText(state.shift, !!pump?.control), asleep = !!state.background?.mac && !state.background.awake;
+  const late = state.shift?.reason && [state.shift.warm, state.shift.rest].some((b) => b && now >= b.start && now < b.end && !state.shift!.did.includes(b.start));
+  const agreed = state.shift && !pump?.control ? 'Daikin bedienen staat uit, dus nu gebeurt er niets.' : late ? `Dat is nog niet gelukt. ${state.shift!.reason}.` : `Het is ingepland, je hoeft niets te doen.${asleep ? ' Je Mac moet dan wakker zijn.' : ''}`;
   // whoever has seen it does not need it again this month
   const year = state.heatYear?.tell && known !== state.heatYear.month ? state.heatYear : null, grown = year ? ['year' as const] : [];
   const seenYear = () => { if (year) { storage.write('verwarming', year.month); setKnown(year.month); } };
   // what cannot wait goes first
-  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...(water && !planned ? ['boost' as const] : []), ...(plan.mood === 'wait' ? [...usual, ...grown] : [...grown, ...usual]), ...(water && planned ? ['boost' as const] : []), ...sky.filter((t) => !first.includes(t))];
-  const [turned, turn] = useState(0), shown = tips[turned % tips.length] ?? null;
+  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...(shift ? ['shift' as const] : []), ...(water && !planned ? ['boost' as const] : []), ...(plan.mood === 'wait' ? [...usual, ...grown] : [...grown, ...usual]), ...(water && planned ? ['boost' as const] : []), ...sky.filter((t) => !first.includes(t))];
+  // a message about the heating that needs someone comes to the front, whatever tip is open
+  const [paged, setPaged] = useState<{ to: number; past?: string }>({ to: 0 }), turned = paged.past === shift?.title ? paged.to : 0, turn = (to: number) => setPaged({ to, past: shift?.title });
+  const shown = tips[turned % tips.length] ?? null;
   // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
   const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || !!bin || state.trips.notices.length > 0 || praised || state.agenda.length > 0 || state.tasks.due.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
   const wink = !busy && enjoyed !== today ? remark : null;
-  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now), extra = shown === 'boost' ? water : null, more = shown === 'year' ? year : null;
+  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, state.shift, now), extra = shown === 'boost' ? water : shown === 'shift' ? shift : null, aboutWater = shown === 'boost', more = shown === 'year' ? year : null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
-  const rows = cloud || extra || more ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+  // once it is agreed the saving says enough, and the words about it need the room
+  const rows = cloud || extra || more || warmth?.answer || warmth?.off ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
     : fresh && price != null ? [{ label: 'Nu', cost: fresh.now, price }, { label: capital(moment(fresh.at, now)), cost: fresh.later, price: plan.ring.find((s) => s.start <= fresh.at && s.end > fresh.at)?.price ?? price }]
     : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
@@ -161,19 +180,20 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
             <button type="button" onClick={seenYear}>Oké</button>
           </div>
         )}
-        {extra && asked && (
+        {aboutWater && asked && (
           <div className="answer">
             <button type="button" onClick={() => void boost({ id: asked.id, yes: true })}>Ja</button>
             <button type="button" onClick={() => void boost({ id: asked.id, yes: false })}>Nee</button>
           </div>
         )}
-        {extra && over && <div className="answer"><button type="button" onClick={() => void boost({ stop: over.id })}>Oké</button></div>}
-        {extra && planned && <div className="answer"><button type="button" onClick={() => void boost({ stop: planned.id })}>Toch niet</button></div>}
+        {shown === 'shift' && shift?.over && <div className="answer"><button type="button" onClick={() => answer(state.shift!.id, false)}>Oké</button></div>}
+        {aboutWater && over && <div className="answer"><button type="button" onClick={() => void boost({ stop: over.id })}>Oké</button></div>}
+        {aboutWater && planned && <div className="answer"><button type="button" onClick={() => void boost({ stop: planned.id })}>Toch niet</button></div>}
         {fresh && <p className="gain">{capital(at(fresh.at, now))} kost dat ongeveer {euro(cents(fresh.later) - cents(fresh.now))} meer.</p>}
-        {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.answer ? 'Je hebt ja gezegd.' : warmth.asks && 'Zonder ja verandert er niets.'}</p>}
+        {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.answer ? agreed : warmth.asks ? 'Zonder ja verandert er niets.' : warmth.off && 'Wil je dat WattF dit doet, zet dan bij Instellingen Daikin bedienen aan.'}</p>}
         {warmth?.asks && (
           <div className="answer">
-            {!warmth.answer && <button type="button" onClick={() => answer(warmth.id, true)}>Ja</button>}
+            {!warmth.answer && <button type="button" onClick={() => answer(warmth.id, true)}>Ja, doe maar</button>}
             <button type="button" onClick={() => answer(warmth.id, false)}>{warmth.answer ? 'Toch niet' : 'Nee'}</button>
           </div>
         )}

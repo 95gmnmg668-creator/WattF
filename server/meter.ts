@@ -221,7 +221,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ...(bridge ? ['Een lamp gaat alleen aan of uit als iemand op het scherm tikt.'] : []),
     ...(dishwasher?.button ? ['De vaatwasser start alleen als iemand dat op het scherm bevestigt.'] : []),
     ...(tvs.some((t) => t.control) ? ['Een tv gaat alleen uit als iemand op het scherm tikt.'] : []),
-    ...(boiler ? [running.engine.settings.current.operateDaikin ? 'Je Daikin-apparaten verandert WattF alleen als iemand op het scherm tikt, of op een moment dat iemand daar voor de boiler koos. Uitzetten kan bij Instellingen.' : 'Je Daikin-apparaten bedienen staat uit. Aanzetten kan bij Instellingen.'] : []),
+    ...(boiler ? [running.engine.settings.current.operateDaikin ? 'Je Daikin-apparaten verandert WattF alleen als iemand op het scherm tikt, of op een moment waar iemand voor de boiler of de verwarming ja op zei. Uitzetten kan bij Instellingen.' : 'Je Daikin-apparaten bedienen staat uit. Aanzetten kan bij Instellingen.'] : []),
     bridge || boiler || dishwasher?.button || tvs.some((t) => t.control) ? 'Verder verandert WattF niets.' : 'WattF verandert niets aan je apparaten.',
     ...codeLines(running.access),
     'Stoppen: Control en C, of sluit dit venster.'

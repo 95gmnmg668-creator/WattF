@@ -16,15 +16,16 @@ import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
 import { exampleBins } from './sim/bins.ts';
 import { exampleTrips } from './sim/trips.ts';
-import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
+import { BAND, endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
 import { comparable, heatYear, monthAfter } from '../shared/heatyear.ts';
-import type { Background, BoostOption, BoostState, Device, Dishes, HeatYear, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
+import type { Background, BoostOption, BoostState, Device, Dishes, HeatYear, HeatingShift, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
 import { compareOf, recapOf, type Passed } from '../shared/recap.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
 import { QUARTER, type History } from './history.ts';
 import type { BoostRunner } from './control/boost.ts';
+import type { HeatingRunner } from './control/heating.ts';
 import type { Cheaper, StartButton } from './control/button.ts';
 import type { Moment } from './control/dishwasher.ts';
 import type { HueLamps } from './control/hue.ts';
@@ -98,7 +99,7 @@ export class Engine {
   private weatherFrom: string | null | undefined;
   private clock: () => number;
   private shownAt = 0;
-  /** What someone said to the question about the heating, and until when that holds. Forgotten when WattF restarts. */
+  /** What someone said to the question about the heating in the imagined household, and until when that holds. */
   private answer: { tip: HeatingTip; yes: boolean; from: number; until: number } | null = null;
   /** What someone switched in the imagined household, until the next morning. */
   private orders: (Order & { from: number; until: number })[] = [];
@@ -129,6 +130,8 @@ export class Engine {
   private lookedBack: { key: string; recap: Omit<Recap, 'compared'> | null; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined } | null = null;
   /** Heats the water once at a moment that someone chose. Not in the imagined household. */
   boost: BoostRunner | null = null;
+  /** Shifts the heating in the hours that someone agreed to. Not in the imagined household. */
+  heater: HeatingRunner | null = null;
   private boosts: { key: string; options: BoostOption[] } | null = null;
   /** Remembers that the dishwasher is done. Not in the imagined household. */
   finish: FinishWatch | null = null;
@@ -218,7 +221,7 @@ export class Engine {
   private taken(name: string, id?: string) { return this.config.devices.some((d) => d.id !== id && d.name.toLowerCase() === name.trim().toLowerCase()); }
 
   start() {
-    this.timer = setInterval(() => { void this.refresh(); void this.trips.tick(this.clock()); this.saveHistory(); this.watch(); void this.boost?.tick(); }, 60_000);
+    this.timer = setInterval(() => { void this.refresh(); void this.trips.tick(this.clock()); this.saveHistory(); this.watch(); void this.boost?.tick(); void this.heater?.tick(); }, 60_000);
     void this.trips.tick(this.clock());
     // without internet it takes long to find out, and what is at home can be shown meanwhile
     return Promise.race([this.refresh(), new Promise<void>((go) => { setTimeout(go, PATIENCE).unref(); })]);
@@ -338,12 +341,25 @@ export class Engine {
   }
 
   /**
-   * Answers the question about the heating. Only the imagined heating listens: no real device is ever operated.
+   * Answers the question about the heating, or takes back a yes. A yes holds for exactly the hours in the question.
    * false when this is not, or no longer, the question on the screen.
    */
   answerHeating(id: string, yes: boolean): boolean {
-    const tip = this.state().heating, now = this.now();
+    const { heater } = this, tip = this.state().heating, now = this.now(), shift = heater?.current;
+    if (heater && !yes && shift?.id === id) {
+      // whoever stops it, or has read what went wrong, is not asked the same again today
+      heater.decline(Math.max(endOf(shift), nextLocalHour(now, 7)));
+      heater.cancel(id);
+      void heater.tick();
+      return true;
+    }
     if (!tip?.asks || tip.id !== id) return false;
+    if (heater) {
+      if (tip.answer) return yes;
+      if (yes) return heater.plan(tip);
+      heater.decline(Math.max(endOf(tip), nextLocalHour(now, 7)));
+      return true;
+    }
     this.answer = { tip: { ...tip, answer: yes ? 'yes' : null }, yes, from: now, until: yes ? endOf(tip) : Math.max(endOf(tip), nextLocalHour(now, 7)) };
     return true;
   }
@@ -389,7 +405,7 @@ export class Engine {
     return { current, question, options, sleeps };
   }
 
-  /** Answers a question in ordinary words. Orders reach the imagined household only, never a real device. */
+  /** Answers a question in ordinary words. Orders reach the imagined household only, never a real device. Only a yes to the question about the heating does. */
   ask(text: string, previous: Previous = {}): Reply {
     const reply = answer(text, this.state(), this.weatherNow(), !!this.demo, previous), now = this.now();
     if (reply.consent != null && !this.answerHeating(reply.heating!, reply.consent)) return { ...reply, say: 'Die vraag geldt niet meer. De verwarming blijft zoals hij is.', heating: null };
@@ -439,9 +455,21 @@ export class Engine {
     return this.answer;
   }
 
+  /** What became of a yes, as long as there is something to see or to tell. */
+  private shift(now: number): HeatingShift | null {
+    const s = this.heater?.current ?? null;
+    return s?.state === 'ended' && now - s.ended! > OVER ? null : s;
+  }
+
   private heating(now: number, prices: PriceSlot[], forecast: Forecast, sky: Map<number, WeatherHour>): HeatingTip | null {
     const said = this.answered(now);
     if (said) return said.yes ? said.tip : null;
+    const { heater } = this, shift = this.shift(now);
+    if (shift) {
+      const { id, target, warm, rest, usual, cost, gain, price } = shift;
+      return shift.state === 'agreed' ? { id, target, warm, rest, usual, cost, gain, price, asks: true, answer: 'yes' } : null;
+    }
+    if (heater && now < heater.quiet) return null;
     const pump = this.hub.devices().find((d) => d.kind === 'heatpump');
     if (pump?.availability !== 'live' || pump.report.temperature == null || pump.report.target == null) return null;
     const first = Math.floor(now / HOUR) * HOUR + HOUR, slots = [];
@@ -454,7 +482,11 @@ export class Engine {
     const input = { hours, outside: slots.map((s) => s.weather.temperature), radiation: slots.map((s) => s.weather.radiation), inside: pump.report.temperature, target: pump.report.target };
     const key = JSON.stringify(input);
     if (this.heatingPlan?.key !== key) this.heatingPlan = { key, tip: planHeating(input) };
-    return this.heatingPlan.tip && { ...this.heatingPlan.tip, asks: !!this.demo, answer: null };
+    const { tip } = this.heatingPlan, { range, target } = pump.report;
+    // the usual temperature has to be within reach too, otherwise WattF could not put it back
+    const reach = !!heater && !!range && [target, ...(tip?.warm ? [target + BAND] : []), ...(tip?.rest ? [target - BAND] : [])].every((t) => t >= range.min && t <= range.max && Math.abs((t - range.min) / range.step - Math.round((t - range.min) / range.step)) < 1e-6);
+    const on = this.settings.current.operateDaikin;
+    return tip && { ...tip, asks: !!this.demo || (reach && on), ...(reach && !on && { off: true }), answer: null };
   }
 
   /** When a dishwasher run of this many hours should start. Now when waiting gains nothing, null when nobody can tell. */
@@ -596,7 +628,7 @@ export class Engine {
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say
-      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, heatYear: this.heatYear(now, devices), boost, finish: this.finish?.done ?? null, devices,
+      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, shift: this.shift(now), heatYear: this.heatYear(now, devices), boost, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),

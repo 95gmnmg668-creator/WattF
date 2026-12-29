@@ -356,7 +356,29 @@ export interface HeatingTip {
   price: number;
   /** false when WattF cannot operate the heating, so that it is only advice. */
   asks: boolean;
+  /** WattF could ask, once someone turns on operating in the settings. */
+  off?: boolean;
   answer: 'yes' | null;
+}
+
+/** The hours that someone agreed to, and what WattF itself did to the thermostat. */
+export interface HeatingShift extends Omit<HeatingTip, 'asks' | 'off' | 'answer'> {
+  /** What Daikin last reported of what WattF set, or `target`. */
+  held: number;
+  /** A command that Daikin has not confirmed yet. */
+  sent?: { to: number; at: number };
+  /** Start of the hours for which WattF has already asked once. */
+  tried?: number;
+  /** Start of the hours that were carried out. */
+  did: number[];
+  /** `ending`: the thermostat may still have to go back. */
+  state: 'agreed' | 'ending' | 'ended';
+  outcome?: 'done' | 'stopped' | 'missed';
+  /** Why it went differently, in words for a person. */
+  reason?: string;
+  ended?: number;
+  /** Going back has failed at least once. */
+  stuck?: boolean;
 }
 
 /** An hour at which the boiler can heat once more. `gain` is what that saves until the last known price, below zero when it costs more. */
@@ -586,6 +608,8 @@ export interface State {
   /** When someone has to leave to be on time. */
   trips: Trips;
   heating: HeatingTip | null;
+  /** What became of a yes to that question. null in the imagined household. */
+  shift: HeatingShift | null;
   /** null without a comparable month, or without the weather of both. */
   heatYear: HeatYear | null;
   boost: BoostState | null;
