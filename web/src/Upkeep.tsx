@@ -6,17 +6,30 @@ import { admitted, approve, enterCode, type Admitted } from './source.ts';
 
 const day = (at: number) => new Date(at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
 
-/** Keeping WattF itself in order: a new version, a copy of the readings and another device. */
-export function UpkeepRows({ state: { now, demo, version, backup, logbook }, refresh, read }: { state: State; refresh: () => void; read: () => void }) {
-  const [wrong, setWrong] = useState(''), [sent, setSent] = useState(false), [code, setCode] = useState<string | null>(null), [inside, setInside] = useState<Admitted[] | null>(null), [sure, setSure] = useState<string | null>(null), [silent, setSilent] = useState(false);
-  if (demo) return null;
-  const { update, next } = version ?? {}, busy = sent || update?.phase === 'busy';
+/** Which version this is, and the button that installs a newer one. Stands first, because this is what someone comes for. */
+export function VersionRow({ state: { demo, version }, refresh }: { state: State; refresh: () => void }) {
+  const [wrong, setWrong] = useState(''), [sent, setSent] = useState(false);
+  if (demo || !version?.update) return null;
+  const { update, next } = version, busy = sent || update.phase === 'busy';
   const go = async (at: number) => {
     setWrong(''); setSent(true);
     setWrong(await approve(at) ?? '');
     refresh();
     setSent(false);
   };
+  const what = busy ? 'Bijwerken is bezig. Dit duurt een paar minuten, WattF blijft zolang werken. Daarna is het scherm even weg.'
+    : wrong || (update.phase === 'failed' ? `Bijwerken is niet gelukt. ${update.problem}` : next ? `Er is een nieuwere, van ${versionName(next)}. WattF werkt alleen bij als jij erop tikt.` : version.newest ? 'Je hebt de nieuwste.' : 'Of er een nieuwere is, kon WattF nog niet nakijken.');
+  return (
+    <Row name="Versie" also="bijwerken update" note={`${versionName(version.at)}. ${what}`}>
+      {next ? <div className="link"><button type="button" className="main" disabled={busy} onClick={() => void go(next)}>{busy ? 'Bezig' : update.phase === 'failed' ? 'Probeer opnieuw' : 'Werk bij'}</button></div> : null}
+    </Row>
+  );
+}
+
+/** Keeping WattF itself in order: a copy of the readings, the logbook and other devices. */
+export function UpkeepRows({ state: { now, demo, backup, logbook }, refresh, read }: { state: State; refresh: () => void; read: () => void }) {
+  const [code, setCode] = useState<string | null>(null), [inside, setInside] = useState<Admitted[] | null>(null), [sure, setSure] = useState<string | null>(null), [silent, setSilent] = useState(false);
+  if (demo) return null;
   const open = async (remove?: string) => {
     const list = await admitted(remove);
     setSure(null); setSilent(!list);
@@ -24,15 +37,8 @@ export function UpkeepRows({ state: { now, demo, version, backup, logbook }, ref
     // the code from before no longer works, and this may have been the device itself
     if (list && remove) { setCode(null); refresh(); }
   };
-  const what = !version ? '' : busy ? 'Bijwerken is bezig. Dit duurt een paar minuten, WattF blijft zolang werken. Daarna is het scherm even weg.'
-    : wrong || (update?.phase === 'failed' ? `Bijwerken is niet gelukt. ${update.problem}` : next ? `Er is een nieuwere, van ${versionName(next)}. WattF werkt alleen bij als jij erop tikt.` : version.newest ? 'Je hebt de nieuwste.' : 'Of er een nieuwere is, kon WattF nog niet nakijken.');
   return (
     <>
-      {version && update && (
-        <Row name="Versie" also="bijwerken update" note={`${versionName(version.at)}. ${what}`}>
-          {next ? <div className="link"><button type="button" disabled={busy} onClick={() => void go(next)}>{busy ? 'Bezig' : update.phase === 'failed' ? 'Probeer opnieuw' : 'Werk bij'}</button></div> : null}
-        </Row>
-      )}
       {backup && (
         <Row name="Reservekopie" also="backup" note={`${backup.at ? `Laatste: ${now - backup.at < 60 * 60_000 ? 'net' : `${lasting(now - backup.at)} geleden`}. ` : 'Nog niet gemaakt. '}Je metingen en instellingen, zonder inloggegevens. Aan de metingen is te zien wanneer er iemand thuis is, dus deel het bestand niet.`}>
           <div className="link"><a className="as-button" href="/api/backup" download>Bewaar</a></div>

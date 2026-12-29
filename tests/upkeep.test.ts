@@ -55,6 +55,13 @@ it('asks for a new version only when someone approves the one that was on the sc
   expect((await put(next.at)).status).toBe(409);
 });
 
+it('only looks for a new version when a WattF screen asks', async () => {
+  const look = (headers = {}) => fetch(`${base}/api/update`, { method: 'POST', headers });
+  expect((await look({ origin: 'http://elders.example' })).status).toBe(403);
+  expect((await look()).status).toBe(200);
+  expect(existsSync(request())).toBe(false);
+});
+
 it('waits for a recording that is still running', async () => {
   expect(running.engine.recogniser!.start('washer')).toBe(true);
   expect((await put(next.at)).status).toBe(409);

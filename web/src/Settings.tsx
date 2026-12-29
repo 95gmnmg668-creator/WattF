@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { clock, euro } from '../../shared/format.ts';
 import { EXTREME } from '../../shared/plan.ts';
@@ -13,10 +13,10 @@ import { Choice } from './Choice.tsx';
 import { MODES } from './Climate.tsx';
 import { DemoBar } from './DemoBar.tsx';
 import { Logbook } from './Logbook.tsx';
-import { places } from './source.ts';
+import { lookForUpdate, places } from './source.ts';
 import { TripRows } from './TripRows.tsx';
 import { TownPicker } from './TownPicker.tsx';
-import { UpkeepRows } from './Upkeep.tsx';
+import { UpkeepRows, VersionRow } from './Upkeep.tsx';
 import { Toggle } from './Toggle.tsx';
 
 /** When a round button stands on the first screen. */
@@ -30,6 +30,9 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
   const box = useRef<HTMLInputElement>(null);
   const { settings: s, contract, demo } = state, named = s.wearers.filter((w) => w.name), round = possible(state.devices), shown = picks(state.devices, s);
   const place = (id: string, when: When) => change({ shortcuts: [...shown.all.filter((x) => x !== id), ...(when === 'never' ? [] : [id])], summerShortcuts: [...shown.summer.filter((x) => x !== id), ...(when === 'summer' ? [id] : [])] });
+  // the newest version should be known by the time someone looks at it, also on a tablet that was left here
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a group opens, not at every new state
+  useEffect(() => { if (!demo) void lookForUpdate().then(refresh); }, [group]);
   if (reading) return <Logbook close={() => setReading(false)} />;
   const tips = SKY_TIPS.length - s.tipsOff.length;
   const groups = [
@@ -130,7 +133,8 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
         </Row>
       )}
 </> },
-    { id: 'wattf', name: 'WattF zelf', now: state.version?.next ? 'Nieuwe versie' : 'Versie en toestellen', rows: <>
+    { id: 'wattf', name: 'WattF zelf', now: state.version?.next ? 'Nieuwe versie' : 'Versie en toestellen', fresh: !!state.version?.next, rows: <>
+      <VersionRow state={state} refresh={refresh} />
       {state.background && (
         <Row name="Blijven lezen" also="meten achtergrond" note={`Ook als er geen scherm openstaat. Alleen kijken: de meter en wat via Daikin gekoppeld is.${s.keepReading ? ` ${missed(state.background.missed)}` : ''}`}>
           <Choice name="Blijven lezen" value={s.keepReading} pick={(keepReading) => change({ keepReading })} options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} />
@@ -160,7 +164,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
             </>
           )}
         </div>
-        {groups.map((g) => <button key={g.id} type="button" className="group" aria-pressed={!sought && g.id === at.id} onClick={() => { setSeek(null); setGroup(g.id); }}><strong>{g.name}</strong><span>{g.now}</span></button>)}
+        {groups.map((g) => <button key={g.id} type="button" className="group" aria-pressed={!sought && g.id === at.id} onClick={() => { setSeek(null); setGroup(g.id); }}><strong>{g.name}</strong><span className={g.fresh ? 'fresh' : undefined}>{g.now}</span></button>)}
       </div>
       {sought ? (
         // a new key for every search, so a row stays while someone uses it, also when its text changes

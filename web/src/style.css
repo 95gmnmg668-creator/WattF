@@ -721,6 +721,8 @@ nav .recording i { width: 1.125rem; height: 1.125rem; margin: 0.25rem 0; }
 .groups .group { flex: none; min-height: 4.25rem; padding: 0.5rem 1rem; border-radius: 0.875rem; text-align: left; }
 .group strong { display: block; font-size: 1.125rem; font-weight: 600; }
 .group span { color: var(--soft); font-size: 0.9375rem; }
+.group .fresh { color: inherit; font-weight: 600; }
+.group .fresh::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.4375rem; border-radius: 50%; background: currentColor; vertical-align: 0.0625rem; }
 .group[aria-pressed='true'] { background: var(--panel); }
 .seek { flex: none; height: max(44px, 3rem); margin-bottom: 0.25rem; padding-left: 0.125rem; display: flex; align-items: center; gap: 0.25rem; }
 .seek button { flex: none; width: max(44px, 3rem); height: 100%; padding: 0; display: grid; place-items: center; border-radius: 50%; }
@@ -760,7 +762,7 @@ select { min-width: 13rem; }
 .trip .times input { min-width: 0; }
 .trip .week button { height: max(44px, 3rem); border: 1px solid var(--edge); border-radius: 0.625rem; font-size: 1.0625rem; font-weight: 500; }
 .trip .week [aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600; }
-.trip .link .main { background: var(--ink); color: var(--paper); padding-inline: 1.75rem; }
+.link .main { background: var(--ink); color: var(--paper); padding-inline: 1.75rem; }
 .trip .link .plain { background: none; }
 .town { position: relative; width: 18rem; max-width: 100%; }
 .found { position: absolute; z-index: 5; top: calc(100% + 0.25rem); left: 0; right: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 0.625rem; background: var(--card); }
