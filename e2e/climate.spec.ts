@@ -9,6 +9,7 @@ import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { fileTokens } from '../server/tokens.ts';
 import { daikinToken, startDaikin } from '../tests/daikin.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -30,6 +31,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(page.getByText('Zet het aan bij Instellingen')).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole('button', { name: 'Hoger' })).toHaveCount(0);
       await go('Instellingen');
+      await group(page, 'Airco');
       const choice = page.getByRole('group', { name: 'Daikin bedienen' });
       await choice.getByRole('button', { name: 'Aan' }).click();
       await choice.scrollIntoViewIfNeeded();

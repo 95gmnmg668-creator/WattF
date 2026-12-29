@@ -10,6 +10,7 @@ import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { HOUR, localDate, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
+import { group } from './group.ts';
 
 test('an error on a screen ends up in the logbook, once', async ({ page }) => {
   const home = await startFakeHome(() => houseAt(13, { temperature: 7, sun: 0 })), dir = mkdtempSync(join(tmpdir(), 'wattf-'));
@@ -57,6 +58,7 @@ test.describe('the last week', () => {
         await page.setViewportSize({ width, height });
         await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
         await page.getByRole('navigation').getByRole('button', { name: 'Instellingen' }).click();
+        await group(page, 'WattF zelf');
         await page.locator('.row').filter({ hasText: 'Logboek' }).getByRole('button', { name: 'Bekijk' }).click();
         await expect(page.getByRole('heading', { name: 'Slimme meter viel 3 keer weg.' })).toBeVisible();
         await expect(page.locator('.lesson p').first()).toHaveText('Samen 2 uur, vooral tussen 2 en 4 uur.');

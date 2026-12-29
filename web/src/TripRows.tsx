@@ -24,7 +24,7 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
   return (
     <>
       {!demo && (
-        <Row name="Op tijd vertrekken" note={(open == null && wrong) || (key ? 'WattF rekent met de drukte op de weg. TomTom ziet je route op zo’n honderd meter nauwkeurig, geen namen.' : 'WattF zegt wanneer je weg moet om op tijd te komen. Voor de drukte op de weg is een gratis sleutel van TomTom nodig.')}>
+        <Row name="Op tijd vertrekken" also="werk file verkeer" note={(open == null && wrong) || (key ? 'WattF rekent met de drukte op de weg. TomTom ziet je route op zo’n honderd meter nauwkeurig, geen namen.' : 'WattF zegt wanneer je weg moet om op tijd te komen. Voor de drukte op de weg is een gratis sleutel van TomTom nodig.')}>
           <div className="link">
             {!key && <input className="name" type="text" aria-label="Sleutel van TomTom" placeholder="Sleutel" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => { setTyped(e.target.value); setWrong(null); }} />}
             {!key && <button type="button" disabled={busy || !typed.trim()} onClick={() => void send({ key: typed.trim() })}>{busy ? 'Even kijken' : 'Bewaar'}</button>}
@@ -36,7 +36,7 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
       )}
       {open === 'new' && <TripForm trip={null} wrong={wrong} busy={busy} send={send} close={() => start(null)} />}
       {list.map((t) => (open === t.id ? <TripForm key={t.id} trip={t} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
-        : <Row key={t.id} name={`${t.name}, ${time(t.arrive)}`} note={`${t.days.length === 7 ? 'Elke dag' : t.days.map((d) => DAYS[d - 1]).join(', ')}. Van ${t.from} naar ${t.to}, meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
+        : <Row key={t.id} also="op tijd vertrekken" name={`${t.name}, ${time(t.arrive)}`} note={`${t.days.length === 7 ? 'Elke dag' : t.days.map((d) => DAYS[d - 1]).join(', ')}. Van ${t.from} naar ${t.to}, meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
       {(demo || list.length > 0) && (
         <Row name="Geluid bij vertrek" note="Alleen op dit scherm, één keer als iemand weg moet. Tik na het openen van WattF een keer op het scherm, anders houdt de browser het geluid tegen.">
           <div className="link"><button type="button" onClick={ring}>Luister</button><Toggle name="Geluid bij vertrek" on={loud} wish={null} tap={(on) => { sound.set(on); setLoud(on); }} /></div>

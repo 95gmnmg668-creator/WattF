@@ -11,6 +11,7 @@ import { fileTokens } from '../server/tokens.ts';
 import { startBridge } from '../tests/bridge.ts';
 import { daikinToken, startDaikin } from '../tests/daikin.ts';
 import { startMachine } from '../tests/machine.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -59,13 +60,18 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       // without the setting for the Daikin there is nothing to operate
       await expect(row.getByRole('button').or(row.getByRole('switch'))).toHaveCount(2);
       await go('Instellingen');
+      await group(page, 'Airco');
       await page.getByRole('group', { name: 'Daikin bedienen' }).getByRole('button', { name: 'Aan' }).click();
+      await go('Instellingen');
+      await group(page, 'Scherm');
       const choice = page.getByRole('group', { name: 'Knoppen op Nu' });
       const when = (airco: string, pick: string) => choice.getByRole('group', { name: airco }).getByRole('button', { name: pick });
       await expect(when('Airco Woonkamer', 'Altijd')).toHaveAttribute('aria-pressed', 'true');
       await expect(when('Airco Zolder', 'Zomer')).toHaveAttribute('aria-pressed', 'true');
       await choice.scrollIntoViewIfNeeded();
       await shot('instellingen');
+      await go('Instellingen');
+      await group(page, 'Airco');
       const season = page.getByRole('group', { name: 'Airco aanzetten' });
       await season.getByRole('button', { name: 'Koelen' }).click();
       await go('Nu');
@@ -125,6 +131,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
       await go('Instellingen');
+      await group(page, 'Scherm');
       await when('Airco Zolder', 'Altijd').click();
       await go('Nu');
       await unfold();
@@ -137,6 +144,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       if (name === 'phone') expect(await page.evaluate(() => document.querySelector('.circles button')!.getBoundingClientRect().top - document.querySelector('.dial')!.getBoundingClientRect().bottom)).toBeGreaterThan(40);
       await shot('vier');
       await go('Instellingen');
+      await group(page, 'Scherm');
       await choice.getByRole('switch', { name: 'Vaatwasser' }).click();
       await when('Airco Woonkamer', 'Uit').click();
       await when('Airco Zolder', 'Altijd').click();

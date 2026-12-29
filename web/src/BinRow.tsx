@@ -19,7 +19,7 @@ export function BinRow({ bins: { count, next, until }, refresh }: { bins: Bins; 
     : until ? `De lijst liep tot en met ${dayOf(dayStart(until))}. Plak een nieuwe.`
     : 'WattF zegt de avond ervoor welke kliko buiten moet. De dagen blijven op je eigen computer.');
   return (
-    <Row name="Kliko-dagen" note={note}>
+    <Row name="Kliko-dagen" also="afval vuilnis container" note={note}>
       <div className="link bins">
         {text != null && <textarea className="name" rows={5} aria-label="Lijst met kliko-dagen" autoComplete="off" spellCheck={false} value={text} onChange={(e) => { setText(e.target.value); setWrong(null); }} />}
         {text != null && <button type="button" disabled={busy || !text.trim()} onClick={() => void save(text)}>Bewaar</button>}

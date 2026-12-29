@@ -23,6 +23,8 @@ const SCREENS = [
 export function App() {
   const { state, lost, locked, time, change, example, answer, dishes, binsOut, task, learn, lamp, look, scene, climate, boost, tvOff, leave, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu'), [device, open] = useState<string | null>(null);
+  // another tap on Instellingen goes back to its start
+  const [again, setAgain] = useState(0);
   const [back, setBack] = useState(false), recap = back && screen === 'nu' ? state?.recap : null, sky = screen === 'nu' && !recap;
   // whatever is on the screen, it counts down; another screen can still be chosen
   const newYear = useNewYear(time, useCallback(() => { setScreen('nu'); setBack(false); }, []));
@@ -41,7 +43,7 @@ export function App() {
         {moment && sky && <Sky moment={moment} />}
         <nav aria-label="Schermen">
           {SCREENS.map((s) => (
-            <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => { if (s.id !== screen) open(null); setScreen(s.id); setBack(false); }}>
+            <button key={s.id} type="button" aria-current={s.id === screen ? 'page' : undefined} onClick={() => { if (s.id !== screen) open(null); else setAgain(again + 1); setScreen(s.id); setBack(false); }}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d={s.icon} /></svg>{s.label}
             </button>
           ))}
@@ -54,7 +56,7 @@ export function App() {
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} binsOut={binsOut} task={task} leave={leave} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} lookBack={() => setBack(true)} refresh={refresh} change={change} />
           : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
-          : <SettingsScreen state={state} change={change} example={example} refresh={refresh} />}
+          : <SettingsScreen key={again} state={state} change={change} example={example} refresh={refresh} />}
       </main>
       {state?.demo && <div className="below"><DemoBar state={state} example={example} /></div>}
     </div>

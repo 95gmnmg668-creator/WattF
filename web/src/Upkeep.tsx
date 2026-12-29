@@ -29,28 +29,28 @@ export function UpkeepRows({ state: { now, demo, version, backup, logbook }, ref
   return (
     <>
       {version && update && (
-        <Row name="Versie" note={`${versionName(version.at)}. ${what}`}>
+        <Row name="Versie" also="bijwerken update" note={`${versionName(version.at)}. ${what}`}>
           {next ? <div className="link"><button type="button" disabled={busy} onClick={() => void go(next)}>{busy ? 'Bezig' : update.phase === 'failed' ? 'Probeer opnieuw' : 'Werk bij'}</button></div> : null}
         </Row>
       )}
       {backup && (
-        <Row name="Reservekopie" note={`${backup.at ? `Laatste: ${now - backup.at < 60 * 60_000 ? 'net' : `${lasting(now - backup.at)} geleden`}. ` : 'Nog niet gemaakt. '}Je metingen en instellingen, zonder inloggegevens. Aan de metingen is te zien wanneer er iemand thuis is, dus deel het bestand niet.`}>
+        <Row name="Reservekopie" also="backup" note={`${backup.at ? `Laatste: ${now - backup.at < 60 * 60_000 ? 'net' : `${lasting(now - backup.at)} geleden`}. ` : 'Nog niet gemaakt. '}Je metingen en instellingen, zonder inloggegevens. Aan de metingen is te zien wanneer er iemand thuis is, dus deel het bestand niet.`}>
           <div className="link"><a className="as-button" href="/api/backup" download>Bewaar</a></div>
         </Row>
       )}
       {logbook && (
-        <Row name="Logboek" note="Wat er misging en welke patronen opvallen. Je kunt het kopiëren om Claude te laten zoeken naar verbeteringen.">
+        <Row name="Logboek" also="fouten storing" note="Wat er misging en welke patronen opvallen. Je kunt het kopiëren om Claude te laten zoeken naar verbeteringen.">
           <div className="link"><button type="button" onClick={read}>Bekijk</button></div>
         </Row>
       )}
-      <Row name="Nieuw toestel" note={code ? 'Vul deze code in op het andere toestel. Na een herstart is het een andere, en ook als je een toestel afmeldt.' : 'Laat een telefoon of tablet toe die op dezelfde wifi zit.'}>
+      <Row name="Nieuw toestel" also="iphone koppelen" note={code ? 'Vul deze code in op het andere toestel. Na een herstart is het een andere, en ook als je een toestel afmeldt.' : 'Laat een telefoon of tablet toe die op dezelfde wifi zit.'}>
         {code ? <strong className="code">{code}</strong> : <div className="link"><button type="button" onClick={() => void enterCode().then(setCode)}>Toon code</button></div>}
       </Row>
-      <Row name="Toegelaten toestellen" note={silent ? 'WattF antwoordt nu niet.' : inside?.length === 0 ? 'Er is nog geen ander toestel toegelaten.' : 'Ben je een toestel kwijt, meld het dan hier af. Wat 90 dagen niet gebruikt is, moet vanzelf opnieuw de code invullen.'}>
+      <Row name="Toegelaten toestellen" also="iphone telefoon tablet afmelden" note={silent ? 'WattF antwoordt nu niet.' : inside?.length === 0 ? 'Er is nog geen ander toestel toegelaten.' : 'Ben je een toestel kwijt, meld het dan hier af. Wat 90 dagen niet gebruikt is, moet vanzelf opnieuw de code invullen.'}>
         <div className="link"><button type="button" aria-expanded={!!inside} onClick={() => (inside ? setInside(null) : void open())}>{inside ? 'Sluit' : 'Bekijk'}</button></div>
       </Row>
       {inside?.map((d) => (
-        <Row key={d.id} name={d.own ? `${d.name}, dit toestel` : d.name} note={`Toegelaten op ${day(d.added)}. ${d.own ? '' : d.seen == null ? 'Sinds de laatste update niet gebruikt.' : now - d.seen < 2 * 60 * 60_000 ? 'Net nog gebruikt.' : `Laatst gebruikt: ${lasting(now - d.seen)} geleden.`}`}>
+        <Row key={d.id} shown name={d.own ? `${d.name}, dit toestel` : d.name} note={`Toegelaten op ${day(d.added)}. ${d.own ? '' : d.seen == null ? 'Sinds de laatste update niet gebruikt.' : now - d.seen < 2 * 60 * 60_000 ? 'Net nog gebruikt.' : `Laatst gebruikt: ${lasting(now - d.seen)} geleden.`}`}>
           <div className="link"><button type="button" aria-label={`Meld ${d.name} af`} onClick={() => (sure === d.id ? void open(d.id) : setSure(d.id))}>{sure === d.id ? 'Zeker weten?' : 'Meld af'}</button></div>
         </Row>
       ))}

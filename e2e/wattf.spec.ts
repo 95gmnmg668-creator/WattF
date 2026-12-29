@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { group } from './group.ts';
 
 const go = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
 const day = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -123,6 +124,7 @@ test('lists every device, and says what is unknown', async ({ page }) => {
 test('calculates with another contract', async ({ page }) => {
   await day(page, 'Koud en mistig');
   await go(page, 'Instellingen');
+  await group(page, 'Stroom');
   await page.getByLabel('Energiecontract').selectOption('fixed');
   await expect(page.getByText('Vast tarief per kWh')).toBeVisible();
   await go(page, 'Nu');
@@ -240,6 +242,7 @@ test('keeps the choice of an example day readable on a phone', async ({ page }) 
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto('/');
   await go(page, 'Instellingen');
+  await group(page, 'Scherm');
   for (const name of ['Gewone dag', 'Koud en mistig', 'Regen', 'Veel zon', 'Nacht', 'Vandaag']) {
     await day(page, name);
     await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -385,6 +388,7 @@ test('shows a tip about the weather, and leaves it out when someone does not wan
   await page.locator('.demobar').getByRole('slider').fill('17.5');
   await expect(page.getByRole('heading', { name: 'Doe je ramen dicht.' })).toBeVisible();
   await go(page, 'Instellingen');
+  await group(page, 'Weer');
   await page.getByRole('group', { name: 'Weertips' }).getByRole('button', { name: 'Ramen dicht' }).click();
   await expect(page.getByRole('group', { name: 'Weertips' }).getByRole('button', { name: 'Ramen dicht' })).toHaveAttribute('aria-pressed', 'false');
   await go(page, 'Nu');
@@ -414,6 +418,7 @@ test('loads a newer version of the screen by itself, but not while someone is bu
   loads = 0;
   version = 'nieuw';
   await go(page, 'Instellingen');
+  await group(page, 'Stroom');
   await page.getByLabel('Energiecontract').focus();
   await later(80);
   expect(loads).toBe(0);

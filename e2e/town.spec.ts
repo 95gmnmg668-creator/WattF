@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { group } from './group.ts';
 
 test.afterEach(async ({ request }) => { await request.put('/api/settings', { data: { place: null } }); });
 
@@ -10,6 +11,7 @@ for (const [name, width, height] of [['tablet', 960, 600], ['phone', 390, 844]] 
       await request.put('/api/demo', { data: { day: null, hour: null } });
       await page.goto('/');
       await page.getByRole('navigation').getByRole('button', { name: 'Instellingen' }).click();
+      await group(page, 'Weer');
       const field = page.getByRole('combobox', { name: 'Weer van' }), options = page.getByRole('listbox', { name: 'Gevonden plaatsen' }).getByRole('option');
       await expect(field).toHaveValue('Midden van Nederland');
       await field.tap();
@@ -27,6 +29,7 @@ for (const [name, width, height] of [['tablet', 960, 600], ['phone', 390, 844]] 
       await expect(options).toHaveCount(0);
       await page.reload();
       await page.getByRole('navigation').getByRole('button', { name: 'Instellingen' }).click();
+      await group(page, 'Weer');
       await expect(field).toHaveValue('Hoorn (Fryslân)');
 
       // leaving without a choice changes nothing
