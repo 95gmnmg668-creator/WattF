@@ -54,7 +54,7 @@ Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende
 
 *Extra droog* gaat altijd mee. Heeft een programma dat niet, dan zegt WattF dat en start het zonder. Andere opties die op de vaatwasser aanstaan blijven aan als het programma ze heeft. De vaatwasser vertelt alleen hoe lang zijn eigen gekozen programma duurt, bij de andere rekent WattF met een schatting.
 
-**Vanaf een tip.** Staat op Nu dat je de vaatwasser beter later aanzet, dan plant een tik op *Ja, doe maar* de start op dat moment, Auto overdag en Eco tussen 23:00 en 07:00. Hij moet aan staan, met *Start op afstand* aan en de deur dicht. Staat er op de vaatwasser een ander programma, of zit er volgens WattF nog schone vaat in, dan vraagt WattF het eerst nog een keer. Met *Toch niet* zeg je de start af. Heb je zon over, dan start *Start de vaatwasser* hem meteen.
+**Vanaf een tip.** Staat op Nu dat je de vaatwasser beter later aanzet, dan plant een tik op *Ja, doe maar* de start op dat moment, Auto overdag en Eco tussen 23:00 en 07:00. Hij moet aan staan, met *Start op afstand* aan en de deur dicht. Staat er op de vaatwasser een ander programma, of zit er volgens WattF nog schone vaat in, dan vraagt WattF het eerst nog een keer. De tip verdwijnt dan. Op Nu blijft een klein regeltje staan met de starttijd. Een tik daarop opent de vaatwasser, waar je de start kunt afzeggen. Heb je zon over, dan start *Start de vaatwasser* hem meteen.
 
 Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
 
@@ -128,7 +128,7 @@ Een airco is zo met een echt apparaat bediend. De rest is alleen met een nageboo
 
 Bij Apparaten, Boiler staat **Extra verwarmen**. Kies nu of een uur in de komende dag. 's Avonds kan WattF er ook zelf om vragen, voor de nacht erna. Dat doet het alleen als het naar schatting minstens € 0,10 scheelt. Zonder ja gebeurt er niets.
 
-Ook de tip om de boiler later op te warmen kun je zo laten uitvoeren. Tik op *Ja, doe maar* en WattF verwarmt het water op dat uur extra. Dat houdt de boiler niet tegen: is het water eerder te koud, dan begint hij vanzelf eerder. Heb je zon over, dan begint *Verwarm de boiler* meteen. De knoppen staan er alleen als het naar schatting geen extra geld kost.
+Ook de tip om de boiler later op te warmen kun je zo laten uitvoeren. Tik op *Ja, doe maar* en WattF verwarmt het water op dat uur extra. Dat houdt de boiler niet tegen: is het water eerder te koud, dan begint hij vanzelf eerder. Op Nu staat dan een klein regeltje met de tijd. Een tik daarop opent de boiler, waar je het afzegt. Heb je zon over, dan begint *Verwarm de boiler* meteen. De knoppen staan er alleen als het naar schatting geen extra geld kost.
 
 - WattF zet de boiler dan een tijdje op 55 °C, wacht tot het water warm is en zet hem terug op wat hij was. Het gebruikt niet de stand Krachtig van Daikin, want die verwarmt met het elektrische element.
 - Is het buiten kouder dan 5 °C, dan stopt WattF bij 50 °C. Daarboven kan bij kou het element gaan helpen. Die 5 graden zijn een keuze, Daikin noemt geen getal.
@@ -145,7 +145,7 @@ Ook de tip om de boiler later op te warmen kun je zo laten uitvoeren. Tik op *Ja
 
 Scheelt het naar schatting minstens € 0,10 om de verwarming in goedkope uren een halve graad warmer te zetten en in dure uren een halve graad koeler, dan vraagt WattF dat op Nu. Na een tik op **Ja, doe maar** doet WattF het in precies die uren. Zonder ja gebeurt er niets, en WattF vraagt het elke keer opnieuw.
 
-- Na elke periode gaat de thermostaat terug naar wat hij was toen je ja zei. Met **Toch niet** stop je het, ook als het al bezig is.
+- Na elke periode gaat de thermostaat terug naar wat hij was toen je ja zei. Op Nu staat dan een klein regeltje met de tijden. Een tik daarop opent de verwarming, waar je het met **Zeg af** stopt, ook als het al bezig is.
 - Draait iemand zelf aan de thermostaat, of verandert een schema in Daikin hem, dan blijft dat staan en stopt WattF ermee. WattF kijkt daarvoor vlak voor elke opdracht wat Daikin meldt, en tussendoor bij het gewone lezen. Een wijziging die nog niet bij Daikin is aangekomen, ziet het niet.
 - Stond WattF uit of was er geen internet, dan begint het alsnog zolang er nog een half uur van de periode over is. Was de verwarming al verschoven, dan zet WattF hem terug zodra het weer kan. Tot die tijd blijft hij een halve graad anders staan.
 - Zet je **Daikin bedienen** uit terwijl de verwarming verschoven is, dan stuurt WattF niets meer, ook niet om hem terug te zetten. Dat staat dan op het scherm.

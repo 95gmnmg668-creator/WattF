@@ -201,9 +201,14 @@ test('asks before the heating changes, and takes no for an answer', async ({ pag
   await find(/^Mag het van \d\d:00 tot \d\d:00 een halve graad warmer\?$/);
   await expect(page.getByText('Zonder ja verandert er niets.')).toBeVisible();
   await page.getByRole('button', { name: 'Ja, doe maar' }).click();
-  await expect(heading).toHaveText(/^Het wordt van \d\d:00 tot \d\d:00 een halve graad warmer\.$/);
-  await page.getByRole('button', { name: 'Toch niet' }).click();
+  // what is agreed asks for nothing any more: one quiet line, and calling it off is with the device itself
   await expect(heading).not.toContainText('halve graad');
+  await page.getByRole('list', { name: 'Gepland' }).getByRole('button', { name: /^Verwarming \d\d:00 tot \d\d:00 \+0,5 °C$/ }).click();
+  await expect(page.locator('.detail').getByText(/^Van \d\d:00 tot \d\d:00 een halve graad warmer$/)).toBeVisible();
+  await page.locator('.detail').getByRole('button', { name: 'Zeg af' }).click();
+  await expect(page.locator('.detail').getByRole('button', { name: 'Zeg af' })).toHaveCount(0);
+  await go(page, 'Nu');
+  await expect(page.getByRole('list', { name: 'Gepland' })).toHaveCount(0);
 });
 
 test('answers a typed question, and asks before the heating changes', async ({ page }) => {

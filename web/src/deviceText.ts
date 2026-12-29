@@ -90,9 +90,10 @@ export function details(d: Device, state: State): [string, string][] {
     add(d.kind === 'boiler' ? 'Kosten als je nu opwarmt' : 'Kosten als je nu start', advice.costNow < -0.004 ? `Levert ${euro(-advice.costNow)} op` : euro(advice.costNow));
   }
   add('Advies', d.kind === 'boiler' && d.availability === 'live' && report.temperature != null && report.target != null && report.target - report.temperature < COOLED && 'Water is nog warm, opwarmen hoeft niet');
-  if (d.kind === 'heatpump' && state.heating) {
-    const { warm, rest, answer } = state.heating, both = [warm && `${period(warm, state.now)} een halve graad warmer`, rest && `${period(rest, state.now)} een halve graad koeler`].filter((s) => s != null);
-    add(answer ? 'Met jouw toestemming' : 'Advies', capital(both.join(', ')));
+  // what was agreed stands above this already
+  if (d.kind === 'heatpump' && state.heating && !state.heating.answer) {
+    const { warm, rest } = state.heating, both = [warm && `${period(warm, state.now)} een halve graad warmer`, rest && `${period(rest, state.now)} een halve graad koeler`].filter((s) => s != null);
+    add('Advies', capital(both.join(', ')));
   }
   if (d.kind === 'airco' && !d.control) {
     add('Ventilator', report.fan && fanName(report.fan.now));

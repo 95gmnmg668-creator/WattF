@@ -47,8 +47,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await find(/^Mag het .* een halve graad/);
       await shot('vraag');
       await page.getByRole('button', { name: 'Ja, doe maar' }).click();
-      await expect(page.getByText('Het is ingepland, je hoeft niets te doen.')).toBeVisible();
-      await expect(heading).toHaveText(/^Het wordt/);
+      const line = page.getByRole('list', { name: 'Gepland' }).getByRole('button', { name: /^Verwarming/ });
+      await expect(line).toHaveText(/^Verwarming .*\d\d:00\stot\s\d\d:00\s[+−]0,5\s°C$/);
+      await expect(heading).not.toContainText('halve graad');
       expect((await page.locator('.advice').boundingBox())!.y).toBeGreaterThanOrEqual(0);
       await shot('gepland');
       expect(daikin.writes).toEqual([]);
@@ -58,14 +59,19 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await engine.heater!.tick();
       expect(daikin.home).toBe(20.5);
       await engine.hub.poll(true);
-      await find(/^Het is tot \d\d:00 een halve graad warmer\.$/);
+      await expect(line).toHaveText(/^Verwarming nu \+0,5 °C tot \d\d:00$/, { timeout: 10_000 });
       await shot('bezig');
+      await line.click();
+      await expect(page.getByText('Daarna gaat de thermostaat terug naar 20 °C.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Zeg af' })).toBeVisible();
+      await shot('apparaat');
+      await page.getByRole('navigation').getByRole('button', { name: 'Nu' }).click();
       // turned off right then: nothing is sent, and the screen says what is left to do
       engine.settings.update({ operateDaikin: false });
       await expect(heading).toHaveText('De verwarming kan nog op 20,5 °C staan.', { timeout: 10_000 });
       await shot('bedienen-uit');
       engine.settings.update({ operateDaikin: true });
-      await find(/^Het is tot/);
+      await expect(line).toContainText('nu +0,5 °C', { timeout: 10_000 });
       // someone turns the thermostat: that stays
       daikin.home = 21.5;
       await engine.hub.poll(true);
