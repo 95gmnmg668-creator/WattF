@@ -88,22 +88,24 @@ test('the card with the words slides down until only the name is left', async ({
   await space.getByRole('button', { name: 'Saturnus' }).click({ timeout: 30_000 });
   await expect(space.getByText('Nu van ons vandaan')).toBeVisible({ timeout: 30_000 });
   await expect(space.getByRole('button', { name: 'Verberg de uitleg' })).toBeVisible({ timeout: 20_000 });
-  await expect.poll(high).toBeGreaterThan(180);
+  // without a graphics card a slide of half a second can take many
+  const SLOW = { timeout: 20_000 };
+  await expect.poll(high, SLOW).toBeGreaterThan(180);
   // slide it
   const box = (await card.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 16);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 40, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(high).toBeLessThan(100);
+  await expect.poll(high, SLOW).toBeLessThan(100);
   await expect(space.getByRole('heading', { name: 'Saturnus' })).toBeVisible();
   // it stays down for the next one, and a tap brings it back; so does the keyboard
   await space.getByRole('button', { name: 'Mars', exact: true }).click();
   await expect(space.getByRole('heading', { name: 'Mars' })).toBeVisible();
   await space.getByRole('button', { name: 'Toon de uitleg' }).click();
-  await expect.poll(high).toBeGreaterThan(180);
+  await expect.poll(high, SLOW).toBeGreaterThan(180);
   await space.getByRole('button', { name: 'Verberg de uitleg' }).press('Enter');
-  await expect.poll(high).toBeLessThan(100);
+  await expect.poll(high, SLOW).toBeLessThan(100);
 });
 
 test('what is far away unfolds and can be looked at', async ({ page }) => {
