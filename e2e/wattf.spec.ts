@@ -200,7 +200,7 @@ test('asks before the heating changes, and takes no for an answer', async ({ pag
   const find = async (text: RegExp) => { for (let i = 0; i < 4 && !text.test(await heading.innerText()); i++) await next.click(); await expect(heading).toHaveText(text); };
   await find(/^Mag het van \d\d:00 tot \d\d:00 een halve graad warmer\?$/);
   await expect(page.getByText('Zonder ja verandert er niets.')).toBeVisible();
-  await page.getByRole('button', { name: 'Ja', exact: true }).click();
+  await page.getByRole('button', { name: 'Ja, doe maar' }).click();
   await expect(heading).toHaveText(/^Het wordt van \d\d:00 tot \d\d:00 een halve graad warmer\.$/);
   await page.getByRole('button', { name: 'Toch niet' }).click();
   await expect(heading).not.toContainText('halve graad');

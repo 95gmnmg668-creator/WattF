@@ -113,7 +113,7 @@ Dit staat uit. Zet het aan bij **Instellingen**, onder **Daikin bedienen**. Bij 
 
 Laat Daikin minder toe, dan gelden de grenzen van Daikin.
 
-- Er verandert alleen iets als iemand tikt, op een toestel met de code of op de computer zelf. WattF doet het nooit vanzelf. De boiler [extra verwarmen](#de-boiler-extra-verwarmen) kan ook later, op een moment waar iemand voor koos.
+- Er verandert alleen iets als iemand tikt, op een toestel met de code of op de computer zelf. WattF doet het nooit vanzelf. De boiler [extra verwarmen](#de-boiler-extra-verwarmen) en [de verwarming een halve graad schuiven](#de-verwarming-een-halve-graad-schuiven) kan ook later, op een moment waar iemand ja op zei.
 - WattF zet de verwarming en het warme water nooit uit. Een airco die offline is, kun je niet bedienen.
 - Kiest iemand een temperatuur, dan verandert er pas iets na een tik op **Zet op**.
 - WattF kijkt vlak voor elke opdracht hoe het apparaat staat, en daarna tot drie keer of het is gelukt. Dat kan anderhalve minuut duren. Zolang Daikin het niet bevestigt, blijft de oude stand staan. Lukt het niet, dan staat dat er.
@@ -136,6 +136,20 @@ Bij Apparaten, Boiler staat **Extra verwarmen**. Kies nu of een uur in de komend
 - Slaapt je computer juist tijdens het verwarmen, dan blijft de boiler op 55 °C tot hij weer wakker is. Terugzetten is dan het eerste wat WattF doet.
 - De besparing is een schatting. WattF rekent met de echte tarieven, het verlies van het vat en een warmtepomp die bij kou minder zuinig is, maar met een gemiddeld gebruik van warm water.
 - Het kost Daikin tot ongeveer vijftig verzoeken. Zijn er minder dan zestig over, dan begint WattF er niet aan.
+
+### De verwarming een halve graad schuiven
+
+Scheelt het naar schatting minstens € 0,10 om de verwarming in goedkope uren een halve graad warmer te zetten en in dure uren een halve graad koeler, dan vraagt WattF dat op Nu. Na een tik op **Ja, doe maar** doet WattF het in precies die uren. Zonder ja gebeurt er niets, en WattF vraagt het elke keer opnieuw.
+
+- Na elke periode gaat de thermostaat terug naar wat hij was toen je ja zei. Met **Toch niet** stop je het, ook als het al bezig is.
+- Draait iemand zelf aan de thermostaat, of verandert een schema in Daikin hem, dan blijft dat staan en stopt WattF ermee. WattF kijkt daarvoor vlak voor elke opdracht wat Daikin meldt, en tussendoor bij het gewone lezen. Een wijziging die nog niet bij Daikin is aangekomen, ziet het niet.
+- Stond WattF uit of was er geen internet, dan begint het alsnog zolang er nog een half uur van de periode over is. Was de verwarming al verschoven, dan zet WattF hem terug zodra het weer kan. Tot die tijd blijft hij een halve graad anders staan.
+- Zet je **Daikin bedienen** uit terwijl de verwarming verschoven is, dan stuurt WattF niets meer, ook niet om hem terug te zetten. Dat staat dan op het scherm.
+- Het kan alleen als de gewone en de verschoven temperatuur allebei tussen 16 en 23 °C liggen, en als Daikin de kamertemperatuur doorgeeft.
+- Het kost Daikin ongeveer 25 verzoeken op een dag. Zijn er minder dan dertig over, dan begint WattF er niet aan.
+- De besparing is een schatting voor een gemiddeld, goed geïsoleerd huis.
+
+Dit is alleen met een nagebootste Daikin getest.
 
 ## Je zonnepanelen erbij
 
@@ -279,7 +293,7 @@ Dit is nog niet op een echte Mac geprobeerd.
 | Wel | Niet |
 |---|---|
 | Wat je stroom nu kost, het tarief per uur en de ring | Zonder gekoppelde boiler: tips voor de boiler en het douchen. Daarvoor moet WattF de temperatuur van het water kennen |
-| Wanneer er een piek komt en hoe lang die duurt | Zonder kamertemperatuur van Daikin: advies om de verwarming een halve graad warmer of koeler te zetten. WattF verandert de verwarming nooit zelf |
+| Wanneer er een piek komt en hoe lang die duurt | Zonder kamertemperatuur van Daikin: advies om de verwarming een halve graad warmer of koeler te zetten. WattF doet dat alleen na een ja, zie [hierboven](#de-verwarming-een-halve-graad-schuiven) |
 | Of je beter kunt wachten met de was, de droger en de vaatwasser. WattF rekent met een gemiddeld verbruik | Zonder gekoppelde vaatwasser: het beste tijdstip als hij klaarstaat, en wat je bespaarde |
 | De schermen Prijzen en Instellingen | Zonder [gekoppelde agenda](agenda.md): de agendabalk en de vertrektip |
 

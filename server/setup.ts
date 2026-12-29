@@ -12,6 +12,7 @@ import { BoostRunner } from './control/boost.ts';
 import { StartButton } from './control/button.ts';
 import { DishwasherStarter } from './control/dishwasher.ts';
 import { homeConnectDishwasher } from './control/homeconnect.ts';
+import { HeatingRunner } from './control/heating.ts';
 import { HueLamps } from './control/hue.ts';
 import { OnectaControl } from './control/onecta.ts';
 import { CommandLog } from './control/log.ts';
@@ -46,13 +47,21 @@ function allowControl(dir: string, config: Config, engine: Engine, hub: Hub, tok
   }));
   // these wait for the setting on the screen, which is off by default
   for (const { id, link } of config.devices) if (link?.type === 'onecta') engine.climate.set(id, new OnectaControl({ device: id, part: link.part, gateway: link.gateway, link, tokens, log, looked: () => hub.refresh(id) }));
-  // the one thing that WattF does later than the tap itself, and only for the moment that someone chose
+  // only these two happen later than the tap itself, and only for the moment that someone chose
   const boiler = config.devices.find((d) => d.kind === 'boiler' && d.link?.type === 'onecta'), control = boiler && engine.climate.get(boiler.id);
   if (control) engine.boost = new BoostRunner({
     dir, control, log, allowed: () => engine.settings.current.operateDaikin, clock: () => engine.now(),
     done: (b) => { if (b.outcome === 'done' && b.asked) engine.earned('boiler', b.gain); }
   });
   if (control) hub.onRead((d) => { if (d.id === boiler.id) engine.boost!.seen(d.report.target); });
+  const pump = config.devices.find((d) => d.kind === 'heatpump' && d.link?.type === 'onecta'), thermostat = pump && engine.climate.get(pump.id);
+  if (thermostat) {
+    engine.heater = new HeatingRunner({
+      dir, control: thermostat, log, allowed: () => engine.settings.current.operateDaikin, clock: () => engine.now(),
+      done: (s) => { if (s.outcome === 'done') engine.earned('heating', s.gain); }
+    });
+    hub.onRead((d) => { if (d.id === pump.id) engine.heater!.seen(d.report.target); });
+  }
   for (const { id, link } of config.devices) if (link?.type === 'webos' && link.control) engine.tvs.set(id, new Television({ ...link, device: id, tokens, log }));
   engine.operates([...allowed.map((d) => d.id), ...engine.starts.keys(), ...engine.lamps.keys(), ...engine.tvs.keys()], log);
   for (const { id, link, hours } of allowed) {

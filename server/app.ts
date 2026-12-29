@@ -285,7 +285,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           }
         } else if (path === '/api/heating') {
           const answer = heatingAnswer.safeParse(body);
-          if (!engine.demo) return json(404, { error: 'Alleen in de voorbeeldwoning' });
+          if (!engine.demo && !engine.heater) return json(404, { error: 'WattF mag de verwarming niet bedienen' });
           if (!answer.success) return json(400, { error: z.prettifyError(answer.error) });
           // an answer to an older question changes nothing: the screen then simply shows the current one
           engine.answerHeating(answer.data.id, answer.data.yes);
