@@ -84,4 +84,4 @@ User=wattf
 WantedBy=multi-user.target
 ```
 
-De code voor een nieuw toestel staat dan in het logboek: `journalctl -u wattf | grep Code`. Hij verandert bij elke start, dus neem de laatste. Raak je een toestel kwijt, stop WattF dan en gooi `data/access.json` weg.
+De code voor een nieuw toestel vraag je op die computer op met `curl -s http://localhost:4780/api/code`. Hij verandert bij elke start. Raak je een toestel kwijt, meld het dan af bij Instellingen, **Toegelaten toestellen**.

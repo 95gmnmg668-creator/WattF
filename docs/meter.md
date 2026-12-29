@@ -309,7 +309,9 @@ Bij Instellingen kun je ook een **reservekopie** bewaren van je metingen en inst
 
 ## Een toestel kwijt
 
-Stop WattF, gooi `access.json` weg uit de map `data/meter` en start WattF opnieuw. Elk toestel moet dan weer één keer de code invullen.
+Ga in WattF naar Instellingen, **Toegelaten toestellen**, en tik bij dat toestel op **Meld af**. De andere toestellen blijven gewoon werken. Voor een volgend toestel geldt daarna een nieuwe code. Een toestel dat 90 dagen niet gebruikt is, moet vanzelf opnieuw de code invullen.
+
+Wil je ze allemaal tegelijk afmelden, stop WattF dan, gooi `access.json` weg uit de map `data/meter` en start WattF opnieuw.
 
 ## Stoppen
 

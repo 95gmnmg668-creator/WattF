@@ -24,6 +24,7 @@ const WORTH_PACKING = 1400;
 const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...string[]]).nullable(), hour: z.number().min(0).max(23.99).nullable() }).strict();
 
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
+const removeBody = z.object({ remove: z.string().max(64) }).strict();
 const codeBody = z.object({ code: z.string().max(20) }).strict();
 const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget']) }).strict();
 const lookBody = z.object({ device: z.string().max(100) }).strict();
@@ -92,14 +93,14 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
       const from = (req.socket.remoteAddress ?? '.').replace(/^::ffff:/, '');
       if (!isHome(from)) return json(403, { error: 'Alleen vanaf je eigen netwerk' });
       if (!isLocalName(req.headers.host)) return json(403, { error: 'Onbekend adres' });
-      const key = keyFrom(req.headers.cookie), known = !!access?.knows(key);
+      const key = keyFrom(req.headers.cookie), browser = req.headers['user-agent'], known = !!access?.knows(key, undefined, browser);
       if (path === '/api/enter' && access && req.method === 'POST') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
         const typed = codeBody.safeParse(body);
         if (!typed.success) return json(400, { error: z.prettifyError(typed.error) });
-        const answer = access.enter(typed.data.code);
+        const answer = access.enter(typed.data.code, undefined, browser);
         if (answer === 'wait') return json(429, { error: 'Te vaak een verkeerde code' });
         if (answer === 'wrong') return json(403, { error: 'Verkeerde code' });
         res.setHeader('set-cookie', cookieFor(answer.key));
@@ -118,6 +119,16 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
       if (path === '/api/state' && req.method === 'GET') { asked?.(); if (version) res.setHeader('x-wattf-version', version); return json(200, engine.state()); }
       // whoever is already in may let another device in
       if (path === '/api/code' && access && req.method === 'GET') return json(200, { code: access.code });
+      if (path === '/api/devices' && access && req.method === 'GET') return json(200, access.list(key));
+      if (path === '/api/devices' && access && req.method === 'PUT') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const wish = removeBody.safeParse(body);
+        if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+        access.remove(wish.data.remove);
+        return json(200, access.list(key));
+      }
       if (path === '/api/backup' && engine.backup && req.method === 'GET') return engine.backup.send(res);
       if (path === '/api/update' && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });

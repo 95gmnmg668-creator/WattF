@@ -4,6 +4,7 @@
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import LGTV from 'lgtv2';
 import { z } from 'zod';
@@ -86,7 +87,8 @@ async function withButton(what: string, request: () => Promise<string>, tries = 
   throw new Error('de knop is niet op tijd ingedrukt');
 }
 
-type Ask = (question: string) => Promise<string>;
+/** `hidden`: does not show what someone types or pastes, so a secret never ends up in a screenshot. */
+type Ask = (question: string, hidden?: boolean) => Promise<string>;
 type Kind = DeviceConfig['kind'];
 interface Choice { kind: Kind; name: string; how: 'homewizard' | 'solaredge' | 'hue' | 'homeconnect' | 'daikin' | 'webos' | 'playstation' | 'huesync' | 'homeassistant'; /** Kind of entity in Home Assistant. */ entity?: string }
 
@@ -155,7 +157,7 @@ async function linkFor(choice: Choice, ask: Ask, tokens: TokenStore): Promise<Li
       return { type: 'homeconnect', clientId, appliance: 'Dishwasher', base: 'https://api.home-connect.com', control, button: false };
     }
     case 'homeassistant': {
-      const url = (await ask('Adres van Home Assistant, bijvoorbeeld http://homeassistant.local:8123: ')).trim().replace(/\/$/, ''), token = (await ask('Toegangstoken uit je profiel in Home Assistant: ')).trim();
+      const url = (await ask('Adres van Home Assistant, bijvoorbeeld http://homeassistant.local:8123: ')).trim().replace(/\/$/, ''), token = (await ask('Toegangstoken uit je profiel in Home Assistant, je ziet niet wat je plakt: ', true)).trim();
       const all = z.array(z.object({ entity_id: z.string(), attributes: z.object({ friendly_name: z.string().optional(), device_class: z.string().optional() }) }))
         .parse(await localJson(`${url}/api/states`, { headers: { authorization: `Bearer ${token}` } }));
       const pick = async (question: string, found: typeof all) => {
@@ -202,14 +204,25 @@ export async function connectDevice(what: string, ask: Ask, dir: string, tokens:
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [given, address] = process.argv.slice(2), terminal = createInterface({ input: process.stdin, output: process.stdout }), names = Object.keys(CHOICES);
+  const [given, address] = process.argv.slice(2), names = Object.keys(CHOICES);
+  let quiet = false;
+  const screen = new Writable({ write: (chunk: Buffer, _encoding, done) => { if (!quiet) process.stdout.write(chunk); done(); } });
+  const terminal = createInterface({ input: process.stdin, output: screen, terminal: process.stdin.isTTY });
   let first = address;
   let waiting = false;
   // someone stops halfway with Ctrl+D
   terminal.once('close', () => { if (waiting) process.exit(1); });
-  const question = async (text: string) => { waiting = true; const answer = await terminal.question(text); waiting = false; return answer; };
+  const question = async (text: string, hidden = false) => {
+    waiting = true;
+    if (hidden) process.stdout.write(text);
+    quiet = hidden;
+    const answer = await terminal.question(hidden ? '' : text);
+    quiet = waiting = false;
+    if (hidden) console.log();
+    return answer;
+  };
   // an address on the command line answers the first question
-  const ask: Ask = async (text) => { if (first) { const answer = first; first = undefined; return answer; } return question(text); };
+  const ask: Ask = async (text, hidden) => { if (first) { const answer = first; first = undefined; return answer; } return question(text, hidden); };
   try {
     let what = given;
     if (!what) {
