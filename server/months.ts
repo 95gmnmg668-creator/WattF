@@ -42,6 +42,9 @@ export class Months {
     }
   }
 
+  /** kWh of heating per month, such as "2026-11". */
+  heating(id: string): Record<string, number> { return this.devices[id]?.heating ?? {}; }
+
   /** The first month with any use, or null when nothing is known. */
   since(id: string): string | null {
     return Object.values(this.devices[id] ?? {}).flatMap((all) => Object.entries(all).flatMap(([month, kwh]) => (kwh > 0 ? [month] : []))).sort()[0] ?? null;

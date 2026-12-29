@@ -528,6 +528,24 @@ export interface Bins { count: number; next: BinDay | null; until: string | null
 /** `key`: whether there is a key for the traffic. `notices`: who has to leave soon or now, the first to go first. */
 export interface Trips { key: boolean; list: (Omit<Trip, 'from' | 'to'> & { from: string; to: string })[]; notices: TripNotice[] }
 
+/** The heating in the last finished month, next to the same month a year earlier. */
+export interface HeatYear {
+  /** Such as "2026-11". */
+  month: string;
+  /** kWh that the maker tells. */
+  kwh: number;
+  /** kWh of a year earlier, converted to the weather of this year. An estimate. */
+  before: number;
+  /** 0.2 is a fifth more than a year earlier. */
+  share: number;
+  /** Euros that the difference costs. null without prices. */
+  extra: number | null;
+  /** `same` when the difference is no larger than chance. */
+  verdict: 'more' | 'less' | 'same';
+  /** Clear and recent enough for a message. */
+  tell: boolean;
+}
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null; /** The example stands on a real date, so the sky is that of that date. */ dated?: boolean } | null;
@@ -564,6 +582,8 @@ export interface State {
   /** When someone has to leave to be on time. */
   trips: Trips;
   heating: HeatingTip | null;
+  /** null without a comparable month, or without the weather of both. */
+  heatYear: HeatYear | null;
   boost: BoostState | null;
   finish: Finish | null;
   devices: Device[];

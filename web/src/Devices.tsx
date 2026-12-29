@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { watts } from '../../shared/format.ts';
+import { capital, monthName, monthOnly, watts } from '../../shared/format.ts';
+import { monthAfter } from '../../shared/heatyear.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
 import { DOWNSTAIRS, UPSTAIRS } from '../../shared/lights.ts';
 import { aircoMode } from '../../shared/shortcuts.ts';
 import { glow, type Look } from '../../shared/light.ts';
-import type { Device, Dishes, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
+import type { Device, Dishes, HeatYear, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
 import type { BoostTap, Learn, Wish } from './api.ts';
 import { BoostPlan } from './Boost.tsx';
 import { Climate } from './Climate.tsx';
@@ -89,10 +90,25 @@ function Details({ device, state, change, rename, learn, lamp, shine, theme, cli
       {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} mode={aircoMode(state.settings, state.now)} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
       {device.kind === 'boiler' && state.boost && <BoostPlan boost={state.boost} allowed={!!device.control} now={state.now} target={device.report.target} act={boost} />}
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
+      {device.kind === 'heatpump' && state.heatYear && <Year year={state.heatYear} />}
       <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
       {!first && learning}
     </>
+  );
+}
+
+/** The heating next to its own past. */
+function Year({ year: { month, kwh, before, share, verdict } }: { year: HeatYear }) {
+  const most = Math.max(kwh, before), percent = Math.round(Math.abs(share) * 100);
+  const bar = (label: string, text: string, n: number, color: string) => <div className="versus"><span>{label}</span><strong>{text}</strong><i style={{ width: `${(n / most) * 100}%`, background: color }} /></div>;
+  return (
+    <section className="year" aria-label="Vergeleken met een jaar eerder">
+      <h2>{capital(monthOnly(month))}, {verdict === 'same' ? 'ongeveer evenveel als een jaar eerder' : `${percent}% ${verdict === 'more' ? 'meer' : 'minder'} dan een jaar eerder`}</h2>
+      {bar(capital(monthName(month)), `${Math.round(kwh)} kWh`, kwh, 'var(--blue)')}
+      {bar(capital(monthName(monthAfter(month, -12))), `± ${Math.round(before)} kWh`, before, 'var(--edge)')}
+      <p>± is omgerekend naar hetzelfde weer. Een warmere kamer of meer thuis zijn telt ook mee.</p>
+    </section>
   );
 }
 
