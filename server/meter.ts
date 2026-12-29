@@ -21,6 +21,7 @@ import { Backup } from './backup.ts';
 import { DATA_DIR, parseConfig } from './config.ts';
 import { pairHomeConnect } from './connect.ts';
 import type { Sources } from './engine.ts';
+import { LONGEST, OwnBox } from './own.ts';
 import { codeLines, serve } from './serve.ts';
 import { startWattf } from './setup.ts';
 import { fileTokens, readJson, writeSafely } from './tokens.ts';
@@ -44,12 +45,6 @@ export const unreachable = (e: unknown) => e instanceof Error && ('code' in e ||
 
 /** When these run is a choice, so WattF can say when to wait. They have no link: nothing is read from them. */
 const HOUSEHOLD = [{ id: 'washer', kind: 'washer', name: 'Wasmachine' }, { id: 'dryer', kind: 'dryer', name: 'Droger' }, { id: 'dishwasher', kind: 'dishwasher', name: 'Vaatwasser' }, { id: 'oven', kind: 'oven', name: 'Oven' }];
-
-/** An appliance that someone adds by name, to recognise it in the readings of the meter. */
-export function ownAppliance(name: string) {
-  const slug = name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return slug ? { id: `eigen-${slug}`, kind: 'other', name } : null;
-}
 
 /** What data/meter/meter.json holds. The login itself is in data/meter/tokens.json. */
 const savedSchema = z.object({ host: z.string(), dishwasher: z.object({ clientId: z.string(), button: z.boolean().optional() }).optional(), boiler: z.object({ clientId: z.string(), clientSecret: z.string(), litres: z.number().positive().optional() }).optional(), aircos: z.array(z.object({ gateway: z.string(), name: z.string() })).optional(), solar: z.object({ clientId: z.string(), clientSecret: z.string(), site: z.string() }).optional(), lamps: z.boolean().optional(), extra: z.array(z.string()).optional(), tvs: z.array(z.object({ host: z.string(), port: z.number().optional(), secure: z.boolean().optional(), name: z.string(), control: z.boolean() })).optional() });
@@ -95,7 +90,7 @@ export async function knownAircos(boiler: Boiler, dir: string, before: Airco[] =
   }
 }
 
-interface MeterOptions { /** Names of appliances that someone added. */ extra?: string[]; dir?: string; sources?: Sources; now?: () => number; /** The time for prices and plans, for tests. */ clock?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** What the solar panels gave, through SolarEdge. */ solar?: Solar; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null; /** LG televisions. */ tvs?: Tv[]; version?: VersionWatch }
+interface MeterOptions { /** Names of appliances that someone added before they had a file of their own. */ extra?: string[]; dir?: string; sources?: Sources; now?: () => number; /** The time for prices and plans, for tests. */ clock?: () => number; /** Also looks at the dishwasher, once someone has linked it. */ dishwasher?: { clientId: string; base?: string; /** Someone may start it on the screen. */ button?: boolean }; /** The same for the boiler. */ boiler?: Boiler; /** In the same Daikin account as the boiler. */ aircos?: Airco[]; /** What the solar panels gave, through SolarEdge. */ solar?: Solar; /** Also shows the lamps, and switches one when someone taps it. */ bridge?: { host: string; key: string } | null; /** LG televisions. */ tvs?: Tv[]; version?: VersionWatch }
 
 /** WattF with the P1 meter, and the dishwasher, the boiler, the lamps and the televisions if someone linked them. A data/config.json with other devices is not used. */
 export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), sources, now = Date.now, clock, dishwasher, boiler, aircos = [], solar, bridge, extra = [], tvs = [], version }: MeterOptions = {}) {
@@ -105,10 +100,11 @@ export async function startMeter(host: string, { dir = join(DATA_DIR, 'meter'), 
   // one answer from Daikin holds all of them
   const tank = boiler ? [{ id: 'boiler', kind: 'boiler', name: 'Boiler', litres, link: { ...onecta, part: 'tank' } }, { id: 'heating', kind: 'heatpump', name: 'Verwarming', link: { ...onecta, part: 'home' } },
     ...aircos.map(({ gateway, name }, i) => ({ id: `airco-${gateway.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`, kind: 'airco', name: /airco/i.test(name) ? name : `Airco ${name || i + 1}`, link: { ...onecta, part: 'airco', gateway } }))] : [];
-  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...extra.flatMap((name) => ownAppliance(name) ?? []), ...tank, ...(solar ? [{ id: 'solar', kind: 'solar', name: 'Zonnepanelen', link: { type: 'solaredge-cloud', ...solar } }] : []), ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : []),
+  const only = parseConfig({ devices: [{ id: 'p1', kind: 'grid', name: 'Slimme meter', link: { type: 'homewizard', host } }, ...household, ...tank, ...(solar ? [{ id: 'solar', kind: 'solar', name: 'Zonnepanelen', link: { type: 'solaredge-cloud', ...solar } }] : []), ...(bridge ? [{ id: 'lights', kind: 'lights', name: 'Verlichting', link: { type: 'hue', ...bridge, control: true } }] : []),
     ...tvs.map(({ name, ...link }, i) => ({ id: `tv-${i + 1}`, kind: 'tv', name, link: { type: 'webos', ...link } }))] });
   const running = await startWattf({ dir, sources, clock, only, version, awake: () => now() - seen < ASLEEP_AFTER });
-  running.engine.backup = new Backup(dir, { host, extra });
+  running.engine.names(new OwnBox(dir, extra));
+  running.engine.backup = new Backup(dir, { host });
   return { ...running, asked: () => { seen = now(); } };
 }
 
@@ -207,12 +203,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const extra = saved?.extra ?? [];
   if (given === 'apparaat') {
-    const name = (await ask('Hoe heet het apparaat? ')).slice(0, 20).trim(), made = ownAppliance(name);
-    if (!made || extra.some((e) => ownAppliance(e)?.id === made.id)) console.log(made ? `${name} staat er al bij.` : 'Zonder naam komt er niets bij.');
-    else {
-      extra.push(name);
-      console.log(`${name} staat nu bij Apparaten. Neem daar een beurt op om hem te leren herkennen.`);
-    }
+    const name = (await ask('Hoe heet het apparaat? ')).trim().slice(0, LONGEST);
+    if (!name || HOUSEHOLD.some((d) => d.name.toLowerCase() === name.toLowerCase()) || !new OwnBox(dir, extra).add(name)) console.log(name ? `${name} staat er al bij, of die naam kan niet.` : 'Zonder naam komt er niets bij.');
+    else console.log(`${name} staat nu bij Apparaten. Daar kun je hem meten.`);
   }
   const tvs = given === 'tv' ? await linkTvs(saved?.tvs ?? [], fileTokens(join(dir, 'tokens.json')), { ask, say: console.log }) : saved?.tvs ?? [];
   const aircos = boiler && await knownAircos(boiler, dir, saved?.aircos);

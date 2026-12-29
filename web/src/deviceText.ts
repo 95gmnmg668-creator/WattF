@@ -1,5 +1,6 @@
 import { COOLED } from '../../shared/boiler.ts';
 import { at, capital, clock, degrees, euro, moment, monthName, period, watts } from '../../shared/format.ts';
+import { about, recognisable } from './Own.tsx';
 import { fanName } from './Climate.tsx';
 import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
@@ -38,6 +39,7 @@ export function status(d: Device): string {
   const guess = d.recognise?.guess;
   if (d.recognise?.recording) return 'Neemt op';
   if (guess) return `${guess.likely ? 'Waarschijnlijk' : 'Misschien'} ${guess.busy ? 'bezig' : 'gedraaid'}`;
+  if (d.own) return d.own.watts == null ? 'Nog niet gemeten' : d.recognise?.recordings ? 'Nu niet gezien' : 'Gemeten';
   if (d.availability === 'unlinked') return 'Niet gekoppeld';
   if (d.availability === 'offline') return d.problem ? 'Koppeling nakijken' : OCCASIONAL.has(d.kind) ? 'Waarschijnlijk uit' : 'Niet bereikbaar';
   const { report } = d;
@@ -57,6 +59,8 @@ export function status(d: Device): string {
 
 export function power(d: Device): string {
   const p = d.report.power;
+  // what it takes when it is on is not what it takes now, except for something small that is most likely always on
+  if (!p && d.own) return d.own.watts == null || recognisable(d.own.watts) || d.recognise?.recording ? '' : about(d.own.watts);
   return !p ? 'onbekend' : `${p.quality === 'estimated' ? '± ' : ''}${watts(Math.abs(p.value))}`;
 }
 
@@ -95,6 +99,8 @@ export function details(d: Device, state: State): [string, string][] {
     add('Luchtzuivering', report.activity === 'on' && report.purifies != null && (report.purifies ? 'Aan' : 'Uit'));
   }
   add('Legionellacyclus', d.kind === 'boiler' && 'Regelt de warmtepomp zelf. WattF verandert daar niets aan');
+  // nothing to link or to operate: it is only a name with a measurement
+  if (d.own) return out;
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
   add('Verbruik per maand', d.monthsSince !== undefined && d.availability === 'live' && (d.monthsSince ? `Bewaard vanaf ${monthName(d.monthsSince)}` : 'Daikin meldt het niet'));
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));

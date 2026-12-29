@@ -11,11 +11,11 @@ De P1-meter ziet het totaal en niet welk apparaat het is. Een wasmachine, droger
 
 Het scherm laat live zien hoeveel watt het hele huis gebruikt, met de piek, en wat daarvan het apparaat is. Op elk scherm staat *Neemt op* zolang het duurt.
 
-Laat je het zo, dan stopt de opname 1,5 uur na het laatste verwarmen vanzelf. Is het apparaat zelf ook klaar als je stopt, dan weet WattF hoe lang een beurt duurt en kan het later schatten wanneer hij klaar is. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF op de Mac draait. De Mac mag niet in slaap vallen.
+Laat je het zo, dan stopt de opname 1,5 uur na het laatste verwarmen vanzelf. Is het apparaat zelf ook klaar als je stopt, dan weet WattF hoe lang een beurt duurt en kan het later schatten wanneer hij klaar is. Je telefoon mag intussen op slot, want een opname loopt door zolang WattF draait. Draait het op een Mac, dan mag die niet in slaap vallen.
 
 Ging er in de eerste minuten nog iets groots aan, dan zegt WattF dat. Een nieuwe, schone opname vervangt dan de oude. In het donker opnemen is het beste, want dan verandert er niets door de zon.
 
-Opnames staan in `data/meter/recognise` op je Mac. **Vergeet de opnames** wist ze.
+Opnames staan in `data/meter/recognise` op de computer waarop WattF draait. **Vergeet de opnames** wist ze.
 
 Een apparaat dat al gekoppeld is, zoals een vaatwasser via Home Connect, hoef je niet op te nemen. Dat geeft zelf door of het aanstaat. De knop staat er dan niet en een eerdere opname telt niet meer mee.
 
@@ -23,9 +23,30 @@ Een apparaat dat al gekoppeld is, zoals een vaatwasser via Home Connect, hoef je
 
 Een oven verwarmt eerst een tijd achter elkaar en schakelt daarna steeds kort aan en uit. WattF onthoudt dat ritme in plaats van het aantal keren, want de ene keer staat hij langer aan dan de andere. Laat hem voor een opname minstens een kwartier na het opwarmen aan, met iets erin en terwijl je erbij bent. Een kookplaat schakelt soms ook zo. Het verschil zit dan in het vermogen en de fase.
 
-## Een ander apparaat
+## Zelf een apparaat toevoegen
 
-Druk in Terminal op Control en C, typ `npm run meter -- apparaat` en geef het een naam. Daarna staat het bij *Apparaten*. Het werkt voor dingen die minstens vijf minuten met een vast vermogen verwarmen. Weghalen kan nog niet op het scherm.
+1. Tik bij *Apparaten* onder de lijst op **Voeg een apparaat toe**, geef het een naam en tik op **Voeg toe en meet**.
+2. Zet het aan zodra WattF dat vraagt, en zet verder even niets aan of uit.
+3. Een klein apparaat zet je daarna weer uit. Pas als er evenveel bij komt als er weer af gaat, weet WattF zeker dat hij het was.
+4. Vanaf ongeveer 300 watt is aanzetten genoeg. Laat je hem 20 minuten aan, dan leert WattF hem ook herkennen.
+
+Daarna staat er wat hij gebruikt en wat dat per uur kost met het tarief van nu. Naam wijzigen, opnieuw meten en weghalen kan op dezelfde plek. Weghalen wist ook de metingen. De namen staan in `data/meter/eigen.json` en gaan mee in de reservekopie. Toevoegen kan ook in Terminal, met `npm run meter -- apparaat`.
+
+Een apparaat onder 300 watt herkent WattF later niet. Het bedrag per dag geldt als het altijd aan staat, met het gemiddelde van de tarieven die nu bekend zijn.
+
+**Hoe klein mag het zijn?** Getest met 400 nagebootste metingen per vermogen, met een koelkast en andere apparaten uit tracebase en een verzonnen warmtepomp:
+
+| Vermogen | Goed, per fase | Fout, per fase | Goed, alleen totaal | Fout, alleen totaal |
+|---:|---:|---:|---:|---:|
+| 10 watt | 0% | 4% | 0% | 7% |
+| 20 watt | 73% | 3% | 29% | 6% |
+| 50 watt | 76% | 6% | 46% | 12% |
+| 90 watt | 85% | 1% | 64% | 4% |
+| 150 watt | 94% | 0% | 80% | 2% |
+| 250 watt | 96% | 0% | 85% | 2% |
+| 1000 watt | 100% | 0% | 97% | 0% |
+
+Goed is binnen 15% of 5 watt. Bij de rest zag WattF binnen tien minuten niets, dan meet je opnieuw. Zonnepanelen zaten niet in deze test. Meet kleine apparaten daarom liever in het donker. Zelf narekenen: `node research/measure.ts <map van tracebase>`.
 
 ## Hoe goed werkt het
 
@@ -66,7 +87,7 @@ Wat deze cijfers niet zeggen:
 - Zonnepanelen zaten niet in deze test.
 - Een ander programma verwarmt korter of langer. Neem dat programma ook een keer op.
 
-Een oordeel komt pas na een minuut of zes verwarmen, zodat een waterkoker niet meetelt. Kleine sprongen, zoals van een lamp, zijn op de meter vaak wel te zien. WattF gebruikt ze niet: onder 300 watt lijken te veel apparaten op elkaar.
+Een oordeel komt pas na een minuut of zes verwarmen, zodat een waterkoker niet meetelt. Kleine sprongen, zoals van een lamp, zijn op de meter vaak wel te zien. WattF gebruikt ze wel om iets eenmalig te meten, maar niet om te herkennen: onder 300 watt lijken te veel apparaten op elkaar.
 
 ## De warmtepomp die altijd loopt
 

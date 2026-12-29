@@ -6,12 +6,13 @@ import { DOWNSTAIRS, UPSTAIRS } from '../../shared/lights.ts';
 import { aircoMode } from '../../shared/shortcuts.ts';
 import { glow, type Look } from '../../shared/light.ts';
 import type { Device, Dishes, HeatYear, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
-import type { BoostTap, Learn, Wish } from './api.ts';
+import type { BoostTap, Learn, Name, Wish } from './api.ts';
 import { BoostPlan } from './Boost.tsx';
 import { Climate } from './Climate.tsx';
 import { Downstairs } from './Downstairs.tsx';
 import { Learning } from './Learning.tsx';
 import { Dim, Wheel } from './Shine.tsx';
+import { NewAppliance, OwnAppliance } from './Own.tsx';
 import { Start } from './Start.tsx';
 import { praise, usePraise } from './praise.ts';
 import { details, power, status, stopped } from './deviceText.ts';
@@ -20,6 +21,8 @@ import { going, Toggle, waits } from './Toggle.tsx';
 import { useUpright } from './upright.ts';
 import { useSort } from './useSort.ts';
 
+/** Open instead of a device, to add one. */
+const NEW = '+';
 
 type Switch = (device: string, lamp: string, on: boolean) => Promise<void>;
 type Shines = (device: string, lamp: string, look: Look) => Promise<void>;
@@ -28,12 +31,13 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, id, open, change, learn, lamp, shine, theme, climate, boost, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+export function Devices({ state, id, open, change, learn, appliance, lamp, shine, theme, climate, boost, tvOff, dishes, refresh }: { state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const phone = useUpright();
   // the new order shows at once, also while WattF is still saving it
   const [placed, setPlaced] = useState<string[] | null>(null), saving = useRef(0), list = useRef<HTMLDivElement>(null);
   const order = placed ?? state.settings.deviceOrder, { operate, look } = split(arrange(state.devices, order)), devices = [...operate, ...look];
-  const selected = devices.find((d) => d.id === id) ?? (phone ? undefined : devices[0]);
+  // WattF makes the id, so what someone just added is known by its name
+  const selected = devices.find((d) => d.id === id || (d.own && id === NEW + d.name)) ?? (phone || (id === NEW && state.adds) ? undefined : devices[0]);
   const drop = async (device: string, to: number) => {
     const mine = ++saving.current, group = (operate.some((d) => d.id === device) ? operate : look).map((d) => d.id);
     const all = arrange(state.devices, order).map((d) => d.id), deviceOrder = moved([...order, ...all.filter((x) => !order.includes(x))], group, device, to);
@@ -45,12 +49,13 @@ export function Devices({ state, id, open, change, learn, lamp, shine, theme, cl
   };
   const sort = useSort(list, { begin: () => { if (phone) open(null); }, drop: (device, to) => void drop(device, to) });
   const rename = (roomNames: Record<string, string>) => void change({ roomNames: { ...state.settings.roomNames, ...roomNames } });
+  const adding = id === NEW && state.adds, form = <NewAppliance state={state} add={async (name) => { await appliance({ add: name }); open(NEW + name); }} />;
   const row = (d: Device) => (
     <div className="item" key={d.id} data-sort={d.id} data-dragged={d.id === sort.dragging || undefined} style={sort.style(d.id)}>
       <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" {...sort.row(d.id, d.name)} onClick={() => open(phone && d === selected ? null : d.id)}>
         <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
       </button>
-      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} change={change} rename={rename} learn={learn} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
+      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} change={change} rename={rename} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
     </div>
   );
   return (
@@ -61,21 +66,37 @@ export function Devices({ state, id, open, change, learn, lamp, shine, theme, cl
           {operate.length > 0 && <h2>Alleen lezen</h2>}
           {look.map(row)}
           <p className="rest"><strong>Overig</strong><span>Niet herkend</span><span className="power">{state.rest == null ? 'onbekend' : `± ${watts(state.rest)}`}</span></p>
+          {state.adds && (
+            <div className="item">
+              <button type="button" className="add" aria-pressed={phone ? undefined : adding} aria-expanded={phone ? adding : undefined} onClick={() => open(phone && adding ? null : NEW)}><strong>+ Voeg een apparaat toe</strong></button>
+              {phone && adding && <section className="detail" aria-label="Nieuw apparaat">{form}</section>}
+            </div>
+          )}
         </div>
         <p className="unseen" role="status">{sort.said}</p>
       </div>
+      {adding && !phone && <section className="detail"><h1>Nieuw apparaat</h1>{form}</section>}
       {selected && !phone && (
         <section className="detail" key={selected.id}>
           <h1>{selected.name}</h1>
-          <Details device={selected} state={state} change={change} rename={rename} learn={learn} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          <Details device={selected} state={state} change={change} rename={rename} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, change, rename, learn, lamp, shine, theme, climate, boost, tvOff, dishes, refresh }: { device: Device; state: State; change: (patch: Partial<Settings>) => Promise<void>; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+function Details({ device, state, change, rename, learn, appliance, reopen, lamp, shine, theme, climate, boost, tvOff, dishes, refresh }: { device: Device; state: State; change: (patch: Partial<Settings>) => Promise<void>; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; /** Opens it by its id, or closes it. */ reopen: (id: string | null) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
+  if (device.own && device.recognise) {
+    const rows = device.recognise.guess ? details(device, state) : [];
+    return (
+      <>
+        {rows.length > 0 && <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+        <OwnAppliance device={device} state={state} busy={busy} act={(action) => learn(device.id, action)} change={(what) => { reopen(device.id); void appliance(what); }} remove={() => { reopen(null); void appliance({ remove: device.id }); }} />
+      </>
+    );
+  }
   const learning = device.recognise && !busy && <Learning name={device.name.toLowerCase()} now={state.now} known={device.recognise} act={(action) => learn(device.id, action)} />, first = !!device.recognise?.result;
   // nothing else matters then
   if (device.recognise?.recording) return learning;

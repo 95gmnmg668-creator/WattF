@@ -99,7 +99,8 @@ it('gives a copy of the readings without any login', async () => {
   expect(names).toContain('meter/readings/meter-2026-12-24.csv');
   expect(names).toContain('meter/kliko.json');
   expect(names).not.toMatch(/tokens|access|agenda/);
-  expect(JSON.parse(readFileSync(join(to, 'meter', 'meter.json'), 'utf8'))).toEqual({ host: expect.any(String), extra: ['Waterkoker'] });
+  expect(JSON.parse(readFileSync(join(to, 'meter', 'meter.json'), 'utf8'))).toEqual({ host: expect.any(String) });
+  expect(JSON.parse(readFileSync(join(to, 'meter', 'eigen.json'), 'utf8'))).toMatchObject({ list: [{ name: 'Waterkoker' }] });
   expect(JSON.parse(readFileSync(join(to, 'meter', 'settings.json'), 'utf8'))).toMatchObject({ unloader: 'Robin' });
   await expect.poll(() => running.engine.state().backup!.at).toBeGreaterThan(Date.now() - 60_000);
 });

@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { parseConfig } from '../server/config.ts';
 import type { Sources } from '../server/engine.ts';
-import { ownAppliance, startMeter } from '../server/meter.ts';
+import { startMeter } from '../server/meter.ts';
 import { Recogniser } from '../server/recogniser.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
@@ -40,7 +40,7 @@ function* meter(uses: Use[], minutes: number, sun = 0) {
     yield { at: clock + ms, watts: watts.map((w, i) => Math.round(w + 12 * Math.sin(ms * (i + 1)) - (sun * (1 + Math.sin(m / 9))) / 6)) };
   }
 }
-const devices = parseConfig({ devices: [...['washer', 'dryer', 'dishwasher', 'oven'].map((id) => ({ id, kind: id, name: id })), ownAppliance('Mijn frituurpan')] }).devices;
+const devices = parseConfig({ devices: [...['washer', 'dryer', 'dishwasher', 'oven'].map((id) => ({ id, kind: id, name: id })), { id: 'eigen-mijn-frituurpan', kind: 'other', name: 'Mijn frituurpan' }] }).devices;
 const folder = () => mkdtempSync(join(tmpdir(), 'wattf-recognise-'));
 
 function learn(r: Recogniser, name: string, phase: number, others: Use[] = []) {
@@ -85,13 +85,6 @@ it('tells when a washer is done if someone told so during the recording', () => 
   const [match] = r.matches(clock + 50 * MINUTE);
   expect(match).toMatchObject({ id: 'washer', busy: true, heating: false });
   expect((match!.ends! - clock) / MINUTE).toBeCloseTo(90, 0);
-});
-
-it('takes an appliance with a name of its own', () => {
-  expect(ownAppliance('Mijn frituurpan')).toEqual({ id: 'eigen-mijn-frituurpan', kind: 'other', name: 'Mijn frituurpan' });
-  expect(ownAppliance(' ?')).toBeNull();
-  const r = new Recogniser(folder(), devices);
-  expect(r.start('eigen-mijn-frituurpan')).toBe(true);
 });
 
 it('ends a recording by itself and knows the appliance the next time', () => {

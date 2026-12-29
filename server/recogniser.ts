@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { complain } from './complain.ts';
 import { ALONE, Blocks, joined, ownBlocks, profileOf, recognise, type Match, type Profile } from '../shared/recognise.ts';
+import { Measuring } from '../shared/measure.ts';
 import type { Kind, Recognition, Trace } from '../shared/types.ts';
 import type { DeviceConfig } from './config.ts';
 import { readJson, writeSafely } from './tokens.ts';
@@ -23,7 +24,7 @@ const profile = z.object({ phase: z.number(), phases: z.number(), rise: z.number
 const saved = z.record(z.string(), z.array(profile));
 
 interface Sample { at: number; watts: number[] }
-interface Recording { device: string; from: number | null; before: Sample[]; readings: Sample[] }
+interface Recording { device: string; from: number | null; before: Sample[]; readings: Sample[]; /** What it takes, as soon as that is known. */ watts: number | null }
 
 /** Records one run of an appliance from the grid meter and recognises it later. Everything stays in the data folder. */
 export class Recogniser {
@@ -37,6 +38,9 @@ export class Recogniser {
   private known: Map<string, Kind>;
   private recent: Sample[] = [];
   private traces = new Map<string, Trace>();
+  private measuring = new Measuring();
+  /** Called with what an appliance that someone added by name takes. */
+  measured: (device: string, watts: number) => void = () => {};
 
   constructor(dir: string, devices: DeviceConfig[]) {
     this.dir = join(dir, 'recognise');
@@ -49,6 +53,7 @@ export class Recogniser {
   /** One reading of the meter: watts per phase, or only the total. */
   add(at: number, watts: number[]) {
     this.blocks.add(at, watts);
+    this.measuring.add(at, watts);
     this.phases = watts.length;
     this.last = at;
     this.recent = [...this.recent.filter((x) => x.at < at && at - x.at < BEFORE), { at, watts }];
@@ -57,8 +62,37 @@ export class Recogniser {
     r.from ??= at;
     r.readings.push({ at, watts });
     const own = this.own(), since = at - r.from, busy = own.some((b) => b.end == null);
+    if (this.known.get(r.device) === 'other' && this.measure(r)) return;
     const quiet = own.length > 0 && !busy && at - Math.max(...own.map((b) => b.end!)) > QUIET;
     if ((!own.length && since > NO_START) || quiet || since > TOO_LONG) this.finish(r.device, false);
+  }
+
+  /** Only for something that someone added by name. true when that was all there is to it: off again, and too small or too short to recognise later. */
+  private measure(r: Recording): boolean {
+    const heats = ownBlocks(this.own(), this.last), seen = this.measuring.result(r.from!);
+    if (heats.length) {
+      // later other things may come on as well
+      if (this.last - heats[0]!.start < ALONE) r.watts = seen && seen.watts >= heats[0]!.watts * 0.85 && Math.abs(seen.from - heats[0]!.start) < MINUTE ? seen.watts : heats[0]!.watts;
+      return false;
+    }
+    if (!seen?.sure) return false;
+    r.watts = seen.watts;
+    this.traces.set(r.device, { ...this.trace(r), heats: [{ from: seen.from, to: seen.to! }], watts: seen.watts });
+    this.recording = null;
+    this.results.set(r.device, 'measured');
+    this.save(() => this.measured(r.device, seen.watts));
+    return true;
+  }
+
+  /** Someone added an appliance by name, or took it away. */
+  knows(device: string) { this.known.set(device, 'other'); }
+
+  drop(device: string) {
+    this.cancel(device);
+    this.forget(device);
+    this.known.delete(device);
+    this.results.delete(device);
+    this.traces.delete(device);
   }
 
   private own() { const from = this.recording?.from; return from == null ? [] : this.blocks.list.filter((b) => b.start >= from); }
@@ -68,7 +102,7 @@ export class Recogniser {
     if (this.recording || !this.learns(device)) return false;
     this.results.delete(device);
     this.traces.delete(device);
-    this.recording = { device, from: null, before: this.recent, readings: [] };
+    this.recording = { device, from: null, before: this.recent, readings: [], watts: null };
     return true;
   }
 
@@ -77,6 +111,9 @@ export class Recogniser {
     this.recording = null;
     return true;
   }
+
+  /** Someone has read how it ended. */
+  seen(device: string): boolean { return this.results.delete(device); }
 
   /** Keeps what was seen so far, while the appliance itself goes on. */
   stop(device: string): boolean { return this.finish(device, false); }
@@ -90,7 +127,8 @@ export class Recogniser {
     if (made && first && told && !made.cycle) made.length = (this.last - first.start) / MINUTE;
     if (made) this.traces.set(device, this.trace(r));
     this.recording = null;
-    this.results.set(device, !made ? 'nothing' : made.mixed ? 'mixed' : 'learned');
+    if (r.watts != null) this.save(() => this.measured(device, r.watts!));
+    this.results.set(device, !made ? (r.watts != null ? 'measured' : 'nothing') : made.mixed ? 'mixed' : 'learned');
     if (!made) return true;
     // a clean recording replaces the doubtful ones
     const before = (this.profiles[device] ?? []).filter((p) => made.mixed || !p.mixed);
@@ -112,7 +150,7 @@ export class Recogniser {
     this.traces.delete(device);
     this.save(() => {
       writeSafely(join(this.dir, 'profiles.json'), JSON.stringify(rest));
-      for (const name of readdirSync(this.dir)) if (name.startsWith(`${device}-`) && /-\d+\.json$/.test(name)) rmSync(join(this.dir, name));
+      for (const name of readdirSync(this.dir)) if (name.startsWith(device) && /^-\d+\.json$/.test(name.slice(device.length))) rmSync(join(this.dir, name));
     });
     return true;
   }
@@ -143,7 +181,8 @@ export class Recogniser {
   private progress(r: Recording): Recognition['recording'] {
     const blocks = this.own(), own = ownBlocks(blocks, this.last), begun = own[0]?.start ?? null, long = begun == null ? 0 : this.last - begun;
     const stage = begun == null ? 'waiting' : long < ALONE ? 'alone' : long < (ENOUGH[this.known.get(r.device)!] ?? ENOUGH_FOR_MOST) ? 'free' : 'enough';
-    return { ...this.trace(r), begun, stage, freeAt: begun == null ? null : begun + ALONE, heating: own.some((b) => b.end == null), doubt: profileOf(blocks, this.phases, this.last)?.mixed ?? false };
+    const seen = this.known.get(r.device) === 'other' && r.from != null ? this.measuring.result(r.from) : null, watts = begun == null ? seen?.watts : r.watts;
+    return { ...this.trace(r), ...(watts != null && { watts }), begun, stage, freeAt: begun == null ? null : begun + ALONE, heating: own.some((b) => b.end == null), doubt: profileOf(blocks, this.phases, this.last)?.mixed ?? false, measuring: this.known.get(r.device) === 'other' ? { ready: this.measuring.ready, seen: seen && { watts: seen.watts, off: seen.to != null } } : null };
   }
 
   status(device: string): Omit<Recognition, 'guess'> {
