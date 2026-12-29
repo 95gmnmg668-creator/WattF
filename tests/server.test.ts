@@ -157,7 +157,9 @@ describe('demo', () => {
     expect(target(agreed)).toBe(19.5);
     expect(during(warm!.start)).toBe(20);
     expect(during(rest!.start)).toBe(19);
-    // changing your mind puts everything back
+    // changing your mind puts everything back, also the question. Only a no to the question itself keeps it away
+    expect((await say(tip.id, false)).heating).toMatchObject({ id: tip.id, answer: null });
+    expect(during(warm!.start)).toBe(19.5);
     expect((await say(tip.id, false)).heating).toBeNull();
     expect(during(warm!.start)).toBe(19.5);
 

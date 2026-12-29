@@ -145,7 +145,7 @@ Ook de tip om de boiler later op te warmen kun je zo laten uitvoeren. Tik op *Ja
 
 Scheelt het naar schatting minstens € 0,10 om de verwarming in goedkope uren een halve graad warmer te zetten en in dure uren een halve graad koeler, dan vraagt WattF dat op Nu. Na een tik op **Ja, doe maar** doet WattF het in precies die uren. Zonder ja gebeurt er niets, en WattF vraagt het elke keer opnieuw.
 
-- Na elke periode gaat de thermostaat terug naar wat hij was toen je ja zei. Op Nu staat dan een klein regeltje met de tijden. Een tik daarop opent de verwarming, waar je het met **Zeg af** stopt, ook als het al bezig is.
+- Na elke periode gaat de thermostaat terug naar wat hij was toen je ja zei. Op Nu staat dan een klein regeltje met de tijden. Een tik daarop opent de verwarming, waar je het met **Zeg af** stopt, ook als het al bezig is. De vraag komt dan gewoon terug op Nu. Alleen na **Nee** vraagt WattF het pas weer als die uren voorbij zijn.
 - Draait iemand zelf aan de thermostaat, of verandert een schema in Daikin hem, dan blijft dat staan en stopt WattF ermee. WattF kijkt daarvoor vlak voor elke opdracht wat Daikin meldt, en tussendoor bij het gewone lezen. Een wijziging die nog niet bij Daikin is aangekomen, ziet het niet.
 - Stond WattF uit of was er geen internet, dan begint het alsnog zolang er nog een half uur van de periode over is. Was de verwarming al verschoven, dan zet WattF hem terug zodra het weer kan. Tot die tijd blijft hij een halve graad anders staan.
 - Zet je **Daikin bedienen** uit terwijl de verwarming verschoven is, dan stuurt WattF niets meer, ook niet om hem terug te zetten. Dat staat dan op het scherm.

@@ -209,6 +209,9 @@ test('asks before the heating changes, and takes no for an answer', async ({ pag
   await expect(page.locator('.detail').getByRole('button', { name: 'Zeg af' })).toHaveCount(0);
   await go(page, 'Nu');
   await expect(page.getByRole('list', { name: 'Gepland' })).toHaveCount(0);
+  await find(/^Mag het van \d\d:00 tot \d\d:00 een halve graad warmer\?$/);
+  await page.getByRole('button', { name: 'Nee', exact: true }).click();
+  await expect(heading).not.toContainText('halve graad');
 });
 
 test('answers a typed question, and asks before the heating changes', async ({ page }) => {

@@ -347,8 +347,8 @@ export class Engine {
   answerHeating(id: string, yes: boolean): boolean {
     const { heater } = this, tip = this.state().heating, now = this.now(), shift = heater?.current;
     if (heater && !yes && shift?.id === id) {
-      // whoever stops it, or has read what went wrong, is not asked the same again today
-      heater.decline(Math.max(endOf(shift), nextLocalHour(now, 7)));
+      // whoever calls it off may still change their mind, so then the question comes back. Whoever read what went wrong is not asked the same again today
+      if (shift.state === 'ended') heater.decline(Math.max(endOf(shift), nextLocalHour(now, 7)));
       heater.cancel(id);
       void heater.tick();
       return true;
@@ -360,6 +360,7 @@ export class Engine {
       heater.decline(Math.max(endOf(tip), nextLocalHour(now, 7)));
       return true;
     }
+    if (!yes && tip.answer) { this.answer = null; return true; }
     this.answer = { tip: { ...tip, answer: yes ? 'yes' : null }, yes, from: now, until: yes ? endOf(tip) : Math.max(endOf(tip), nextLocalHour(now, 7)) };
     return true;
   }

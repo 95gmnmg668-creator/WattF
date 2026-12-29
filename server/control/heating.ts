@@ -26,8 +26,8 @@ const file = z.object({
     held: z.number(), sent: z.object({ to: z.number(), at: z.number() }).optional(), tried: z.number().optional(), did: z.array(z.number()),
     state: z.enum(['agreed', 'ending', 'ended']), outcome: z.enum(['done', 'stopped', 'missed']).optional(), reason: z.string().optional(), ended: z.number().optional(), stuck: z.boolean().optional()
   }).nullable(),
-  /** Someone said no: no question before this moment. */
-  quiet: z.number()
+  /** Someone said no: no question before this moment. Older versions also kept quiet after a yes that was called off, in `quiet`. */
+  declined: z.number().default(0)
 });
 
 interface Options {
@@ -48,7 +48,7 @@ interface Options {
  */
 export class HeatingRunner {
   private options: Options;
-  private state: z.infer<typeof file> = { shift: null, quiet: 0 };
+  private state: z.infer<typeof file> = { shift: null, declined: 0 };
   private going: Promise<void> | null = null;
   private again: { at: number; wait: number; /** The temperature that did not work out. */ to?: number } = { at: 0, wait: RETRY };
   /** Daikin reported something else than expected, so look now. */
@@ -61,7 +61,7 @@ export class HeatingRunner {
   }
 
   get current(): HeatingShift | null { return this.state.shift; }
-  get quiet() { return this.state.quiet; }
+  get quiet() { return this.state.declined; }
 
   /** false while an earlier one still has to finish. */
   plan({ id, target, warm, rest, usual, cost, gain, price }: Omit<HeatingTip, 'answer' | 'asks'>): boolean {
@@ -74,7 +74,7 @@ export class HeatingRunner {
     return true;
   }
 
-  decline(until: number) { this.write({ ...this.state, quiet: until }); }
+  decline(until: number) { this.write({ ...this.state, declined: until }); }
 
   /** Someone changed their mind, or has read how it went. What WattF changed goes back first. */
   cancel(id: string) {

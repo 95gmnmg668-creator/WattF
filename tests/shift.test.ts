@@ -255,18 +255,27 @@ it('goes from the question on the screen to the thermostat, and only with a yes'
     const { heating } = await put('settings', { operateDaikin: true });
     expect(heating).toMatchObject({ asks: true, answer: null, target: 20 });
     expect((await put('heating', { id: 'oud', yes: true })).shift).toBeNull();
+    // calling it off is not a no: the question is there again
+    await put('heating', { id: heating!.id, yes: true });
+    expect(await put('heating', { id: heating!.id, yes: false })).toMatchObject({ heating: { id: heating!.id, asks: true, answer: null }, shift: null });
     expect(await put('heating', { id: heating!.id, yes: true })).toMatchObject({ heating: { id: heating!.id, answer: 'yes' }, shift: { state: 'agreed' } });
     expect(daikin.writes).toEqual([]);
     clock = (heating!.warm ?? heating!.rest)!.start;
     await engine.heater!.tick();
     expect(daikin.writes.map((w) => w.body.value)).toEqual([heating!.warm ? 20.5 : 19.5]);
-    // changing your mind halfway: it goes back, and the same is not asked again
+    // changing your mind halfway: it goes back first, and only then there can be a new question
     expect(await put('heating', { id: heating!.id, yes: false })).toMatchObject({ heating: null });
     await engine.heater!.tick();
     await engine.climate.get('heating')!.settled;
     await engine.heater!.tick();
     expect(daikin.home).toBe(20);
-    expect(engine.state()).toMatchObject({ heating: null, shift: null });
+    await engine.hub.poll(true);
+    const again = engine.state().heating!;
+    expect(engine.state().shift).toBeNull();
+    expect(again).toMatchObject({ asks: true, answer: null, target: 20 });
+    // a no does keep it away
+    expect(await put('heating', { id: again.id, yes: false })).toMatchObject({ heating: null, shift: null });
+    expect(engine.state().heating).toBeNull();
   } finally {
     server.closeAllConnections();
     server.close();
