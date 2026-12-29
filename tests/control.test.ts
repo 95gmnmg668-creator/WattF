@@ -359,6 +359,10 @@ describe('the start button on the screen', () => {
     expect(m).toMatchObject({ state: 'DelayedStart', delay: 6 * 3600 });
     expect((await (await button(() => ({ at: at(13), gain: 0.3 }))).look()).tonight).toBeNull();
   });
+  it('proposes the program that belongs to the moment someone agrees to', async () => {
+    const { b } = await button(undefined, 13), named = async (hour?: number) => { const seen = await b.look(hour == null ? null : at(hour)); return seen.obstacle == null && seen.programs.find((p) => p.id === seen.suggested)!.name; };
+    expect([await named(), await named(20), await named(26)]).toEqual(['Auto', 'Auto', 'Eco']);
+  });
   it('asks Bosch about each program only once, and does without one that fails', async () => {
     const { m, look } = await button();
     m.broken = 'Kurz60';

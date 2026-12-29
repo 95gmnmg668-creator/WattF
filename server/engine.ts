@@ -590,7 +590,9 @@ export class Engine {
         return heat ? [{ id: 'boiler', name: d.name.toLowerCase(), ...heat, ready: true }] : [];
       }
       const run = runs.get(d.id) ?? RUNS[d.kind];
-      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, awake: d.kind === 'dryer', ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
+      // WattF starts Eco at night and Auto by day, and those have to be done in time as well
+      const hours = run && this.starts.has(d.id) ? Math.max(run.hours, settings.dishwasherNight ? 4 : 2.5) : run?.hours;
+      return run && d.report.activity !== 'running' ? [{ id: d.kind === 'dishwasher' ? 'dishwasher' : d.id, name: d.name.toLowerCase(), ...run, hours: hours!, awake: d.kind === 'dryer', ready: d.availability === 'live' && d.report.activity === 'on' && d.report.door !== 'open' }] : [];
     });
 
     const current = slotAt(prices, now), powers = devices.filter((d) => d.kind !== 'grid' && d.kind !== 'solar').map((d) => (d.availability === 'live' || d.recognise?.guess ? d.report.power?.value ?? 0 : 0));

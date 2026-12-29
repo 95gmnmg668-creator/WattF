@@ -54,6 +54,8 @@ Daarna start WattF gewoon door en staat de vaatwasser bij Apparaten. De volgende
 
 *Extra droog* gaat altijd mee. Heeft een programma dat niet, dan zegt WattF dat en start het zonder. Andere opties die op de vaatwasser aanstaan blijven aan als het programma ze heeft. De vaatwasser vertelt alleen hoe lang zijn eigen gekozen programma duurt, bij de andere rekent WattF met een schatting.
 
+**Vanaf een tip.** Staat op Nu dat je de vaatwasser beter later aanzet, dan plant een tik op *Ja, doe maar* de start op dat moment, Auto overdag en Eco tussen 23:00 en 07:00. Hij moet aan staan, met *Start op afstand* aan en de deur dicht. Staat er op de vaatwasser een ander programma, of zit er volgens WattF nog schone vaat in, dan vraagt WattF het eerst nog een keer. Met *Toch niet* zeg je de start af. Heb je zon over, dan start *Start de vaatwasser* hem meteen.
+
 Kan hij niet starten, dan staat er wat je moet doen. WattF start hem nooit uit zichzelf, en het kan alleen op een toestel dat de code heeft gehad. Koppelde je de vaatwasser al voordat deze knop er was, dan heeft WattF alleen het recht om te kijken. Doe stap 2 tot en met 5 dan één keer opnieuw. Wil je de knop weg, doe de stappen opnieuw en druk bij stap 4 op Enter.
 
 **Stoppen.** Op dezelfde plek kun je een programma stoppen dat loopt (*Stop programma*), of een start afzeggen die nog wacht (*Zeg start af*). WattF vraagt altijd eerst om een bevestiging. Begint de vaatwasser binnen twee minuten, dan kun je de start niet meer afzeggen. Wacht dan tot hij loopt en stop hem. Bij het stoppen pompt de vaatwasser eerst het water weg, volgens een [handleiding van een ander model](https://media3.bosch-home.com/Documents/9001641455_A.pdf) duurt dat ongeveer een minuut. De vaat is dan niet schoon en WattF meldt ook niet dat hij klaar is. Voor een nieuwe start moet je misschien opnieuw op *Start op afstand* drukken en vaatwasmiddel bijvullen. Kun je starten vanaf het scherm, dan kun je ook stoppen: het is hetzelfde recht, dus opnieuw koppelen hoeft niet.
@@ -125,6 +127,8 @@ Een airco is zo met een echt apparaat bediend. De rest is alleen met een nageboo
 ### De boiler extra verwarmen
 
 Bij Apparaten, Boiler staat **Extra verwarmen**. Kies nu of een uur in de komende dag. 's Avonds kan WattF er ook zelf om vragen, voor de nacht erna. Dat doet het alleen als het naar schatting minstens € 0,10 scheelt. Zonder ja gebeurt er niets.
+
+Ook de tip om de boiler later op te warmen kun je zo laten uitvoeren. Tik op *Ja, doe maar* en WattF verwarmt het water op dat uur extra. Dat houdt de boiler niet tegen: is het water eerder te koud, dan begint hij vanzelf eerder. Heb je zon over, dan begint *Verwarm de boiler* meteen. De knoppen staan er alleen als het naar schatting geen extra geld kost.
 
 - WattF zet de boiler dan een tijdje op 55 °C, wacht tot het water warm is en zet hem terug op wat hij was. Het gebruikt niet de stand Krachtig van Daikin, want die verwarmt met het elektrische element.
 - Is het buiten kouder dan 5 °C, dan stopt WattF bij 50 °C. Daarboven kan bij kou het element gaan helpen. Die 5 graden zijn een keuze, Daikin noemt geen getal.
