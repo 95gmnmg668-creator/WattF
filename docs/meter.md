@@ -237,7 +237,7 @@ Op Nu komt alleen een melding als het verschil duidelijk is: minstens 20% en €
 - Daikin meet niet alles. Het elektrische element schat het, volgens [gebruikers](https://community.openenergymonitor.org/t/daikin-altherma-electricity-used-and-heat-values-accuracy/27242), uit de tijd dat het aanstaat.
 - Onder 50 kWh in een maand vergelijkt WattF niet, want dan zegt het verschil te weinig.
 
-De vergelijking is alleen met nagebootste gegevens getest.
+De vergelijking werkt met een echte warmtepomp van Daikin.
 
 ## Gisteren
 

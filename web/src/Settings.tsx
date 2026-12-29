@@ -130,8 +130,7 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
         </Row>
       )}
 </> },
-    // an example day has nothing to keep in order
-    ...(demo?.day ? [] : [{ id: 'wattf', name: 'WattF zelf', now: state.version?.next ? 'Nieuwe versie' : 'Versie en toestellen', rows: <>
+    { id: 'wattf', name: 'WattF zelf', now: state.version?.next ? 'Nieuwe versie' : 'Versie en toestellen', rows: <>
       {state.background && (
         <Row name="Blijven lezen" also="meten achtergrond" note={`Ook als er geen scherm openstaat. Alleen kijken: de meter en wat via Daikin gekoppeld is.${s.keepReading ? ` ${missed(state.background.missed)}` : ''}`}>
           <Choice name="Blijven lezen" value={s.keepReading} pick={(keepReading) => change({ keepReading })} options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} />
@@ -144,7 +143,8 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       )}
       <UpkeepRows state={state} refresh={refresh} read={() => setReading(true)} />
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
-</> }])
+      <p className="origins">Prijzen: <Out to="https://energy-charts.info">Energy-Charts</Out>, Bundesnetzagentur | SMARD.de. Weer: <Out to="https://open-meteo.com">Open-Meteo</Out>. Beide <Out to="https://creativecommons.org/licenses/by/4.0/deed.nl">CC BY 4.0</Out>, door WattF bewerkt.</p>
+</> }
   ];
   const at = groups.find((g) => g.id === group) ?? groups[0]!, sought = plain(seek ?? '');
   // an iPhone only shows its keyboard when the field gets the focus within the tap itself
@@ -177,6 +177,8 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
     </div>
   );
 }
+
+const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 
 /** Holes are told as they are, a sleeping computer is the usual reason. */
 function missed(minutes: number): string {

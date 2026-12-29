@@ -18,8 +18,8 @@ Je hebt je iPhone nodig, op je eigen wifi, met WattF open in Safari. WattF moet 
 
 **In Opdrachten**
 
-3. Maak een nieuwe opdracht en voeg **Zoek Agenda-activiteiten** toe. Voeg twee filters toe: *Agenda* is jullie familieagenda, en *Begindatum* is in de komende 7 dagen. Laat de limiet uit.
-4. Voeg **Haal inhoud van URL op** toe en plak het adres. Klap de taak open, kies de methode **POST** en als hoofdtekst **JSON**.
+3. Maak een nieuwe opdracht en voeg **Zoek Agenda-activiteiten** toe. Voeg twee filters toe: *Agenda* is jullie familieagenda, en *Begindatum* **ligt in de volgende** 7 **dagen**. Zet *Limiet* uit.
+4. Voeg **Haal inhoud van URL op** toe en plak het hele adres, met `/api/agenda/` en de sleutel erachter. Klap de taak open, kies de methode **POST** en als hoofdtekst **JSON**.
 5. Voeg twee tekstvelden toe, met kleine letters:
 
    | Naam | Waarde |
@@ -27,8 +27,8 @@ Je hebt je iPhone nodig, op je eigen wifi, met WattF open in Safari. WattF moet 
    | `tijden` | De gevonden agenda-activiteiten. Tik erop, kies *Begindatum*, dan de notatie *ISO 8601* en zet de tijd erbij aan |
    | `titels` | De gevonden agenda-activiteiten. Tik erop en kies *Titel* |
 
-6. Start de opdracht één keer. Sta toegang toe tot je agenda en je lokale netwerk, en kies **Sta altijd toe** als dat erbij staat. Onderaan staat hoeveel afspraken WattF kreeg, of wat er mis is.
-7. Laat hem elke dag lopen, op een tijd dat je thuis bent. Tot en met iOS 26 maak je onder **Automatisering** een *Tijdstip* en kies je **Voer direct uit**. In iOS 27 voeg je het tijdstip bovenaan de opdracht zelf toe.
+6. Start de opdracht één keer. Sta toegang toe tot je agenda en je lokale netwerk, en kies **Sta altijd toe**. Onderaan staat hoeveel afspraken WattF kreeg, of wat er mis is.
+7. Laat hem elke dag lopen, op een tijd dat je thuis bent. Tot en met iOS 26 maak je onder **Automatisering** een *Tijdstip* en kies je **Voer direct uit**. In iOS 27 open je de opdracht die je net maakte en voeg je daar **Automatisering**, *Tijdstip* toe. Typ het niet in het zoekveld van het overzicht, want dan maakt Opdrachten een nieuwe opdracht.
 
 De namen in Opdrachten kunnen per iOS-versie iets anders zijn.
 
@@ -39,6 +39,8 @@ De namen in Opdrachten kunnen per iOS-versie iets anders zijn.
 | De tijden staan niet in ISO 8601 | Zet bij `tijden` de notatie op ISO 8601, met de tijd erbij |
 | Het aantal tijden en titels verschilt | Kijk of er een afspraak zonder titel in je agenda staat. WattF gebruikt dan niets, want een verkeerde titel bij een tijd is erger dan geen |
 | De velden horen er allebei in te staan | Kijk of ze precies `tijden` en `titels` heten |
+| Bestaat niet | Het adres is niet compleet. Koppel opnieuw en plak het hele adres |
+| 0 afspraken | Kijk of bij het filter *ligt in de volgende*, 7 en *dagen* staat, en of je de goede agenda koos |
 | Te veel afspraken | Kijk of het filter op 7 dagen staat |
 | Dit adres werkt niet meer | Koppel opnieuw en plak het nieuwe adres |
 
@@ -63,9 +65,10 @@ In het adres zit een sleutel. Daarmee kan iemand op je wifi alleen een nieuwe li
 
 ## Nog niet geprobeerd
 
-Alles is getest met verzonnen afspraken die een computer stuurde, niet met een echte iPhone. Dit moet nog blijken:
+Met een echte iPhone is één proefafspraak aangekomen. De rest is getest met verzonnen afspraken die een computer stuurde. Dit moet nog blijken:
 
-- of Opdrachten elke afspraak op een eigen regel zet, waar WattF van uitgaat;
+- of de opdracht elke dag vanzelf loopt op het gekozen tijdstip;
+- of Opdrachten bij meer afspraken elke afspraak op een eigen regel zet, waar WattF van uitgaat;
 - of de agenda gelezen wordt terwijl de iPhone vergrendeld is. Een automatisering op tijdstip loopt [volgens een handleiding](https://calpaper.app/guides/shortcuts-automation-not-running/) ook dan, maar die gaat niet over agenda's;
 - hoe vaak de iPhone om toestemming vraagt.
 
