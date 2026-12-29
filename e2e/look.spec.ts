@@ -44,3 +44,13 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     expect(await behind()).toBe('rgb(255, 255, 255)');
   });
 }
+
+test('the settings name where the prices and the weather come from, with their licence', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Instellingen' }).click();
+  const origins = page.locator('.origins');
+  await origins.scrollIntoViewIfNeeded();
+  await expect(origins).toContainText('SMARD.de');
+  await expect(origins.getByRole('link', { name: 'Open-Meteo' })).toHaveAttribute('href', 'https://open-meteo.com');
+  await expect(origins.getByRole('link', { name: 'CC BY 4.0' })).toBeVisible();
+});
