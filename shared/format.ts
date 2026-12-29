@@ -48,6 +48,11 @@ const month = new Intl.DateTimeFormat('nl-NL', { timeZone: 'UTC', month: 'long',
 /** "maart 2026" for "2026-03" */
 export const monthName = (name: string) => month.format(new Date(`${name}-01`));
 
+/** "maart" for "2026-03" */
+export const monthOnly = (name: string) => monthName(name).split(' ')[0]!;
+/** Whole euros, for an estimate. */
+export const euroRound = (n: number) => `€${Math.round(n)}`;
+
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function list(names: string[]): string {

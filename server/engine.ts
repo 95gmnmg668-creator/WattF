@@ -18,7 +18,8 @@ import { exampleBins } from './sim/bins.ts';
 import { exampleTrips } from './sim/trips.ts';
 import { endOf, planHeating, shiftAt } from '../shared/heating.ts';
 import { costOf, makePlan, slotAt, type Forecast } from '../shared/plan.ts';
-import type { Background, BoostOption, BoostState, Device, Dishes, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
+import { comparable, heatYear, monthAfter } from '../shared/heatyear.ts';
+import type { Background, BoostOption, BoostState, Device, Dishes, HeatYear, HeatingTip, Kind, LightNote, Load, Money, Plan, PriceSlot, RainStep, Recap, Saved, SourceStatus, State, Version, WeatherHour } from '../shared/types.ts';
 import { compareOf, recapOf, type Passed } from '../shared/recap.ts';
 import { answer, type Order, type Previous, type Reply } from '../shared/voice/answer.ts';
 import type { Config } from './config.ts';
@@ -43,6 +44,7 @@ import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
 import { EXAMPLES, PERFORMANCE, exampleMarket, exampleMidnight, exampleSun, exampleWeather, heating, houseAt, typicalUse, type HouseState } from './sim/house.ts';
+import { exampleHeatYear } from './sim/heatyear.ts';
 import { imaginedYesterday } from './sim/yesterday.ts';
 import type { PriceResult } from './sources/prices.ts';
 import { findPlace } from './towns.ts';
@@ -70,7 +72,7 @@ const LOOK_BACK = 3;
 const PATIENCE = 8000;
 
 type Source = 'prices' | 'weather' | 'rain';
-export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: Place): Promise<WeatherHour[]>; /** The hours with thunder. */ thunder?(place: Place): Promise<number[]>; /** Rain per five minutes. */ rain?(place: Place, now: number): Promise<RainStep[]> }
+export interface Sources { market(from: number, to: number): Promise<PriceResult>; weather(place: Place): Promise<WeatherHour[]>; /** The hours with thunder. */ thunder?(place: Place): Promise<number[]>; /** Rain per five minutes. */ rain?(place: Place, now: number): Promise<RainStep[]>; /** Average temperature of each day in a past month. */ month?(place: Place, month: string): Promise<number[]> }
 
 export class Engine {
   readonly demo: { day: string | null; hour: number | null } | null;
@@ -119,6 +121,8 @@ export class Engine {
   usage: Usage | null = null;
   /** What Daikin told about each month. Only with readings of your own. */
   months: Months | null = null;
+  /** Outside temperatures of the two months that are compared. */
+  private seasons: { key: string; tried: number; days: number[]; daysBefore: number[] } | null = null;
   private lookedBack: { key: string; recap: Omit<Recap, 'compared'> | null; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined } | null = null;
   /** Heats the water once at a moment that someone chose. Not in the imagined household. */
   boost: BoostRunner | null = null;
@@ -223,8 +227,34 @@ export class Engine {
         const rain = await this.sources.rain!(this.place, now);
         if (town === this.weatherFrom) this.rain = rain;
         return 'Buienradar.nl';
-      })
+      }),
+      this.lookUpMonths(now)
     ]);
+  }
+
+  /** The heating whose months WattF keeps, and the last month that can be compared. */
+  private compared(now: number) {
+    const id = this.config.devices.find((d) => d.kind === 'heatpump')?.id, used = (id && this.months?.heating(id)) || {}, month = comparable(used, localDate(now));
+    return month && { month, used, key: `${month} ${this.place.lat} ${this.place.lon}` };
+  }
+
+  /** The weather of both months, which does not change any more once it is there. */
+  private async lookUpMonths(now: number) {
+    const wanted = this.sources.month && this.compared(now), had = this.seasons;
+    if (!wanted || (had?.key === wanted.key && (had.days.length || now - had.tried < HOUR))) return;
+    const season = this.seasons = { key: wanted.key, tried: now, days: [] as number[], daysBefore: [] as number[] }, { place } = this;
+    try {
+      const [days, daysBefore] = await Promise.all([this.sources.month!(place, wanted.month), this.sources.month!(place, monthAfter(wanted.month, -12))]);
+      Object.assign(season, { days, daysBefore });
+    } catch (e) { console.warn(`Weer van vorig jaar: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
+  private heatYear(now: number, devices: Device[]): HeatYear | null {
+    if (this.demo) return exampleHeatYear(now);
+    const wanted = this.compared(now), season = this.seasons;
+    if (!wanted || !season?.days.length || season.key !== wanted.key || !devices.some((d) => d.kind === 'heatpump' && d.availability === 'live')) return null;
+    const settings = this.settings.current, paid = findContract(settings.contract) ? this.market.filter((s) => s.known && s.end <= now).map((s) => applyContract(s, settings).buy) : [settings.fixedBuy];
+    return heatYear({ month: wanted.month, used: wanted.used, days: season.days, daysBefore: season.daysBefore, price: paid.length ? paid.reduce((a, b) => a + b, 0) / paid.length : null, today: localDate(now) });
   }
 
   private async update(id: Source, now: number, work: () => Promise<string>) {
@@ -523,7 +553,7 @@ export class Engine {
       remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
       jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say
-      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, boost, finish: this.finish?.done ?? null, devices,
+      plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, heatYear: this.heatYear(now, devices), boost, finish: this.finish?.done ?? null, devices,
       net: net == null ? null : net * 1000,
       use: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000),
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),

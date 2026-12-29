@@ -227,6 +227,18 @@ npm run logboek
 
 Voor 30 dagen typ je `npm run logboek -- 30`. WattF verstuurt het logboek nooit zelf. Aan de tijden in de map `logboek` is wel te zien wanneer iemand iets bediende.
 
+## Verwarming vergeleken met een jaar eerder
+
+Meldt je warmtepomp zijn verbruik per maand, dan zet WattF bij Apparaten, **Verwarming**, de laatste hele maand naast dezelfde maand een jaar eerder. Een koude maand kost meer, dus het verbruik van toen is omgerekend naar het weer van nu. Dat gaat met graaddagen: hoeveel graden het buiten elke dag onder de 16 °C bleef. De buitentemperaturen van beide maanden komen van [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api).
+
+Op Nu komt alleen een melding als het verschil duidelijk is: minstens 20% en € 5 meer, in de vorige maand. Een tik op **Oké** haalt hem weg tot de volgende maand. Onder de 10% heet het ongeveer evenveel. Het bedrag is geschat met de gemiddelde prijs van de laatste twee weken.
+
+- **Meer verbruik is geen bewijs van een storing.** Een warmere kamer, meer thuis zijn, veel wind of minder zon tellen ook mee.
+- Daikin meet niet alles. Het elektrische element schat het, volgens [gebruikers](https://community.openenergymonitor.org/t/daikin-altherma-electricity-used-and-heat-values-accuracy/27242), uit de tijd dat het aanstaat.
+- Onder 50 kWh in een maand vergelijkt WattF niet, want dan zegt het verschil te weinig.
+
+De vergelijking is alleen met nagebootste gegevens getest.
+
 ## Gisteren
 
 Op het scherm Nu staat wat je stroom gisteren kostte. Tik erop voor een terugblik: wat het meeste kostte, wat lang aanstond en soms een tip voor vandaag.
