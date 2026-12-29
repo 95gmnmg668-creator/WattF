@@ -44,6 +44,10 @@ const long = new Intl.DateTimeFormat('nl-NL', { timeZone: ZONE, weekday: 'long',
 /** "zaterdag 2 januari" */
 export const dateLong = (ms: number) => long.format(ms);
 
+const month = new Intl.DateTimeFormat('nl-NL', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+/** "maart 2026" for "2026-03" */
+export const monthName = (name: string) => month.format(new Date(`${name}-01`));
+
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function list(names: string[]): string {

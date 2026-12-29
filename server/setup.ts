@@ -21,6 +21,7 @@ import { FinishWatch } from './finish.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
 import { Logbook } from './logbook.ts';
+import { Months } from './months.ts';
 import { Readings } from './readings.ts';
 import { Recogniser } from './recogniser.ts';
 import { Savings } from './savings.ts';
@@ -87,6 +88,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   }
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
   if (!demo) engine.usage = new Usage(dir);
+  if (!demo) engine.months = new Months(dir);
   if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) engine.bins = new BinBox(dir);
   if (!demo) engine.tasks = new TaskBox(dir);
