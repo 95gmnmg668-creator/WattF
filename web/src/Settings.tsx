@@ -128,9 +128,12 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       )}
       <UpkeepRows state={state} refresh={refresh} read={() => setReading(true)} />
       {!demo?.day && state.sources.map((x) => <Row key={x.id} name={x.name} note={x.ok ? x.detail : `Ophalen lukt niet: ${x.detail}`}><span>{x.at ? `Bijgewerkt om ${clock(x.at)}` : 'Niet beschikbaar'}</span></Row>)}
+      <p className="origins">Prijzen: <Out to="https://energy-charts.info">Energy-Charts</Out>, Bundesnetzagentur | SMARD.de. Weer: <Out to="https://open-meteo.com">Open-Meteo</Out>. Beide <Out to="https://creativecommons.org/licenses/by/4.0/deed.nl">CC BY 4.0</Out>, door WattF bewerkt.</p>
     </div>
   );
 }
+
+const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 
 /** Holes are told as they are, a sleeping computer is the usual reason. */
 function missed(minutes: number): string {
