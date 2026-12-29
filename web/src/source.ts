@@ -36,9 +36,9 @@ export async function ask(text: string, previous: Previous): Promise<Reply> {
   return res.json() as Promise<Reply>;
 }
 
-/** What the dishwasher would start, or why it cannot. A string says what went wrong. */
-export async function look(device: string): Promise<StartLook | string> {
-  const res = await fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device }), signal: AbortSignal.timeout(50_000) }).catch(() => null);
+/** What the dishwasher would start, now or at `at`, or why it cannot. A string says what went wrong. */
+export async function look(device: string, at: number | null = null): Promise<StartLook | string> {
+  const res = await fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device, at }), signal: AbortSignal.timeout(50_000) }).catch(() => null);
   return !res ? 'WattF antwoordt niet.' : res.ok ? res.json() as Promise<StartLook> : reason(res);
 }
 

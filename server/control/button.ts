@@ -53,8 +53,8 @@ export class StartButton {
 
   constructor(options: StartButton['options']) { this.options = options; }
 
-  /** Asks the machine whether it can start and what. Changes nothing. */
-  async look(): Promise<StartLook> {
+  /** Asks the machine whether it can start and what, now or at `at`. Changes nothing. */
+  async look(at?: number | null): Promise<StartLook> {
     const { machine } = this.options;
     try {
       const obstacle = await machine.obstacle();
@@ -70,7 +70,7 @@ export class StartButton {
       const order = (key: string) => (isAuto(key) ? 0 : isEco(key) ? 1 : 2);
       const all = offers.sort((a, b) => order(a.key) - order(b.key)).map((o) => ({ key: o.key, program: this.show(o, onMachine) }));
       const eco = all.find((p) => isEco(p.key))?.program, auto = all.find((p) => isAuto(p.key))?.program;
-      const suggested = (isNight(this.now()) ? eco : auto) ?? all.find((p) => p.key === onMachine?.key)?.program ?? all[0]!.program;
+      const suggested = (isNight(at ?? this.now()) ? eco : auto) ?? all.find((p) => p.key === onMachine?.key)?.program ?? all[0]!.program;
       // whatever else is set on the machine is not part of the promise of the round button
       const plain = offers.find((o) => isAuto(o.key) && o.possible.some(isDry));
       return {

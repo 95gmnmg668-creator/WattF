@@ -30,7 +30,7 @@ const codeBody = z.object({ code: z.string().max(20) }).strict();
 const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget', 'seen']) }).strict();
 const name = z.string().trim().min(1).max(LONGEST);
 const applianceBody = z.union([z.object({ add: name }).strict(), z.object({ device: z.string().max(100), name }).strict(), z.object({ remove: z.string().max(100) }).strict()]);
-const lookBody = z.object({ device: z.string().max(100) }).strict();
+const lookBody = z.object({ device: z.string().max(100), at: z.number().nullish() }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const stopBody = z.object({ device: z.string().max(100), washing: z.boolean() }).strict();
 const finishBody = z.union([z.object({ at: z.number(), action: z.enum(['seen', 'emptied']) }).strict(), z.object({ action: z.literal('full') }).strict()]);
@@ -187,7 +187,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
         const button = engine.starts.get(wish.data.device);
         if (!button) return json(404, { error: 'WattF mag de vaatwasser niet bedienen' });
         try {
-          if (looking) return json(200, await button.look());
+          if (looking) return json(200, await button.look(lookBody.parse(body).at));
           if (stopping) await button.stop(stopBody.parse(body).washing);
           else {
             const { program, at } = startBody.parse(body);

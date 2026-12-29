@@ -14,6 +14,8 @@ Bovenaan staat **Nu aan**, met de kamers waar iets brandt. Tik op een naam en di
 
 Heb je in de Hue-app ook zones gemaakt die lampen anders combineren, dan staan die eronder.
 
+Branden de lampen in een kamer al zes uur of langer, dan kan dat op het scherm Nu staan. Met *Doe uit* gaan de lampen in die kamers uit, met *Laat maar aan* zie je het die dag niet meer. Lampen buiten doen niet mee.
+
 ### Alles beneden in één keer uit
 
 Kies één keer bij **Verlichting** welke kamers beneden zijn. Heb je in de Hue-app een zone die Beneden heet, dan neemt WattF die over. De keuze blijft op je Mac, in de map `data`.
