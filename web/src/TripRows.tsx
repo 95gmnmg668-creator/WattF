@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DAYS } from '../../shared/trips.ts';
+import { DAYS, hhmm, timesText } from '../../shared/trips.ts';
 import type { Trips } from '../../shared/types.ts';
 import { ring, sound } from './bell.ts';
 import { Row } from './Settings.tsx';
@@ -8,8 +8,6 @@ import { Toggle } from './Toggle.tsx';
 
 const STEPS = 'https://github.com/95gmnmg668-creator/WattF/blob/main/docs/vertrek.md';
 type Known = Trips['list'][number];
-
-const time = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** Who has to be where, on which days and how late, and whether this screen makes a sound. */
 export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips; demo: boolean; refresh: () => void }) {
@@ -21,10 +19,11 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
     if (!problem) { setTyped(''); setOpen(null); refresh(); }
   };
   const start = (which: typeof open) => { setWrong(null); setSure(false); setOpen(which); };
+  const fresh = key && !list.length;
   return (
     <>
       {!demo && (
-        <Row name="Op tijd vertrekken" also="werk file verkeer" note={(open == null && wrong) || (key ? 'WattF rekent met de drukte op de weg. TomTom ziet je route op zo’n honderd meter nauwkeurig, geen namen.' : 'WattF zegt wanneer je weg moet om op tijd te komen. Voor de drukte op de weg is een gratis sleutel van TomTom nodig.')}>
+        <Row name="Op tijd vertrekken" also="werk file verkeer" good={fresh && !wrong} note={(open == null && wrong) || (fresh ? 'Sleutel goedgekeurd. Voeg nu een vertrek toe.' : key ? 'WattF rekent met de drukte op de weg. TomTom ziet je route op zo’n honderd meter nauwkeurig, geen namen.' : 'WattF zegt wanneer je weg moet om op tijd te komen. Voor de drukte op de weg is een gratis sleutel van TomTom nodig.')}>
           <div className="link">
             {!key && <input className="name" type="text" aria-label="Sleutel van TomTom" placeholder="Sleutel" autoComplete="off" spellCheck={false} value={typed} onChange={(e) => { setTyped(e.target.value); setWrong(null); }} />}
             {!key && <button type="button" disabled={busy || !typed.trim()} onClick={() => void send({ key: typed.trim() })}>{busy ? 'Even kijken' : 'Bewaar'}</button>}
@@ -36,7 +35,7 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
       )}
       {open === 'new' && <TripForm trip={null} wrong={wrong} busy={busy} send={send} close={() => start(null)} />}
       {list.map((t) => (open === t.id ? <TripForm key={t.id} trip={t} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
-        : <Row key={t.id} also="op tijd vertrekken" name={`${t.name}, ${time(t.arrive)}`} note={`${t.days.length === 7 ? 'Elke dag' : t.days.map((d) => DAYS[d - 1]).join(', ')}. Van ${t.from} naar ${t.to}, meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
+        : <Row key={t.id} also="op tijd vertrekken" name={t.name} note={`Er zijn: ${timesText(t.times)}. Van ${t.from} naar ${t.to}, meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
       {(demo || list.length > 0) && (
         <Row name="Geluid bij vertrek" note="Alleen op dit scherm, één keer als iemand weg moet. Tik na het openen van WattF een keer op het scherm, anders houdt de browser het geluid tegen.">
           <div className="link"><button type="button" onClick={ring}>Luister</button><Toggle name="Geluid bij vertrek" on={loud} wish={null} tap={(on) => { sound.set(on); setLoud(on); }} /></div>
@@ -46,23 +45,39 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
   );
 }
 
+const LONG = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+
 function TripForm({ trip, wrong, busy, send, close }: { trip: Known | null; wrong: string | null; busy: boolean; send: (wish: Parameters<typeof saveTrip>[0]) => Promise<void>; close: () => void }) {
-  const [name, setName] = useState(trip?.name ?? ''), [from, setFrom] = useState(trip?.from ?? ''), [to, setTo] = useState(trip?.to ?? ''), [at, setAt] = useState(trip ? time(trip.arrive) : ''), [days, setDays] = useState(trip?.days ?? []), [sure, setSure] = useState(false);
-  const [hours, minutes] = at.split(':').map(Number), whole = name.trim() && from.trim().length > 1 && to.trim().length > 1 && at && days.length > 0;
+  const [name, setName] = useState(trip?.name ?? ''), [from, setFrom] = useState(trip?.from ?? ''), [to, setTo] = useState(trip?.to ?? ''), [sure, setSure] = useState(false);
+  const [times, setTimes] = useState<Record<string, string>>(Object.fromEntries(Object.entries(trip?.times ?? {}).map(([d, at]) => [d, hhmm(at)])));
+  // the first time that someone fills in counts for every day, until another day gets its own
+  const [leader, setLeader] = useState<number | null>(null), [apart, setApart] = useState(trip != null);
+  const chosen = Object.keys(times).map(Number), whole = name.trim() && from.trim().length > 1 && to.trim().length > 1 && chosen.length > 0 && chosen.every((d) => times[d]);
+  const pick = (d: number) => { const { [d]: had, ...rest } = times; setTimes(had == null ? { ...times, [d]: chosen.length ? times[leader ?? chosen[0]!] ?? times[chosen[0]!]! : '' } : rest); };
+  const set = (d: number, at: string) => {
+    if (!apart && (leader == null || leader === d)) { setLeader(d); setTimes(Object.fromEntries(chosen.map((x) => [x, at]))); } else { setApart(true); setTimes({ ...times, [d]: at }); }
+  };
   return (
-    <form className="trip" aria-label="Vertrek" onSubmit={(e) => { e.preventDefault(); void send({ save: { id: trip?.id ?? null, name: name.trim(), from: from.trim(), to: to.trim(), days, arrive: hours! * 60 + minutes! } }); }}>
+    <form className="trip" aria-label="Vertrek" onSubmit={(e) => { e.preventDefault(); void send({ save: { id: trip?.id ?? null, name: name.trim(), from: from.trim(), to: to.trim(), times: Object.fromEntries(chosen.map((d) => { const [h, m] = times[d]!.split(':').map(Number); return [d, h! * 60 + m!]; })) } }); }}>
       <label className="field small">Wie<input type="text" maxLength={14} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field">Van<input type="text" maxLength={120} autoComplete="off" placeholder="Straat, nummer en plaats" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
       <label className="field">Naar<input type="text" maxLength={120} autoComplete="off" placeholder="Straat, nummer en plaats" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-      <label className="field small">Er zijn om<input type="time" value={at} onChange={(e) => setAt(e.target.value)} /></label>
-      <div className="choice several" role="group" aria-label="Dagen">
-        {DAYS.map((d, i) => <button key={d} type="button" aria-pressed={days.includes(i + 1)} onClick={() => setDays(days.includes(i + 1) ? days.filter((x) => x !== i + 1) : [...days, i + 1])}>{d}</button>)}
-      </div>
+      <fieldset>
+        <legend>Op welke dagen?</legend>
+        <div className="week">{DAYS.map((d, i) => <button key={d} type="button" aria-label={LONG[i]} aria-pressed={i + 1 in times} onClick={() => pick(i + 1)}>{d}</button>)}</div>
+      </fieldset>
+      {chosen.length > 0 && (
+        <fieldset>
+          <legend>Hoe laat moet je er zijn?</legend>
+          <div className="times">{chosen.map((d) => <label key={d} className="field">{LONG[d - 1]}<input type="time" min="03:00" value={times[d]} onChange={(e) => set(d, e.target.value)} /></label>)}</div>
+          <p>WattF rekent uit hoe laat je dan weg moet.</p>
+        </fieldset>
+      )}
       {wrong && <p role="alert">{wrong}</p>}
       <div className="link">
-        <button type="submit" disabled={busy || !whole}>{busy ? 'Route zoeken' : 'Bewaar'}</button>
-        <button type="button" onClick={close}>Annuleer</button>
-        {trip && <button type="button" disabled={busy} onClick={() => (sure ? void send({ remove: trip.id }) : setSure(true))}>{sure ? 'Zeker weten?' : 'Wis'}</button>}
+        <button type="submit" className="main" disabled={busy || !whole}>{busy ? 'Route zoeken' : 'Bewaar'}</button>
+        <button type="button" className="plain" onClick={close}>Annuleer</button>
+        {trip && <button type="button" className="plain" disabled={busy} onClick={() => (sure ? void send({ remove: trip.id }) : setSure(true))}>{sure ? 'Zeker weten?' : 'Wis'}</button>}
       </div>
     </form>
   );
