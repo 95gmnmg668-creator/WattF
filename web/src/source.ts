@@ -81,6 +81,14 @@ export async function enterCode(): Promise<string | null> {
   return res?.ok ? ((await res.json()) as { code: string }).code : null;
 }
 
+export interface Admitted { id: string; name: string; added: number; /** null: not since WattF keeps track. */ seen: number | null; own: boolean }
+
+/** The devices that may come in, after removing one if asked. null when WattF does not answer. */
+export async function admitted(remove?: string): Promise<Admitted[] | null> {
+  const res = await fetch('/api/devices', { ...(remove && { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ remove }) }), signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  return res?.ok ? ((await res.json()) as Admitted[]) : null;
+}
+
 /** Installs the version that someone saw, made at `at`. null when it has begun, otherwise why not. */
 export async function approve(at: number): Promise<string | null> {
   const res = await fetch('/api/update', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ at }), signal: AbortSignal.timeout(30_000) }).catch(() => null);

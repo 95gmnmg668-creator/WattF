@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { lasting, versionName } from '../../shared/format.ts';
 import type { State } from '../../shared/types.ts';
 import { Row } from './Settings.tsx';
-import { approve, enterCode } from './source.ts';
+import { admitted, approve, enterCode, type Admitted } from './source.ts';
+
+const day = (at: number) => new Date(at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' });
 
 /** Keeping WattF itself in order: a new version, a copy of the readings and another device. */
 export function UpkeepRows({ state: { now, demo, version, backup, logbook }, refresh, read }: { state: State; refresh: () => void; read: () => void }) {
-  const [wrong, setWrong] = useState(''), [sent, setSent] = useState(false), [code, setCode] = useState<string | null>(null);
+  const [wrong, setWrong] = useState(''), [sent, setSent] = useState(false), [code, setCode] = useState<string | null>(null), [inside, setInside] = useState<Admitted[] | null>(null), [sure, setSure] = useState<string | null>(null), [silent, setSilent] = useState(false);
   if (demo) return null;
   const { update, next } = version ?? {}, busy = sent || update?.phase === 'busy';
   const go = async (at: number) => {
@@ -14,6 +16,13 @@ export function UpkeepRows({ state: { now, demo, version, backup, logbook }, ref
     setWrong(await approve(at) ?? '');
     refresh();
     setSent(false);
+  };
+  const open = async (remove?: string) => {
+    const list = await admitted(remove);
+    setSure(null); setSilent(!list);
+    if (list) setInside(list);
+    // the code from before no longer works, and this may have been the device itself
+    if (list && remove) { setCode(null); refresh(); }
   };
   const what = !version ? '' : busy ? 'Bijwerken is bezig. Dit duurt een paar minuten, WattF blijft zolang werken. Daarna is het scherm even weg.'
     : wrong || (update?.phase === 'failed' ? `Bijwerken is niet gelukt. ${update.problem}` : next ? `Er is een nieuwere, van ${versionName(next)}. WattF werkt alleen bij als jij erop tikt.` : version.newest ? 'Je hebt de nieuwste.' : 'Of er een nieuwere is, kon WattF nog niet nakijken.');
@@ -34,9 +43,17 @@ export function UpkeepRows({ state: { now, demo, version, backup, logbook }, ref
           <div className="link"><button type="button" onClick={read}>Bekijk</button></div>
         </Row>
       )}
-      <Row name="Nieuw toestel" note={code ? 'Vul deze code in op het andere toestel. Na een herstart is het een andere.' : 'Laat een telefoon of tablet toe die op dezelfde wifi zit.'}>
+      <Row name="Nieuw toestel" note={code ? 'Vul deze code in op het andere toestel. Na een herstart is het een andere, en ook als je een toestel afmeldt.' : 'Laat een telefoon of tablet toe die op dezelfde wifi zit.'}>
         {code ? <strong className="code">{code}</strong> : <div className="link"><button type="button" onClick={() => void enterCode().then(setCode)}>Toon code</button></div>}
       </Row>
+      <Row name="Toegelaten toestellen" note={silent ? 'WattF antwoordt nu niet.' : inside?.length === 0 ? 'Er is nog geen ander toestel toegelaten.' : 'Ben je een toestel kwijt, meld het dan hier af. Wat 90 dagen niet gebruikt is, moet vanzelf opnieuw de code invullen.'}>
+        <div className="link"><button type="button" aria-expanded={!!inside} onClick={() => (inside ? setInside(null) : void open())}>{inside ? 'Sluit' : 'Bekijk'}</button></div>
+      </Row>
+      {inside?.map((d) => (
+        <Row key={d.id} name={d.own ? `${d.name}, dit toestel` : d.name} note={`Toegelaten op ${day(d.added)}. ${d.own ? '' : d.seen == null ? 'Sinds de laatste update niet gebruikt.' : now - d.seen < 2 * 60 * 60_000 ? 'Net nog gebruikt.' : `Laatst gebruikt: ${lasting(now - d.seen)} geleden.`}`}>
+          <div className="link"><button type="button" aria-label={`Meld ${d.name} af`} onClick={() => (sure === d.id ? void open(d.id) : setSure(d.id))}>{sure === d.id ? 'Zeker weten?' : 'Meld af'}</button></div>
+        </Row>
+      ))}
     </>
   );
 }
