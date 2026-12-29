@@ -204,6 +204,7 @@ Alles staat in `data/meter` op je Mac:
 | Water, kamers en buiten, met de ingestelde temperatuur | Elk kwartier | 13 maanden |
 | Stroomverbruik per kwartier, voor je kosten | Elk kwartier | Blijft staan |
 | Hoe lang lampen en tv aan waren, en wanneer vaatwasser, was, droger, oven en Daikin stroom gebruikten | Elke minuut bijgewerkt | 35 dagen |
+| Verbruik per maand van verwarming, boiler en airco's, als Daikin dat meldt, met de maanden van vorig jaar erbij | Elk kwartier bijgewerkt | Blijft staan |
 | [Logboek](#logboek): fouten, verbroken verbindingen en of een opdracht lukte | Als er iets gebeurt | 90 dagen |
 | Tijd en titel van je afspraken, als je je [agenda](agenda.md) koppelt | Als je iPhone ze stuurt | Tot de afspraak begint |
 

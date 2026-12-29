@@ -101,7 +101,11 @@ export interface Report {
   scenes?: LampScene[];
   /** What it used yesterday in kWh, per two hours from midnight, as its maker tells. null for hours that are not known. */
   yesterday?: (number | null)[];
+  /** What it used per month in kWh, as its maker tells: January to December of last year and then of this year. */
+  months?: Partial<Record<Use, (number | null)[]>>;
 }
+
+export type Use = 'heating' | 'cooling';
 
 export interface Device {
   id: string;
@@ -120,6 +124,8 @@ export interface Device {
   control?: { last: Command | null; /** Lately gone wrong, for each lamp or group of lamps. */ failed?: Command[]; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
+  /** Only for a device whose maker may tell its use per month: the first month that WattF keeps, such as "2026-03". null when there is none. */
+  monthsSince?: string | null;
 }
 
 export interface Recognition {

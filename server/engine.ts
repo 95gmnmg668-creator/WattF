@@ -38,6 +38,7 @@ import type { CalendarBox } from './calendar.ts';
 import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
 import type { Logbook } from './logbook.ts';
+import type { Months } from './months.ts';
 import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
@@ -116,6 +117,8 @@ export class Engine {
   recogniser: Recogniser | null = null;
   /** What each device did, for looking back. Not in the imagined household. */
   usage: Usage | null = null;
+  /** What Daikin told about each month. Only with readings of your own. */
+  months: Months | null = null;
   private lookedBack: { key: string; recap: Omit<Recap, 'compared'> | null; yesterday: Passed[]; price: (at: number) => PriceSlot | undefined } | null = null;
   /** Heats the water once at a moment that someone chose. Not in the imagined household. */
   boost: BoostRunner | null = null;
@@ -163,6 +166,7 @@ export class Engine {
     this.config = config;
     this.hub = hub;
     hub.onRead((d) => { this.usage?.add(d, d.kind === 'dishwasher' ? config.devices.find((c) => c.id === d.id)?.run ?? RUNS.dishwasher : undefined); });
+    hub.onRead((d) => { this.months?.add(d); });
     if (this.history) hub.onRead((d) => { if (d.report.quarters) this.history!.shine(d.report.quarters); if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
   }
 
@@ -182,7 +186,7 @@ export class Engine {
 
   private saveHistory() {
     // a full disk must not stop the screen
-    try { this.history?.save(); this.usage?.save(this.clock()); } catch (e) { complain('Metingen bewaren lukt niet', e); }
+    try { this.history?.save(); this.usage?.save(this.clock()); this.months?.save(); } catch (e) { complain('Metingen bewaren lukt niet', e); }
   }
 
   /** The town in the settings, or else the middle of the country. */
@@ -569,7 +573,8 @@ export class Engine {
   }
 
   private devices(now: number): Device[] {
-    const devices = this.hub.devices().map((d) => (d.report.quarters ? { ...d, report: { ...d.report, quarters: undefined } } : d));
+    // these stay on this computer, a screen has no use for them
+    const devices = this.hub.devices().map((d) => (d.report.quarters || d.report.months ? { ...d, report: { ...d.report, quarters: undefined, months: undefined } } : d)).map((d) => (this.months && d.via === 'Daikin Onecta' ? { ...d, monthsSince: this.months.since(d.id) } : d));
     if (!this.demo) return this.recognised(devices, now).map((d) => (this.commands && (this.operated.has(d.id) || (this.settings.current.operateDaikin && this.climate.has(d.id))) ? { ...d, control: { last: this.commands.last(d.id), ...(d.report.lamps && { failed: this.commands.failed(d.id, now - 60_000) }), ...(this.starts.has(d.id) && { start: true }) } } : d));
     // the imagined household knows since when its lamps are on, a real bridge does not tell
     const said = this.answered(now), shift = said?.yes ? shiftAt(said.tip, now) : 0;
