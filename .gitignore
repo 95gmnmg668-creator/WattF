@@ -6,7 +6,10 @@
 *.key
 *.sqlite*
 *.db
-/data/
+# data, and the same folder under another name: data-verhuisd, a copy, a zip
+/data*
+wattf-reservekopie*
+/before-*.tar.gz
 # Build output and tooling
 node_modules/
 dist/
