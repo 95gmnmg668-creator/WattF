@@ -121,7 +121,7 @@ describe('answers in the imitated home', () => {
       expect(ask('ja doe maar', offer).consent).toBe(true);
       expect(app.engine.state().heating).toMatchObject({ id: offer.heating, answer: 'yes' });
       expect(ask('nee', offer).say).toContain('blijft zoals hij is');
-      expect(app.engine.state().heating).toBeNull();
+      expect(app.engine.state().heating).toMatchObject({ id: offer.heating, answer: null });
       expect(target()).toBe(19.5);
     }
   });
