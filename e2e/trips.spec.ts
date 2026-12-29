@@ -53,6 +53,21 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await row.scrollIntoViewIfNeeded();
       await shot('ingevuld');
 
+      // the switch shows by its look whether this screen makes a sound
+      const loud = page.getByRole('switch', { name: 'Geluid bij vertrek' });
+      const look = () => loud.evaluate((el) => [getComputedStyle(el, '::before').backgroundColor, getComputedStyle(el, '::after').transform].join());
+      await loud.scrollIntoViewIfNeeded();
+      await expect(loud).toBeChecked();
+      const on = await look();
+      await shot('geluid-aan');
+      await loud.click();
+      await expect(loud).not.toBeChecked();
+      await expect.poll(look).not.toBe(on);
+      await page.waitForTimeout(300);
+      await shot('geluid-uit');
+      await loud.click();
+      await expect(loud).toBeChecked();
+
       await later(7 + 20 / 60);
       await go('Prijzen');
       await go('Nu');
