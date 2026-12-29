@@ -50,6 +50,21 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await row('Nieuw toestel').getByRole('button', { name: 'Toon code' }).click();
       await expect(row('Nieuw toestel')).toContainText(running.access!.code);
       await shot('mislukt');
+
+      // a device that is lost
+      const old = running.access!.code;
+      running.access!.enter(old, undefined, 'iPhone');
+      await row('Toegelaten toestellen').getByRole('button', { name: 'Bekijk' }).click();
+      await expect(row('iPhone')).toContainText('Net nog gebruikt.');
+      await row('iPhone').getByRole('button').click();
+      await row('iPhone').scrollIntoViewIfNeeded();
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/toestellen-${name}.png` });
+      await expect(row('iPhone')).toContainText('Zeker weten?');
+      await row('iPhone').getByRole('button').click();
+      await expect(row('iPhone')).toHaveCount(0);
+      await expect(row('Toegelaten toestellen')).toContainText('Er is nog geen ander toestel toegelaten.');
+      expect(running.access!.list()).toEqual([]);
+      expect(running.access!.code).not.toBe(old);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally {
       await page.close();

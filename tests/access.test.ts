@@ -2,9 +2,10 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { afterEach, beforeEach, expect, it } from 'vitest';
-import { Access, keyFrom } from '../server/access.ts';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Access, UNUSED, keyFrom, kindOf } from '../server/access.ts';
 import { createApp } from '../server/app.ts';
+import { codeLines } from '../server/serve.ts';
 import { startWattf, type Running } from '../server/setup.ts';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'wattf-access-'));
@@ -111,4 +112,83 @@ it('lets a phone without the code hand in the calendar, but not make the address
   expect((await send(path, { method: 'POST', body: { tijden: '', titels: '' } })).status).toBe(200);
   expect((await send('/api/state', { cookie: `wattf=${path.split('/').at(-1)}` })).status).toBe(401);
   expect((await send(path)).status).toBe(401);
+});
+
+const DAY = 24 * 3600_000, IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)';
+const admit = (a: Access, now: number, browser?: string) => (a.enter(a.code, now, browser) as { key: string }).key;
+
+it('removes one device and lets the others stay', async () => {
+  const phone = (await enter(running.access!.code)).cookie!.split(';')[0]!, tablet = (await enter(running.access!.code)).cookie!.split(';')[0]!;
+  const old = running.access!.code, lost = running.access!.list(keyFrom(phone)).find((d) => d.own)!;
+  expect((await send('/api/devices')).status).toBe(401);
+  expect((await send('/api/devices', { method: 'PUT', body: { remove: lost.id } })).status).toBe(401);
+  expect((await send('/api/devices', { method: 'PUT', body: { remove: lost.id }, cookie: tablet, origin: 'https://elders.example' })).status).toBe(403);
+  expect((await send('/api/state', { cookie: phone })).status).toBe(200);
+
+  expect((await send('/api/devices', { method: 'PUT', body: { remove: lost.id }, cookie: tablet })).status).toBe(200);
+  expect((await send('/api/state', { cookie: phone })).status).toBe(401);
+  expect((await send('/api/state', { cookie: tablet })).status).toBe(200);
+  // it may have seen the code, so that one is over too
+  expect(running.access!.code).not.toBe(old);
+  expect((await enter(old)).status).toBe(403);
+  expect(new Access(dir).knows(keyFrom(phone))).toBe(false);
+  expect(new Access(dir).knows(keyFrom(tablet))).toBe(true);
+});
+
+it('changes nothing for a device it does not have', () => {
+  const access = new Access(folder(), 0), key = admit(access, 0), { code } = access;
+  expect(access.remove('verzonnen')).toBe(false);
+  expect(access.code).toBe(code);
+  expect(access.knows(key, 0)).toBe(true);
+});
+
+it('asks for the code again after 90 days without use', () => {
+  const place = folder(), access = new Access(place, 0), used = admit(access, 0), unused = admit(access, 0);
+  expect(access.knows(used, UNUSED - DAY)).toBe(true);
+  expect(access.knows(unused, UNUSED + DAY)).toBe(false);
+  expect(access.knows(used, UNUSED + DAY)).toBe(true);
+  expect(new Access(place).list(used, UNUSED + DAY)).toHaveLength(1);
+  // the next one that comes in clears it away
+  admit(access, UNUSED + DAY);
+  expect(JSON.parse(readFileSync(join(place, 'access.json'), 'utf8')).devices).toHaveLength(2);
+});
+
+it('keeps devices from before this was kept track of, however long ago they came in', () => {
+  const place = folder(), first = new Access(place, 0), key = admit(first, 0), file = join(place, 'access.json');
+  const [{ hash }] = JSON.parse(readFileSync(file, 'utf8')).devices;
+  writeFileSync(file, JSON.stringify({ devices: [{ hash, added: 0 }, { hash: 'f'.repeat(64), added: 0 }] }));
+  const start = 300 * DAY, access = new Access(place, start);
+  expect(access.list(undefined, start)).toMatchObject([{ name: 'Toestel', seen: null }, { name: 'Toestel', seen: null }]);
+  expect(access.knows(key, start + DAY, IPHONE)).toBe(true);
+  expect(access.list(key, start + DAY)).toMatchObject([{ seen: null, own: false }, { name: 'iPhone', seen: start + DAY, own: true }]);
+  // a restart does not begin the count again
+  expect(new Access(place, start + 50 * DAY).list(key, start + 91 * DAY)).toHaveLength(1);
+});
+
+it('does not write to the memory card at every question', () => {
+  const place = folder(), access = new Access(place, 0), key = admit(access, 0, IPHONE), file = join(place, 'access.json'), before = readFileSync(file, 'utf8');
+  access.knows(key, 30 * 60_000);
+  expect(readFileSync(file, 'utf8')).toBe(before);
+  access.knows(key, 61 * 60_000);
+  expect(readFileSync(file, 'utf8')).not.toBe(before);
+  expect(before).not.toContain(key);
+});
+
+it('names a device by its browser', () => {
+  expect(kindOf(IPHONE)).toBe('iPhone');
+  expect(kindOf('Mozilla/5.0 (Linux; Android 16; SM-X230) AppleWebKit/537.36 Chrome/140.0 Safari/537.36')).toBe('Android-tablet');
+  expect(kindOf('Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile Safari/537.36')).toBe('Android-telefoon');
+  expect(kindOf()).toBe('Toestel');
+});
+
+it('shows the code only in a window that someone looks at', () => {
+  const access = new Access(folder(), 0), key = admit(access, 0), log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  expect(codeLines(access, false).join()).not.toContain(access.code);
+  access.remove(access.list(key, 0)[0]!.id);
+  expect(log).not.toHaveBeenCalled();
+  expect(codeLines(access, true).join()).toContain(access.code);
+  access.remove(access.list(admit(access, 0), 0)[0]!.id);
+  expect(log).toHaveBeenCalledWith(expect.stringContaining(access.code));
+  expect(codeLines(null)).toEqual([]);
+  log.mockRestore();
 });
