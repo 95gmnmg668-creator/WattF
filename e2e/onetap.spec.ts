@@ -43,6 +43,7 @@ const find = async (page: Page, text: RegExp) => {
   const heading = page.locator('.advice').getByRole('heading', { level: 1 });
   await expect(async () => { if (!text.test(await heading.innerText())) await page.getByRole('button', { name: 'Volgende tip' }).click({ timeout: 1000 }); expect(await heading.innerText()).toMatch(text); }).toPass({ timeout: 20_000 });
 };
+const planned = (page: Page, name: string) => page.getByRole('list', { name: 'Gepland' }).getByRole('button', { name: new RegExp(`^${name}`) });
 const fits = async (page: Page) => { expect((await page.locator('.advice').boundingBox())!.y).toBeGreaterThanOrEqual(0); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); };
 
 for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
@@ -76,14 +77,19 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(machine.writes).toEqual([]);
       machine.program = right;
       await yes.click();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(De start is onderweg|De vaatwasser start .*)\.$/);
-      await expect(page.getByText('Het is ingepland, je hoeft niets te doen.')).toBeVisible({ timeout: 20_000 });
+      const line = planned(page, 'Vaatwasser');
+      await expect(line.or(page.getByRole('heading', { name: 'De start is onderweg.' }))).toBeVisible();
+      await expect(line).toHaveText(/^Vaatwasser start .*om \d\d:\d\d$/, { timeout: 20_000 });
       await shot(page, 'vaatwasser-gepland');
       await fits(page);
       expect(machine.writes).toHaveLength(1);
       expect(JSON.stringify(machine.writes)).toContain(night ? 'Eco50' : 'Auto2');
       expect(Math.abs(Date.now() + machine.delay * 1000 - tip.at)).toBeLessThan(2 * 60_000);
-      await page.getByRole('button', { name: 'Toch niet' }).click();
+      await line.click();
+      await page.getByRole('button', { name: 'Zeg start af' }).click();
+      await page.getByRole('button', { name: 'Ja, zeg af' }).click();
+      await expect.poll(() => machine.state).toBe('Ready');
+      await page.getByRole('navigation').getByRole('button', { name: 'Nu' }).click();
       await find(page, /^Zet je vaatwasser .* aan\.$/);
       expect([machine.state, machine.writes.at(-1)!.method]).toEqual(['Ready', 'DELETE']);
     } finally { await close(); }
@@ -101,11 +107,15 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await fits(page);
       const at = engine.state().plan.tips.find((t) => t.id === 'boiler')!.at;
       await page.getByRole('button', { name: 'Ja, doe maar' }).click();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^De boiler verwarmt .* extra\.$/);
+      await expect(planned(page, 'Boiler')).toHaveText(/^Boiler om \d\d:00 extra tot 55 °C$/);
+      await expect(page.getByRole('heading', { level: 1 })).not.toContainText('boiler');
       await shot(page, 'boiler-gepland');
       expect(engine.state().boost!.current).toMatchObject({ at, state: 'planned' });
       expect(daikin.writes).toEqual([]);
-      await page.getByRole('button', { name: 'Toch niet' }).click();
+      await planned(page, 'Boiler').click();
+      await page.getByRole('button', { name: 'Zeg af' }).click();
+      await expect.poll(() => engine.state().boost!.current).toBeNull();
+      await page.getByRole('navigation').getByRole('button', { name: 'Nu' }).click();
       await find(page, /^Laat je boiler .* opwarmen\.$/);
       // without the setting it stays advice
       engine.settings.update({ operateDaikin: false });
@@ -124,10 +134,12 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot(page, 'zon');
       await fits(page);
       await page.getByRole('button', { name: 'Verwarm de boiler' }).click({ timeout: 10_000 });
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('De boiler verwarmt extra.', { timeout: 20_000 });
+      await expect(planned(page, 'Boiler')).toHaveText('Boiler verwarmt nu tot 55 °C', { timeout: 20_000 });
       await shot(page, 'zon-boiler');
-      expect(daikin.water.target).toBe(55);
+      await expect.poll(() => daikin.water.target, { timeout: 20_000 }).toBe(55);
+      await planned(page, 'Boiler').click();
       await page.getByRole('button', { name: 'Stop', exact: true }).click();
+      await page.getByRole('navigation').getByRole('button', { name: 'Nu' }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('De boiler gaat terug naar 48 °C.');
       // it waits for the answer about the first command, and looks again every minute
       await engine.climate.get('boiler')!.settled;

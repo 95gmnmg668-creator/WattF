@@ -19,7 +19,8 @@ import { momentAt } from './Sky.tsx';
 import { praise, usePraise } from './praise.ts';
 import { paid } from './Recap.tsx';
 import { Leave } from './Leave.tsx';
-import { LampsOff, StartBack, startable, startOf, StartTip } from './Tip.tsx';
+import { Planned } from './Planned.tsx';
+import { LampsOff, startable, startOf, StartTip } from './Tip.tsx';
 import { TaskPanel, TaskRow } from './Tasks.tsx';
 import { Shortcuts } from './Shortcuts.tsx';
 import { JACKET, OUTSIDE } from './hour.ts';
@@ -77,16 +78,10 @@ const storage = {
   write: (what: string, day: string) => { try { localStorage.setItem(`wattf-${what}`, day); } catch { /* not kept */ } }
 };
 
-/** The question about the heating, or what was agreed. `then` is about the cooler hours after the warmer ones. */
-function heatingText({ warm, rest, asks, answer }: HeatingTip, shift: HeatingShift | null, now: number): { title: string; then: string } {
-  // what is over needs no words any more
-  const first = answer && warm && rest && now >= warm.end ? rest : warm ?? rest!, how = `een halve graad ${first === warm ? 'warmer' : 'koeler'}`, when = answer && now >= first.start ? `tot ${clock(first.end)}` : period(first, now);
-  // it only is so once Daikin confirmed it
-  const done = now >= first.start && (!shift || shift.did.includes(first.start));
-  return {
-    title: answer ? `Het ${done ? 'is' : 'wordt'} ${when} ${how}.` : asks ? `Mag het ${when} ${how}?` : `Zet de verwarming ${when} ${how}.`,
-    then: first === warm && rest ? `${capital(period(rest, now))} een halve graad koeler. ` : ''
-  };
+/** The question about the heating. `then` is about the cooler hours after the warmer ones. */
+function heatingText({ warm, rest, asks }: HeatingTip, now: number): { title: string; then: string } {
+  const first = warm ?? rest!, how = `een halve graad ${first === warm ? 'warmer' : 'koeler'}`, when = period(first, now);
+  return { title: asks ? `Mag het ${when} ${how}?` : `Zet de verwarming ${when} ${how}.`, then: first === warm && rest ? `${capital(period(rest, now))} een halve graad koeler. ` : '' };
 }
 
 /** What someone has to know about a yes that did not go as agreed. */
@@ -99,14 +94,13 @@ function shiftText(s: HeatingShift | null, able: boolean): { title: string; text
   return s.state === 'ending' ? { title: `De verwarming gaat terug naar ${back}.`, text: 'Dat kan een paar minuten duren.', over: false } : null;
 }
 
-/** The question about heating the water tonight, what was agreed, or that it did not work. */
+/** The question about heating the water tonight, or that it did not work. What was agreed is a quiet line of its own. */
 function boostText({ boost, now, devices }: State): { title: string; text: string } | null {
   if (!boost) return null;
   const { question, current, sleeps } = boost, mac = sleeps ? ' Je Mac moet dan wakker zijn.' : '';
   if (question) return { title: `Mag de boiler ${at(question.at, now)} extra verwarmen?`, text: `Dat scheelt naar schatting ${euro(question.gain)}. ${question.why && `${question.why} `}Zonder ja gebeurt er niets.${mac}` };
-  if (current?.state === 'planned') return { title: `De boiler ${current.at <= now ? 'gaat zo extra verwarmen' : `verwarmt ${at(current.at, now)} extra`}.`, text: `Tot ${degrees(current.aim)}.${mac}` };
   const boiler = devices.find((d) => d.kind === 'boiler');
-  if (current?.state === 'heating' && !current.stopping && boiler?.control) return { title: 'De boiler verwarmt extra.', text: `Tot ${degrees(current.aim)}${current.before == null || current.before === current.aim ? '' : `, daarna terug naar ${degrees(current.before)}`}.` };
+  if (current?.state === 'planned' || (current?.state === 'heating' && !current.stopping && boiler?.control)) return null;
   if (current && boiler?.control && (current.state === 'heating' || (current.state === 'ending' && current.outcome === 'stopped'))) return { title: `De boiler gaat terug naar ${degrees(current.before ?? boiler.report.target ?? 50)}.`, text: current.stuck ? 'Terugzetten lukt nog niet. WattF probeert het opnieuw.' : 'Dat kan een paar minuten duren.' };
   if (current && current.state !== 'ended' && !boiler?.control) return leftWarm(current, boiler?.report.target);
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
@@ -129,32 +123,29 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
   const general = !plan.tips.length || plan.mood !== 'fine' || !!note ? [null] : [];
   // a start that someone agreed to takes the place of the advice about it
   const begun = startOf(state);
-  const own = [...plan.tips.filter((t) => t.id !== 'dishwasher' || !begun || begun.failed), ...(shower ? ['shower' as const] : []), ...(heating && !shiftText(state.shift, state.devices.some((d) => d.kind === 'heatpump' && d.control)) ? ['heating' as const] : [])];
+  const own = [...plan.tips.filter((t) => t.id !== 'dishwasher' || !begun || begun.failed), ...(shower ? ['shower' as const] : []), ...(heating && !heating.answer && !shiftText(state.shift, state.devices.some((d) => d.kind === 'heatpump' && d.control)) ? ['heating' as const] : [])];
   const usual = (!plan.tips.length && !(shower && plan.mood === 'fine')) || (plan.peak?.active && plan.mood === 'wait') ? [...general, ...own] : [...own, ...general];
   // the question about tonight has to be answered this evening, so it goes before the other tips
-  const water = boostText(state), asked = state.boost?.question, planned = state.boost?.current?.state === 'planned' || (state.boost?.current?.state === 'heating' && !state.boost.current.stopping && water) ? state.boost.current : null, over = state.boost?.current?.state === 'ended' ? state.boost.current : null;
-  const pump = state.devices.find((d) => d.kind === 'heatpump'), shift = shiftText(state.shift, !!pump?.control), asleep = !!state.background?.mac && !state.background.awake;
-  const late = state.shift?.reason && [state.shift.warm, state.shift.rest].some((b) => b && now >= b.start && now < b.end && !state.shift!.did.includes(b.start));
-  const agreed = state.shift && !pump?.control ? 'Daikin bedienen staat uit, dus nu gebeurt er niets.' : late ? `Dat is nog niet gelukt. ${state.shift!.reason}.` : `Het is ingepland, je hoeft niets te doen.${asleep ? ' Je Mac moet dan wakker zijn.' : ''}`;
+  const water = boostText(state), asked = state.boost?.question, over = state.boost?.current?.state === 'ended' ? state.boost.current : null;
+  const pump = state.devices.find((d) => d.kind === 'heatpump'), shift = shiftText(state.shift, !!pump?.control);
   // whoever has seen it does not need it again this month
   const year = state.heatYear?.tell && known !== state.heatYear.month ? state.heatYear : null, grown = year ? ['year' as const] : [];
   const seenYear = () => { if (year) { storage.write('verwarming', year.month); setKnown(year.month); } };
   // what cannot wait goes first
-  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...(shift ? ['shift' as const] : []), ...(water && !planned ? ['boost' as const] : []), ...(begun && !begun.waits ? ['dishes' as const] : []), ...(plan.mood === 'wait' ? [...usual, ...grown] : [...grown, ...usual]), ...(begun?.waits ? ['dishes' as const] : []), ...(water && planned ? ['boost' as const] : []), ...sky.filter((t) => !first.includes(t))];
+  const first = sky.filter((t) => t.urgent || t.id === 'laundry' || t.id === 'leave'), tips = [...first, ...(shift ? ['shift' as const] : []), ...(water ? ['boost' as const] : []), ...(begun && !begun.waits ? ['dishes' as const] : []), ...(plan.mood === 'wait' ? [...usual, ...grown] : [...grown, ...usual]), ...sky.filter((t) => !first.includes(t))];
   // a message about the heating that needs someone comes to the front, whatever tip is open
-  const [paged, setPaged] = useState<{ to: number; past?: string; /** Someone just agreed to this, so that is what they want to see. */ stay?: 'dishes' | 'boost' }>({ to: 0 }), stays = paged.stay ? tips.indexOf(paged.stay) : -1, turned = paged.past !== shift?.title ? 0 : stays < 0 ? paged.to : stays, turn = (to: number) => setPaged({ to, past: shift?.title }), stay = (on: 'dishes' | 'boost') => setPaged({ to: turned, past: shift?.title, stay: on });
+  const [paged, setPaged] = useState<{ to: number; past?: string; /** Someone just asked for this, so that is what they want to see. */ stay?: 'dishes' }>({ to: 0 }), stays = paged.stay ? tips.indexOf(paged.stay) : -1, turned = paged.past !== shift?.title ? 0 : stays < 0 ? paged.to : stays, turn = (to: number) => setPaged({ to, past: shift?.title }), stay = () => setPaged({ to: turned, past: shift?.title, stay: 'dishes' });
   const shown = tips[turned % tips.length] ?? null;
   // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
   const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || !!bin || state.trips.notices.length > 0 || praised || state.agenda.length > 0 || state.tasks.due.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
   const wink = !busy && enjoyed !== today ? remark : null;
-  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, state.shift, now), extra = shown === 'boost' ? water : shown === 'shift' ? shift : shown === 'dishes' ? begun : null, aboutWater = shown === 'boost', more = shown === 'year' ? year : null;
+  const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now), extra = shown === 'boost' ? water : shown === 'shift' ? shift : shown === 'dishes' ? begun : null, aboutWater = shown === 'boost', more = shown === 'year' ? year : null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
   // what one tap can do about the tip, or with sun to spare
   const boiler = state.devices.find((d) => d.kind === 'boiler'), washer = startable(state), idle = state.boost && (!state.boost.current || state.boost.current.state === 'ended');
   const heatAt = idle && tip?.id === 'boiler' ? state.boost!.options.find((o) => o.at === tip.at && o.starts && o.gain >= WORTH_A_TIP) : null, heatNow = idle && !shown && plan.mood === 'use' ? state.boost!.options.find((o) => o.at <= now && o.starts && o.gain > -0.005) : null;
-  const heatButton = heatNow && <button type="button" onClick={() => { stay('boost'); void boost({ now: true }); }}>Verwarm de boiler</button>;
-  // once it is agreed the saving says enough, and the words about it need the room
-  const rows = cloud || extra || more || heatAt || warmth?.answer || warmth?.off ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
+  const heatButton = heatNow && <button type="button" onClick={() => void boost({ now: true })}>Verwarm de boiler</button>;
+  const rows = cloud || extra || more || heatAt || warmth?.off ? [] : warmth ? [{ label: 'Verwarmen zoals altijd', cost: warmth.usual, price: warmth.price }, { label: 'Op deze manier', cost: warmth.cost, price: warmth.price * (warmth.cost / warmth.usual) }]
     : fresh && price != null ? [{ label: 'Nu', cost: fresh.now, price }, { label: capital(moment(fresh.at, now)), cost: fresh.later, price: plan.ring.find((s) => s.start <= fresh.at && s.end > fresh.at)?.price ?? price }]
     : later == null || laterAt == null || price == null ? []
     : [{ label: 'Nu', cost: costNow, price }, { label: capital(moment(laterAt, now)), cost: later, price: laterPrice ?? price }];
@@ -179,16 +170,16 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
         <p className="peak"><span style={{ background: plan.peak ? bandOf(plan.peak.top).color : plan.ring.length ? BANDS[0].color : '#747c8b' }} />{peakText(state)}
           {tips.length > 1 && <button type="button" className="next" aria-label="Volgende tip" onClick={() => turn(turned + 1)}>{(turned % tips.length) + 1}/{tips.length}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button>}
         </p>
+        <Planned state={state} open={open} />
         <h1>{cloud ? cloud.title : extra ? extra.title : more ? 'Je verwarming gebruikt meer dan anders.' : words ? words.title : fresh ? 'Dit is een goed moment om te douchen.' : !tip ? advice(state) : tip.id === 'boiler' ? `Laat je ${tip.name} ${at(tip.at, now)} opwarmen.` : `Zet je ${tip.name} ${at(tip.at, now)} aan.`}</h1>
         {heatAt && <p className="gain">WattF kan het water dan extra verwarmen, tot {degrees(heatAt.aim)}. Dat scheelt naar schatting {euro(heatAt.gain)}. Is het water eerder op, dan begint de boiler vanzelf eerder.{state.boost!.sleeps && ' Je Mac moet dan wakker zijn.'}</p>}
         {tip && !heatAt && <p className="gain">Dat scheelt {euro(cents(tip.now) - cents(tip.later))}. {tip.id === 'boiler' ? 'Tot dan heb je naar schatting genoeg warm water.' : 'Nu mag ook.'}{tip.id === 'boiler' && boiler && !boiler.control && state.climate && ' Wil je dat WattF dit doet, zet dan bij Instellingen Daikin bedienen aan.'}</p>}
-        {heatAt && <div className="answer"><button type="button" className="go" onClick={() => { stay('boost'); void boost({ at: heatAt.at }); }}>Ja, doe maar</button></div>}
-        {tip?.id === 'dishwasher' && washer && <StartTip now={now} key={tip.at} device={washer} moment={tip.at} full={!!finish} label="Ja, doe maar" started={() => { stay('dishes'); refresh(); }} />}
-        {!shown && plan.mood === 'use' && (washer ? <StartTip now={now} device={washer} moment={null} full={!!finish} label="Start de vaatwasser" started={() => { stay('dishes'); refresh(); }} beside={heatButton} /> : heatButton && <div className="answer">{heatButton}</div>)}
+        {heatAt && <div className="answer"><button type="button" className="go" onClick={() => void boost({ at: heatAt.at })}>Ja, doe maar</button></div>}
+        {tip?.id === 'dishwasher' && washer && <StartTip now={now} key={tip.at} device={washer} moment={tip.at} full={!!finish} label="Ja, doe maar" started={() => { stay(); refresh(); }} />}
+        {!shown && plan.mood === 'use' && (washer ? <StartTip now={now} device={washer} moment={null} full={!!finish} label="Start de vaatwasser" started={() => { stay(); refresh(); }} beside={heatButton} /> : heatButton && <div className="answer">{heatButton}</div>)}
         {heatNow && <p className="gain">De boiler gaat dan tot {degrees(heatNow.aim)}.</p>}
         {cloud && <p className="gain">{cloud.text}</p>}
         {extra && <p className="gain">{extra.text}</p>}
-        {shown === 'dishes' && begun?.waits && <StartBack device={begun.device} refresh={refresh} />}
         {more && <p className="gain">In {monthOnly(more.month)} {Math.round(more.share * 100)}% meer dan een jaar eerder, ook als ik het weer meereken. Dat kostte ongeveer {euroRound(more.extra!)}.</p>}
         {more && (
           <div className="answer">
@@ -204,13 +195,12 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
         )}
         {shown === 'shift' && shift?.over && <div className="answer"><button type="button" onClick={() => answer(state.shift!.id, false)}>Oké</button></div>}
         {aboutWater && over && <div className="answer"><button type="button" onClick={() => void boost({ stop: over.id })}>Oké</button></div>}
-        {aboutWater && planned && <div className="answer"><button type="button" onClick={() => void boost({ stop: planned.id })}>{planned.state === 'planned' ? 'Toch niet' : 'Stop'}</button></div>}
         {fresh && <p className="gain">{capital(at(fresh.at, now))} kost dat ongeveer {euro(cents(fresh.later) - cents(fresh.now))} meer.</p>}
-        {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.answer ? agreed : warmth.asks ? 'Zonder ja verandert er niets.' : warmth.off && 'Wil je dat WattF dit doet, zet dan bij Instellingen Daikin bedienen aan.'}</p>}
+        {warmth && words && <p className="gain">{words.then}Dat scheelt naar schatting {euro(cents(warmth.usual) - cents(warmth.cost))}. {warmth.asks ? 'Zonder ja verandert er niets.' : warmth.off && 'Wil je dat WattF dit doet, zet dan bij Instellingen Daikin bedienen aan.'}</p>}
         {warmth?.asks && (
           <div className="answer">
-            {!warmth.answer && <button type="button" onClick={() => answer(warmth.id, true)}>Ja, doe maar</button>}
-            <button type="button" onClick={() => answer(warmth.id, false)}>{warmth.answer ? 'Toch niet' : 'Nee'}</button>
+            <button type="button" onClick={() => answer(warmth.id, true)}>Ja, doe maar</button>
+            <button type="button" onClick={() => answer(warmth.id, false)}>Nee</button>
           </div>
         )}
         {money.perHour == null && <p>De meter is niet bereikbaar, dus wat het nu kost weet ik niet.</p>}

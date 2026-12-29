@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { at as when, capital, clock, list } from '../../shared/format.ts';
+import { at as when, capital, list } from '../../shared/format.ts';
 import type { Device, StartLook, StartProgram, State } from '../../shared/types.ts';
 import { stops } from './Stop.tsx';
-import { confirmStart, confirmStop, look } from './source.ts';
+import { confirmStart, look } from './source.ts';
 
 const MINUTE = 60_000;
 /** After this long someone has to look again before confirming. */
@@ -21,10 +21,10 @@ export const startable = ({ devices }: State) => devices.find((d) => d.kind === 
 export function startOf({ devices, now }: State): { device: Device; title: string; text: string; waits: boolean; failed?: true } | null {
   const device = devices.find((d) => d.kind === 'dishwasher' && d.control?.start), last = device?.control?.last;
   if (!device || last?.by !== 'person') return null;
-  const { activity, startsAt, program, minutesLeft } = device.report;
+  const { activity, startsAt } = device.report;
   if (stops(last, now)) return last.washing ? null : { device, title: 'De start wordt afgezegd.', text: 'Even wachten tot de vaatwasser het bevestigt.', waits: false };
   if (last.action !== 'start' || activity === 'running') return null;
-  if (activity === 'ready') return startsAt == null ? null : { device, title: `De vaatwasser start ${when(startsAt, now)}.`, text: `${program ? `${program}. ` : ''}${minutesLeft ? `Klaar rond ${clock(startsAt + minutesLeft * MINUTE)}. ` : ''}Het is ingepland, je hoeft niets te doen.`, waits: true };
+  if (activity === 'ready') return startsAt == null ? null : { device, title: '', text: '', waits: true };
   if ((last.status === 'requested' || last.status === 'sent') && now - last.at < UNDER_WAY) return { device, title: 'De start is onderweg.', text: 'Even wachten tot de vaatwasser het bevestigt.', waits: false };
   if ((last.status === 'failed' || last.status === 'expired') && now - last.at < RECENT) return { device, title: `De vaatwasser is niet ${last.start > last.at + MINUTE ? 'ingepland' : 'gestart'}.`, text: last.reason ?? '', waits: false, failed: true };
   return null;
@@ -77,18 +77,6 @@ export function StartTip({ device, moment, now, full, started, label, beside }: 
         <button type="button" className="go" disabled={busy} onClick={() => void see()}>{busy ? 'Even kijken' : label}</button>
         {beside}
       </div>
-    </>
-  );
-}
-
-/** Takes back a start that still waits. */
-export function StartBack({ device, refresh }: { device: Device; refresh: () => void }) {
-  const [busy, setBusy] = useState(false), [wrong, setWrong] = useState<string | null>(null);
-  const back = async () => { setBusy(true); setWrong(await confirmStop(device.id, false)); setBusy(false); refresh(); };
-  return (
-    <>
-      {wrong && <p className="gain" role="alert">{wrong}</p>}
-      <div className="answer"><button type="button" disabled={busy} onClick={() => void back()}>{busy ? 'Even wachten' : 'Toch niet'}</button></div>
     </>
   );
 }
