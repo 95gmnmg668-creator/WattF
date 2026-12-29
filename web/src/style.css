@@ -914,6 +914,9 @@ select { min-width: 13rem; }
   /* a full screen keeps its last line above the white bar */
   .now:has(.agenda):has(.note) .advice { gap: 0.5rem; }
   .now:has(.agenda):has(.note) .advice h1 { font-size: 1.75rem; }
+  /* a long question still fits under the line of what is planned */
+  .advice:has(.planned) { gap: 0.75rem; }
+  .advice:has(.planned) h1 { font-size: 1.75rem; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   :root { font-size: 13px; }
