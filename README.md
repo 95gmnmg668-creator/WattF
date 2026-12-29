@@ -40,7 +40,7 @@ Wat daarvan met echte apparaten is geprobeerd, staat bij [Welke apparaten werken
 
 **Het gezin**
 
-- [Agenda](docs/agenda.md): de eerstvolgende afspraken, vanaf je iPhone. Nog niet met een echte iPhone geprobeerd.
+- [Agenda](docs/agenda.md): de eerstvolgende afspraken, vanaf je iPhone. Met een echte iPhone geprobeerd met één afspraak, het dagelijkse tijdstip nog niet.
 - [Niet vergeten](docs/taken.md): korte taken, zoals melk of stofzuigen.
 - [Op tijd vertrekken](docs/vertrek.md): hoe laat iemand weg moet, met de drukte op de weg.
 - [Kliko](docs/kliko.md): welke er buiten moet, vanaf de avond ervoor.

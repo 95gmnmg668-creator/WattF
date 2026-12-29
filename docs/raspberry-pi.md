@@ -9,7 +9,7 @@ Dan staat WattF altijd aan en mag je computer uit. Je hebt nodig:
 
 Een scherm of toetsenbord aan de Raspberry Pi hoeft niet.
 
-Op een Raspberry Pi 5 met 1 GB is dit gelukt, met een verhuizing vanaf een Mac. Nieuw beginnen, bijwerken en een reservekopie terugzetten zijn alleen nagespeeld op een gewone Linux-computer. Een Raspberry Pi 4 is niet geprobeerd.
+Op een Raspberry Pi 5 met 1 GB is verhuizen vanaf een Mac gelukt, en bijwerken met de knop. Nieuw beginnen en een reservekopie terugzetten zijn alleen nagespeeld op een gewone Linux-computer. Een Raspberry Pi 4 is niet geprobeerd.
 
 ## Klaarzetten
 
