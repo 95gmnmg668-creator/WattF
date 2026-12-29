@@ -739,8 +739,8 @@ select { min-width: 13rem; }
 .trip .choice { flex: none; }
 .trip .link { flex: 1 0 100%; justify-content: flex-start; }
 .trip p { flex: 1 0 100%; }
-.good { display: flex; align-items: center; gap: 0.375rem; color: var(--ink); font-weight: 600; }
-.good svg { flex: none; width: 1.375rem; height: 1.375rem; }
+.row .good { display: flex; align-items: center; gap: 0.375rem; color: var(--ink); font-weight: 600; }
+.row .good svg { flex: none; width: 1.375rem; height: 1.375rem; }
 .trip fieldset { flex: 1 0 100%; min-width: 0; margin: 0.375rem 0 0; padding: 0; border: 0; }
 .trip legend { padding: 0; margin-bottom: 0.5rem; font-size: 1.0625rem; font-weight: 600; }
 .trip fieldset p { margin-top: 0.5rem; font-size: 0.9375rem; color: var(--soft); }

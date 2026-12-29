@@ -193,11 +193,11 @@ const Sought = createContext<{ words: string[]; group: string } | null>(null);
 const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').replace(/ +/g, ' ').trim();
 
 /** `also`: other words that someone may look for. `shown`: it follows from a tap on a row that was found. */
-export function Row({ name, note, also = '', shown = false, children }: { name: string; note: string; also?: string; shown?: boolean; children: React.ReactNode }) {
+export function Row({ name, note, also = '', shown = false, good = false, children }: { name: string; note: string; also?: string; shown?: boolean; /** Something just worked. */ good?: boolean; children: React.ReactNode }) {
   const sought = useContext(Sought);
   const [hit] = useState(() => { const text = sought && plain(`${name} ${note} ${also} ${sought.group}`); return !text || sought!.words.every((word) => text.includes(word)); });
   if (!hit && !shown) return null;
-  return <div className="row"><div><strong>{name}</strong><p>{note}</p></div><div className="controls">{children}</div></div>;
+  return <div className="row"><div><strong>{name}</strong>{good ? <p className="good" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>{note}</p> : <p>{note}</p>}</div><div className="controls">{children}</div></div>;
 }
 
 function Name({ label, value, save }: { label: string; value: string; save: (value: string) => void }) {

@@ -4,8 +4,8 @@ import { HOUR, localDate, localHour, startOfDay } from './time.ts';
 const MINUTE = 60_000;
 
 export interface Spot { name: string; lat: number; lon: number }
-/** Someone who has to be somewhere on time. `days` from 1 for Monday, `arrive` in minutes after midnight, `usual` the seconds the road mostly takes. */
-export interface Trip { id: number; name: string; from: Spot; to: Spot; days: number[]; arrive: number; usual: number }
+/** Someone who has to be somewhere on time. `times`: when to arrive in minutes after midnight, by day from 1 for Monday. `usual`: the seconds the road mostly takes. */
+export interface Trip { id: number; name: string; from: Spot; to: Spot; times: Record<string, number>; usual: number }
 /** What the road takes now, and what it mostly takes at this hour, in seconds. */
 export interface Drive { at: number; seconds: number; usual: number }
 
@@ -21,11 +21,10 @@ const FRESH = 20 * MINUTE;
 
 export const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 
-/** Whether someone goes on the day that contains `now`. */
-export const goesToday = (trip: Pick<Trip, 'days'>, now: number) => trip.days.includes(new Date(`${localDate(now)}T12:00:00Z`).getUTCDay() || 7);
-
-/** When someone has to arrive on the day that contains `now`, also on the day the clock changes. */
-export function arrivalOn({ arrive }: Pick<Trip, 'arrive'>, now: number): number {
+/** When someone has to arrive on the day that contains `now`, also on the day the clock changes. null on a day without a trip. */
+export function arrivalOn({ times }: Pick<Trip, 'times'>, now: number): number | null {
+  const arrive = times[new Date(`${localDate(now)}T12:00:00Z`).getUTCDay() || 7];
+  if (arrive == null) return null;
   const guess = startOfDay(now) + arrive * MINUTE;
   return guess + Math.round((arrive / 60 - localHour(guess)) * 60) * MINUTE;
 }
@@ -38,9 +37,10 @@ export function crowdOf(seconds: number, usual: number): Crowd {
 
 /** What to tell someone now, or null. Without fresh traffic it counts with the usual time, because silence would look like time enough. */
 export function tripNotice(trip: Trip, drive: Drive | null, now: number): TripNotice | null {
-  if (!goesToday(trip, now)) return null;
+  const arrive = arrivalOn(trip, now);
+  if (arrive == null) return null;
   const known = drive && Math.abs(now - drive.at) <= FRESH ? drive : null, seconds = known?.seconds ?? trip.usual, usual = known?.usual ?? trip.usual;
-  const arrive = arrivalOn(trip, now), leave = Math.floor((arrive - seconds * 1000) / MINUTE) * MINUTE;
+  const leave = Math.floor((arrive - seconds * 1000) / MINUTE) * MINUTE;
   if (now < leave - AHEAD || now >= leave + AFTER) return null;
   const late = Math.floor((now - leave) / MINUTE);
   return {
@@ -48,6 +48,15 @@ export function tripNotice(trip: Trip, drive: Drive | null, now: number): TripNo
     leave, there: now < leave ? arrive : arrive + Math.max(0, late) * MINUTE, minutes: Math.round(seconds / 60), extra: Math.max(0, Math.round((seconds - usual) / 60)), late: Math.max(0, late)
   };
 }
+
+/** The days with the same time together: "ma, di en vr om 08:30, do om 09:15". */
+export function timesText(times: Trip['times']): string {
+  const groups = new Map<number, string[]>();
+  DAYS.forEach((day, i) => { const at = times[i + 1]; if (at != null) groups.set(at, [...(groups.get(at) ?? []), day]); });
+  return [...groups].map(([at, days]) => `${days.length === 7 ? 'elke dag' : days.join(', ').replace(/, (?=[^,]*$)/, ' en ')} om ${hhmm(at)}`).join(', ');
+}
+/** Minutes after midnight as a time of day. */
+export const hhmm = (at: number) => `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
 
 const minutes = (n: number) => `${n} ${n === 1 ? 'minuut' : 'minuten'}`;
 const HOW: Record<Crowd, string> = { normal: 'Normaal verkeer', busier: 'Iets drukker', busy: 'Druk', jammed: 'Heel druk', unknown: 'Drukte onbekend' };

@@ -5,11 +5,12 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createApp } from '../server/app.ts';
 import { startWattf } from '../server/setup.ts';
-import { HOUR, startOfDay } from '../shared/time.ts';
+import { HOUR, localDate, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
 import { group } from './group.ts';
 
-test.use({ deviceScaleFactor: 2 });
+test.use({ deviceScaleFactor: 2, locale: 'nl-NL' });
+const WEEK = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 
 for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
   test(`says when someone has to leave, on a ${name}`, async ({ page }) => {
@@ -33,10 +34,14 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     const add = async (who: string, time: string) => {
       await page.getByRole('button', { name: 'Voeg toe' }).click();
       await form.getByLabel('Wie').fill(who);
-      await form.getByLabel('Van').fill('Kerkstraat 1');
+      await form.getByLabel('Van', { exact: true }).fill('Kerkstraat 1');
       await form.getByLabel('Naar').fill('Dorpsplein 2');
-      await form.getByLabel('Er zijn om').fill(time);
-      for (const d of ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']) await form.getByRole('button', { name: d, exact: true }).click();
+      for (const d of WEEK) await form.getByRole('button', { name: d }).click();
+      // the first time counts for every day, until a day gets its own
+      await form.locator('input[type=time]').first().fill(time);
+      for (const field of await form.locator('input[type=time]').all()) await expect(field).toHaveValue(time);
+      const other = WEEK[(new Date(`${localDate(midnight)}T12:00:00Z`).getUTCDay() + 1) % 7]!;
+      if (who === 'Robin') { await form.getByLabel(other).and(form.locator('input')).fill('09:15'); await expect(form.locator('input[type=time]').first()).toHaveValue(other === WEEK[0] ? '09:15' : time); }
       if (who === 'Robin') { await form.scrollIntoViewIfNeeded(); await shot('invullen'); }
       await form.getByRole('button', { name: 'Bewaar' }).click();
       await expect(form).toHaveCount(0);
@@ -48,10 +53,12 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await group(page, 'Gezin');
       await page.getByLabel('Sleutel van TomTom').fill('verzonnen-sleutel');
       await page.locator('.row', { hasText: 'Op tijd vertrekken' }).getByRole('button', { name: 'Bewaar' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Sleutel goedgekeurd' })).toBeVisible();
       await add('Robin', '08:30');
+      await expect(page.getByText('Sleutel goedgekeurd')).toHaveCount(0);
       await add('Sam', '08:45');
-      const row = page.locator('.row', { hasText: 'Robin, 08:30' });
-      await expect(row).toContainText('Elke dag. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, meestal 28 min.');
+      const row = page.locator('.row', { hasText: 'Robin' });
+      await expect(row).toContainText(/Er zijn: .*08:30.*om 09:15.*\. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, meestal 28 min./);
       await row.scrollIntoViewIfNeeded();
       await shot('ingevuld');
 

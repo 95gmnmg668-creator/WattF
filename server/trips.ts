@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 import { localDate } from '../shared/time.ts';
-import { AFTER, AHEAD, arrivalOn, goesToday, tripNotice, type Drive, type Spot, type Trip } from '../shared/trips.ts';
+import { AFTER, AHEAD, arrivalOn, tripNotice, type Drive, type Spot, type Trip } from '../shared/trips.ts';
 import type { SourceStatus, Trips } from '../shared/types.ts';
 import { complain } from './complain.ts';
 import { fetchDrive, findSpot, Refused } from './sources/traffic.ts';
@@ -18,9 +18,17 @@ const SLACK = 1.75;
 const TRY: [Spot, Spot] = [{ name: 'Utrecht', lat: 52.09, lon: 5.12 }, { name: 'Amersfoort', lat: 52.156, lon: 5.388 }];
 
 const spot = z.object({ name: z.string(), lat: z.number(), lon: z.number() });
+const day = z.string().regex(/^[1-7]$/);
+/** The first version held one time for all days. */
+const perDay = (t: unknown) => {
+  const old = z.object({ days: z.array(z.number()), arrive: z.number() }).loose().safeParse(t);
+  if (!old.success) return t;
+  const { days, arrive, ...rest } = old.data;
+  return { ...rest, times: Object.fromEntries(days.map((d) => [d, arrive])) };
+};
 const file = z.object({
   key: z.string().nullable(), last: z.number().int(),
-  list: z.array(z.object({ id: z.number().int(), name: z.string(), from: spot, to: spot, days: z.array(z.number().int().min(1).max(7)), arrive: z.number().int(), usual: z.number().positive() })),
+  list: z.array(z.preprocess(perDay, z.object({ id: z.number().int(), name: z.string(), from: spot, to: spot, times: z.record(day, z.number().int()), usual: z.number().positive() }))),
   /** The day on which someone said that they were going, or not going, by trip. */
   gone: z.record(z.string(), z.string())
 });
@@ -28,7 +36,7 @@ const file = z.object({
 /** What someone fills in. `from` and `to` as they typed it. */
 export const tripBody = z.object({
   id: z.number().int().nullable(), name: z.string().trim().min(1).max(14), from: z.string().trim().min(2).max(120), to: z.string().trim().min(2).max(120),
-  days: z.array(z.number().int().min(1).max(7)).min(1).max(7), arrive: z.number().int().min(180).max(1439)
+  times: z.record(day, z.number().int().min(180).max(1439)).refine((t) => Object.keys(t).length > 0)
 }).strict();
 
 export interface Roads { find(text: string): Promise<Spot | null>; drive(from: Spot, to: Spot, key: string, now: number, leave?: number): Promise<Drive> }
@@ -75,7 +83,7 @@ export class TripBox {
         if (!place) throw new Refused(`WattF vindt "${typed as string}" niet. Probeer straat, huisnummer en plaats.`);
         return place;
       })) as [Spot, Spot];
-      const drive = await this.roads.drive(a, b, key, now), made = { ...rest, days: [...new Set(rest.days)].sort((x, y) => x - y), from: a, to: b, usual: drive.usual };
+      const drive = await this.roads.drive(a, b, key, now), made = { ...rest, from: a, to: b, usual: drive.usual };
       // someone else may have changed the list while the road was looked up
       const { list: current, last, gone } = this.state, next = id ?? last + 1;
       this.drives.set(next, drive);
@@ -95,7 +103,7 @@ export class TripBox {
     if (!key) return;
     await Promise.all(this.waiting(now).map(async (trip) => {
       const arrive = arrivalOn(trip, now), last = this.tried.get(trip.id);
-      if (now < arrive - trip.usual * SLACK * 1000 - AHEAD || now > arrive + AFTER || (last != null && now - last < EVERY)) return;
+      if (arrive == null || now < arrive - trip.usual * SLACK * 1000 - AHEAD || now > arrive + AFTER || (last != null && now - last < EVERY)) return;
       this.tried.set(trip.id, now);
       try {
         const drive = await this.roads.drive(trip.from, trip.to, key, now), leave = arrive - drive.seconds * 1000;
@@ -118,7 +126,7 @@ export class TripBox {
   /** null as long as nobody uses it. */
   get traffic(): SourceStatus | null { return this.state.key && this.state.list.length ? this.source : null; }
 
-  private waiting(now: number): Trip[] { const today = localDate(now); return this.state.list.filter((t) => goesToday(t, now) && this.state.gone[t.id] !== today); }
+  private waiting(now: number): Trip[] { const today = localDate(now); return this.state.list.filter((t) => arrivalOn(t, now) != null && this.state.gone[t.id] !== today); }
 
   private async attempt(work: () => Promise<void>): Promise<string | null> {
     try { await work(); return null; } catch (e) {
