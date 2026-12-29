@@ -9,6 +9,7 @@ import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -33,6 +34,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['tablet', 960, 600], 
       await shot('nu');
 
       await page.getByRole('button', { name: 'Instellingen' }).click();
+      await group(page, 'Weer');
       for (const [i, who] of ['Robin', 'Sam', 'Kim'].entries()) {
         await page.getByLabel(`Naam ${i + 1} voor jasadvies`).fill(who);
         await page.getByLabel(`Naam ${i + 1} voor jasadvies`).press('Enter');

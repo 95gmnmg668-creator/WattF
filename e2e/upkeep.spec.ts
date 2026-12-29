@@ -11,6 +11,7 @@ import { Updater } from '../server/update.ts';
 import { VersionWatch } from '../server/version.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -32,6 +33,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.setViewportSize({ width, height });
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       await page.getByRole('navigation').getByRole('button', { name: 'Instellingen' }).click();
+      await group(page, 'WattF zelf');
       await expect(row('Versie')).toContainText('24 dec 10:00. Er is een nieuwere, van 24 dec 11:00.');
       await shot('nieuwere');
       await row('Versie').getByRole('button', { name: 'Werk bij' }).click();

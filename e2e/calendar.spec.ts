@@ -9,6 +9,7 @@ import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -32,6 +33,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.setViewportSize({ width, height });
       await page.goto(base);
       await go('Instellingen');
+      await group(page, 'Gezin');
       await row.scrollIntoViewIfNeeded();
       await shot('koppelen');
       await row.getByRole('button', { name: 'Koppel', exact: true }).click();
@@ -47,6 +49,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect((await send('Kapper Robin\nTandarts Sam')).status).toBe(200);
       await page.reload();
       await go('Instellingen');
+      await group(page, 'Gezin');
       await expect(row).toContainText('Vandaag om 13:00 ontvangen. Nog 2 afspraken');
       await row.scrollIntoViewIfNeeded();
       await shot('ontvangen');
@@ -67,6 +70,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('verlopen');
 
       await go('Instellingen');
+      await group(page, 'Gezin');
       await row.getByRole('button', { name: 'Ontkoppel' }).click();
       await row.getByRole('button', { name: 'Zeker weten?' }).click();
       await expect(row.getByRole('button', { name: 'Koppel', exact: true })).toBeVisible();

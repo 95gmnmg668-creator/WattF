@@ -9,6 +9,7 @@ import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { HOUR, localDate, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -32,6 +33,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.setViewportSize({ width, height });
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       await go('Instellingen');
+      await group(page, 'Gezin');
       await row.getByRole('button', { name: 'Plak lijst' }).click();
       await row.getByLabel('Lijst met kliko-dagen').fill('morgen GFT');
       await row.getByRole('button', { name: 'Bewaar' }).click();
@@ -58,6 +60,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.reload();
       await expect(page.locator('.agenda')).toHaveText('De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.');
       await go('Instellingen');
+      await group(page, 'Gezin');
       await row.getByRole('button', { name: 'Wis' }).click();
       await row.getByRole('button', { name: 'Zeker weten?' }).click();
       await expect(row.getByRole('button', { name: 'Plak lijst' })).toBeVisible();

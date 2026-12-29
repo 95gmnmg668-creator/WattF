@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { group } from './group.ts';
 
 test.afterEach(async ({ request }) => { await request.put('/api/settings', { data: { look: 'dark' } }); });
 
@@ -28,6 +29,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     await expect(page.locator('.dial')).toBeVisible();
     for (const [look, label, color] of [['donker', 'Donker', 'rgb(20, 22, 27)'], ['licht', 'Licht', 'rgb(255, 255, 255)']] as const) {
       await go('Instellingen');
+      // on a wall every group is looked at, a phone shows the same words
+      if (name === 'wall') for (const one of await page.locator('.group').all()) { await one.click(); expect(await faint(page), `${await one.innerText()}, ${look}`).toEqual([]); }
+      await group(page, 'Scherm');
       const choice = page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: label });
       if (look === 'licht') await choice.click();
       await expect(choice).toHaveAttribute('aria-pressed', 'true');

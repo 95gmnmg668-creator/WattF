@@ -27,7 +27,7 @@ export function CalendarRow({ calendar: { linked, at, count, age, problem }, now
     : linked ? got : local ? 'Open WattF op je iPhone om je agenda te koppelen.' : 'Je iPhone stuurt elke dag de tijd en titel van je afspraken, over je eigen wifi. Ze zijn te zien voor iedereen die dit scherm ziet.');
 
   return (
-    <Row name="Agenda van je iPhone" note={note}>
+    <Row name="Agenda van je iPhone" also="kalender afspraken" note={note}>
       <div className="link">
         {address && at == null && <input ref={box} className="name" readOnly aria-label="Adres voor Opdrachten" value={address} onFocus={(e) => e.target.select()} />}
         {address && at == null && <button type="button" onClick={copy}>{copied ? 'Gekopieerd' : 'Kopieer'}</button>}

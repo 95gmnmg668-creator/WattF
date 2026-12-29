@@ -7,6 +7,7 @@ import { createApp } from '../server/app.ts';
 import { startWattf } from '../server/setup.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
+import { group } from './group.ts';
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -44,6 +45,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.setViewportSize({ width, height });
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       await go('Instellingen');
+      await group(page, 'Gezin');
       await page.getByLabel('Sleutel van TomTom').fill('verzonnen-sleutel');
       await page.locator('.row', { hasText: 'Op tijd vertrekken' }).getByRole('button', { name: 'Bewaar' }).click();
       await add('Robin', '08:30');
