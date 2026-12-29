@@ -2,16 +2,66 @@
 
 **We don't F around.** Wat kost je stroom nu, en wat kun je eraan doen?
 
-WattF is een scherm voor een kleine tablet aan de muur, voor huizen in Nederland. Dezelfde app past op je telefoon. Een kleine computer in huis haalt de prijzen, het weer en de meetwaarden op.
+WattF is een scherm voor een kleine tablet aan de muur, voor huizen in Nederland. Je ziet in euro's wat je huis nu kost en wanneer je beter kunt wachten. Eromheen staan het weer, de agenda, taken, je apparaten en de sterrenhemel. Dezelfde app past op je telefoon.
 
 ![Het scherm Nu in de voorbeeldwoning, tijdens een dure avond](docs/images/nu.png)
 
-- Je ziet in euro's wat je huis nu per uur kost, en welke uren goedkoop of duur zijn.
-- WattF zegt wanneer je beter kunt wassen, drogen of afwassen, en wat dat scheelt.
-- Koppel je apparaten, dan bedien je bijvoorbeeld je lampen, vaatwasser en airco op hetzelfde scherm.
-- Ook het weer, taken voor het gezin en welke kliko buiten moet staan erop.
+Een kleine computer in huis haalt alles op. WattF zelf vraagt geen account en geen abonnement. Het is een hobbyproject in ontwikkeling, zonder garantie of helpdesk.
 
-WattF zelf vraagt geen account en geen abonnement. Het is een hobbyproject in ontwikkeling, zonder garantie of helpdesk.
+## Wat WattF kan
+
+**Stroom en kosten**
+
+- **Nu**: wat je huis per uur kost, met een klok die goedkope en dure uren laat zien. Morgen staat erbij, bekend of geschat.
+- **Tips**: wanneer je beter kunt wassen, drogen, afwassen, douchen of verwarmen, en wat dat scheelt. Pas vanaf 10 cent.
+- **Vandaag en gisteren**: waar je geld heen ging, wat lang aanstond en wat je bespaarde.
+- **Zonnepanelen**: wat ze opleveren, in een eigen ring op de klok.
+
+![Terugblik op gisteren, met de kosten per apparaat](docs/images/terugblik.webp)
+
+**Je apparaten**
+
+- [Lampen](docs/lampen.md) aan en uit, per lamp, per kamer of heel beneden, met kleur en thema's.
+- Vaatwasser starten, meteen of op het goedkoopste moment. WattF zegt wanneer hij klaar is, en wie hem uitruimt krijgt een compliment.
+- Airco's, verwarming en boiler bedienen, en tv's uitzetten.
+- Wasmachine, droger en oven [herkennen aan hun verbruik](docs/herkennen.md), ook als ze niet slim zijn.
+
+Wat daarvan met echte apparaten is geprobeerd, staat bij [Welke apparaten werken](#welke-apparaten-werken).
+
+**[Het weer](docs/weer.md)**
+
+- De verwachting voor jouw plaats, en regen per 5 minuten. De tekening op het scherm volgt de lucht buiten.
+- Meldingen bij mist, storm, onweer, sneeuw en ijzel. Het zijn geen officiële waarschuwingen.
+- Tips zoals *was buiten*, *ramen dicht* en *vorst op komst*.
+- Jas aan of niet, met een eigen advies voor wie het snel koud of warm heeft.
+
+![Het weer van nu, met de komende uren en het jasadvies](docs/images/weer.webp)
+
+**Het gezin**
+
+- [Agenda](docs/agenda.md): de eerstvolgende afspraken, vanaf je iPhone. Nog niet met een echte iPhone geprobeerd.
+- [Niet vergeten](docs/taken.md): korte taken, zoals melk of stofzuigen.
+- [Op tijd vertrekken](docs/vertrek.md): hoe laat iemand weg moet, met de drukte op de weg.
+- [Kliko](docs/kliko.md): welke er buiten moet, vanaf de avond ervoor.
+- Aftellen met oud en nieuw.
+
+**[De sterrenhemel](docs/sterrenhemel.md)**
+
+- Op een heldere avond zie je op Nu welke planeet te zien is, of de maan.
+- Een tik opent de hemel boven je huis, met sterrenbeelden. Vandaar vlieg je in 3D door het zonnestelsel van dit moment.
+- Ook nevels en sterrenstelsels, ruimtevaartuigen, en wanneer het ruimtestation ISS overkomt.
+
+![Saturnus in het zonnestelsel](docs/images/zonnestelsel.webp)
+
+<sub>Kaarten: Solar System Scope (CC BY 4.0), NASA, USGS en Ruslan Kabatsayev (maan, CC BY-SA 4.0), verkleind. Sterren: d3-celestial.</sub>
+
+**En verder**
+
+- [Vragen stellen](docs/spraak.md) in gewone taal, zoals *kan de was nu aan?* Je typt of dicteert ze.
+- Licht of donker, en zelf kiezen welke knoppen op het eerste scherm staan.
+- Bijwerken en een reservekopie maken met een tik, en een logboek van wat er misging.
+
+De foto's komen uit de voorbeeldwoning. Namen, bedragen en afspraken daarop zijn verzonnen.
 
 ## Eerst proberen
 
@@ -65,6 +115,7 @@ Koppelen hoeft niet. Zonder koppeling doet WattF niets met een apparaat. Bediene
 | [SolarEdge-zonnepanelen](docs/meter.md#je-zonnepanelen-erbij) | Opbrengst lezen, een kwartier tot een half uur later | Nee, alleen nagebootst |
 | [LG-tv met webOS](docs/meter.md#je-lg-tvs-erbij) | Zien of hij aan is, en uitzetten | Nee, alleen nagebootst |
 | [Wasmachine, droger en oven](docs/herkennen.md), ook als ze niet slim zijn | Herkennen op de P1-meter, nadat je een beurt opneemt | Getest op openbare metingen van echte apparaten |
+| [Andere apparaten](docs/aansluiten.md), zoals een meetstekker, PlayStation 5 of via Home Assistant | Meekijken | Nee, alleen nagebootst. Kan nog niet in de installatie op de Raspberry Pi |
 
 Voor Bosch, Daikin en SolarEdge maak je één keer een gratis ontwikkelaarsaccount bij de fabrikant. De uitleg staat er stap voor stap bij. Welke cijfers gemeten zijn en welke geschat, staat in [wat is echt en wat niet](docs/stand.md).
 
@@ -98,6 +149,25 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 - `research/`: rekent uit wat automatismes opleveren, met `npm run research`.
 - `data/`: jouw instellingen, sleutels en metingen. Staat in `.gitignore` en hoort nooit in de repository.
 
-## Bronnen en licentie
+## Waarmee is het gemaakt
 
-WattF valt onder de MIT-licentie. Prijzen: [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur | SMARD.de), EnergyZero en de openbare tarievendienst van ANWB Energie, die niet officieel gedocumenteerd is en dus kan veranderen. Weer: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). WattF hoort niet bij deze partijen. De baan van het ISS komt van [CelesTrak](https://celestrak.org).
+**AI.** De code, tests en uitleg zijn geschreven met [Claude Code](https://claude.com/claude-code) van Anthropic. Een mens bedenkt wat WattF moet doen, kiest hoe het eruitziet en keurt het goed. In WattF zelf zit geen AI: de tips en antwoorden zijn vaste rekenregels.
+
+**Bouwstenen.** [Node.js](https://nodejs.org), [TypeScript](https://www.typescriptlang.org), [React](https://react.dev) en [Vite](https://vite.dev). Voor de hemel [three.js](https://threejs.org), astronomy-engine en satellite.js. Verder Zod, ws en lgtv2. Testen gaat met Vitest, Playwright en ESLint. Lettertypen: Inter en Space Grotesk. De volledige lijst staat in [package.json](package.json).
+
+**Gegevens van internet**
+
+| Wat | Bron |
+|---|---|
+| Stroomprijzen | [Energy-Charts](https://energy-charts.info) (CC BY 4.0, Bundesnetzagentur \| SMARD.de), EnergyZero en de tarievendienst van ANWB Energie. Voor die laatste twee zijn geen voorwaarden gevonden. Ze kunnen veranderen of stoppen |
+| Weer | [Open-Meteo](https://open-meteo.com) (CC BY 4.0). De gratis dienst is [alleen voor niet-commercieel gebruik](https://open-meteo.com/en/terms), en dat mag thuis |
+| Regen per 5 minuten | [Buienradar](https://www.buienradar.nl), [alleen voor niet-commercieel gebruik](https://www.home-assistant.io/integrations/buienradar) |
+| Drukte op de weg | [TomTom](https://developer.tomtom.com), met je eigen gratis sleutel |
+| Baan van het ISS | [CelesTrak](https://celestrak.org) |
+| Vaatwasser, Daikin en zonnepanelen | Home Connect, Daikin Onecta en SolarEdge, als je ze koppelt |
+
+**Opgezocht bij anderen.** Hoe je met een apparaat praat, is opgezocht in documentatie van fabrikanten en in open-sourceprojecten, zoals homewizard-energy-api, homebridge-daikin-local, playactor en ioBroker.homeconnect. Daar is geen code uit overgenomen. De lijst met licenties staat in [docs/devices.md](docs/devices.md#bekeken-open-sourceprojecten).
+
+## Licentie
+
+De code van WattF valt onder de [MIT-licentie](LICENSE). De kaarten, foto's en modellen van de sterrenhemel niet: die komen van onder meer NASA, ESA/Hubble, ESO, NOIRLab, Solar System Scope en Stellarium en hebben [hun eigen voorwaarden](web/src/space/README.md). Wil je WattF commercieel gebruiken, zoek dan eerst andere bronnen voor het weer en de regen, en vraag na of je de stroomprijzen mag gebruiken. WattF hoort niet bij de merken en diensten die hier genoemd worden.
