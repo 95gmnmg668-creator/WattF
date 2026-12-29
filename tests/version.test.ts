@@ -33,6 +33,18 @@ it('knows whether there is a newer version, and says nothing when it cannot know
   expect(await newest()).toBe(true);
 });
 
+it('looks again when someone opens the settings, but not at every tap', async () => {
+  let asked = 0;
+  const watch = new VersionWatch({ sha, at }, async () => { asked++; return { sha: asked > 1 ? other : sha, at: at + 60_000 * asked }; });
+  await watch.look(0);
+  await watch.lookSoon(60_000);
+  expect(asked).toBe(1);
+  expect(watch.current!.newest).toBe(true);
+  await watch.lookSoon(120_000);
+  expect(asked).toBe(2);
+  expect(watch.current!.newest).toBe(false);
+});
+
 it('names the version by its date and time in the Netherlands', () => {
   expect(versionText({ at, newest: null })).toBe('Versie 23 dec 18:04');
   expect(versionText({ at, newest: true })).toBe('Versie 23 dec 18:04, de nieuwste');

@@ -8,7 +8,7 @@ import type { Updater } from './update.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const LATEST = 'https://api.github.com/repos/95gmnmg668-creator/WattF/commits/main';
-const EVERY = 60 * 60_000, AGAIN = 5 * 60_000;
+const EVERY = 60 * 60_000, AGAIN = 5 * 60_000, SOON = 2 * 60_000;
 
 interface Commit { sha: string; at: number }
 
@@ -33,12 +33,13 @@ export async function latestVersion(): Promise<Commit> {
   return { sha, at: Date.parse(commit.committer.date) };
 }
 
-/** Which version this is, and whether GitHub has a newer one. Asks once an hour and sends nothing about the home. */
+/** Which version this is, and whether GitHub has a newer one. Asks once an hour, and when someone opens the settings. It sends nothing about the home. */
 export class VersionWatch {
   private own: Commit | null;
   private latest: () => Promise<Commit>;
   private newest: boolean | null = null;
   private found: Commit | null = null;
+  private looked = -Infinity;
   private timer: NodeJS.Timeout | undefined;
   private stopped = false;
 
@@ -63,8 +64,9 @@ export class VersionWatch {
   stop() { this.stopped = true; clearTimeout(this.timer); }
 
   /** false when GitHub did not answer. */
-  async look(): Promise<boolean> {
+  async look(now = Date.now()): Promise<boolean> {
     if (!this.own) return false;
+    this.looked = now;
     try {
       const { sha, at } = await this.latest();
       this.newest = sha === this.own.sha || at <= this.own.at;
@@ -76,6 +78,9 @@ export class VersionWatch {
       return false;
     }
   }
+
+  /** Someone opened the settings. GitHub answers 60 questions an hour, so not at every tap. */
+  async lookSoon(now = Date.now()) { if (now - this.looked >= SOON) await this.look(now); }
 
   /**
    * Installs the version that someone saw on the screen and approved, made at `at`. Looks again first: that version may

@@ -133,6 +133,11 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
         return json(200, access.list(key));
       }
       if (path === '/api/backup' && engine.backup && req.method === 'GET') return engine.backup.send(res);
+      if (path === '/api/update' && req.method === 'POST') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        await watch?.lookSoon();
+        return json(200, {});
+      }
       if (path === '/api/update' && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;

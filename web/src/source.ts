@@ -89,6 +89,9 @@ export async function admitted(remove?: string): Promise<Admitted[] | null> {
   return res?.ok ? ((await res.json()) as Admitted[]) : null;
 }
 
+/** Has WattF look for a newer version now. The state tells what it found. */
+export const lookForUpdate = () => fetch('/api/update', { method: 'POST', signal: AbortSignal.timeout(30_000) }).catch(() => null);
+
 /** Installs the version that someone saw, made at `at`. null when it has begun, otherwise why not. */
 export async function approve(at: number): Promise<string | null> {
   const res = await fetch('/api/update', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ at }), signal: AbortSignal.timeout(30_000) }).catch(() => null);

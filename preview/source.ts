@@ -79,6 +79,7 @@ export const confirmStart = async (): Promise<string | null> => 'Kan niet in het
 export const enterCode = async (): Promise<string | null> => null;
 export interface Admitted { id: string; name: string; added: number; seen: number | null; own: boolean }
 export const admitted = async (): Promise<Admitted[] | null> => null;
+export const lookForUpdate = async () => null;
 export const approve = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const linkCalendar = async (): Promise<string | null> => null;
 export const saveBins = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
