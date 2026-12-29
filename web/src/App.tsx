@@ -21,7 +21,7 @@ const SCREENS = [
 ] as const;
 
 export function App() {
-  const { state, lost, locked, time, change, example, answer, dishes, binsOut, task, learn, lamp, look, scene, climate, boost, tvOff, leave, refresh } = useWattf();
+  const { state, lost, locked, time, change, example, answer, dishes, binsOut, task, learn, appliance, lamp, look, scene, climate, boost, tvOff, leave, refresh } = useWattf();
   const [screen, setScreen] = useState<(typeof SCREENS)[number]['id']>('nu'), [device, open] = useState<string | null>(null);
   // another tap on Instellingen goes back to its start
   const [again, setAgain] = useState(0);
@@ -47,14 +47,14 @@ export function App() {
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d={s.icon} /></svg>{s.label}
             </button>
           ))}
-          {recording && <button type="button" className="recording" aria-label={`WattF neemt de ${recording.name.toLowerCase()} op`} onClick={() => { setScreen('apparaten'); open(recording.id); }}><i aria-hidden="true" />Neemt op</button>}
+          {recording && <button type="button" className="recording" aria-label={recording.own ? `WattF meet: ${recording.name}` : `WattF neemt de ${recording.name.toLowerCase()} op`} onClick={() => { setScreen('apparaten'); open(recording.id); }}><i aria-hidden="true" />Neemt op</button>}
         </nav>
         {lost && <p className="lost" role="alert">{state ? 'WattF antwoordt niet. Dit zijn oude gegevens.' : 'WattF antwoordt niet.'}</p>}
         {!state ? <p className="loading">{lost ? 'Ik blijf het proberen.' : 'Even laden'}</p>
           : recap ? <Recap recap={recap} close={() => setBack(false)} />
           : screen === 'nu' && newYear ? <NewYear state={state} {...newYear} />
           : screen === 'nu' ? <Now state={state} seen={seen} see={setSeen} answer={answer} boost={boost} dishes={dishes} binsOut={binsOut} task={task} leave={leave} lamp={lamp} climate={climate} open={(id) => { setScreen('apparaten'); open(id); }} lookBack={() => setBack(true)} refresh={refresh} change={change} />
-          : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          : screen === 'apparaten' ? <Devices state={state} id={device} open={open} change={change} learn={learn} appliance={appliance} lamp={lamp} shine={look} theme={scene} climate={climate} boost={boost} tvOff={tvOff} dishes={dishes} refresh={refresh} />
           : screen === 'prijzen' ? <Prices state={state} />
           : <SettingsScreen key={again} state={state} change={change} example={example} refresh={refresh} />}
       </main>

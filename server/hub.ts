@@ -21,6 +21,8 @@ function within<T>(work: Promise<T>, ms = 60_000): Promise<T> {
   return Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('geen antwoord')), ms); })]).finally(() => clearTimeout(timer));
 }
 
+const entryOf = (config: DeviceConfig, adapter: Adapter | null): Entry => ({ config, adapter, report: {}, seen: null, tried: 0, busy: null, error: null, problem: null, fails: 0, lit: new Map() });
+
 /** Reads every device at its own pace and remembers the last answer. One broken device never blocks another. */
 export class Hub {
   private entries: Entry[];
@@ -31,8 +33,11 @@ export class Hub {
 
   constructor(config: Config, tokens: TokenStore, simulated: boolean) {
     this.simulated = simulated;
-    this.entries = config.devices.map((d) => ({ config: d, adapter: d.link ? createAdapter(d.link, tokens) : null, report: {}, seen: null, tried: 0, busy: null, error: null, problem: null, fails: 0, lit: new Map() }));
+    this.entries = config.devices.map((d) => entryOf(d, d.link ? createAdapter(d.link, tokens) : null));
   }
+
+  /** Changes which devices without a link there are, while WattF runs. */
+  own(devices: DeviceConfig[]) { this.entries = [...this.entries.filter((e) => e.adapter || !e.config.id.startsWith('eigen-')), ...devices.map((d) => entryOf(d, null))]; }
 
   onRead(listener: (device: Device) => void) { this.listeners.push(listener); }
 

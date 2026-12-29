@@ -124,6 +124,8 @@ export interface Device {
   control?: { last: Command | null; /** Lately gone wrong, for each lamp or group of lamps. */ failed?: Command[]; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
+  /** Only for an appliance that someone added by name: what it takes while it is on, measured on the meter. null as long as nobody measured it. */
+  own?: { watts: number | null };
   /** Only for a device whose maker may tell its use per month: the first month that WattF keeps, such as "2026-03". null when there is none. */
   monthsSince?: string | null;
 }
@@ -134,8 +136,8 @@ export interface Recognition {
   /** Always an estimate. `likely` is false when another appliance or something unknown fits almost as well. */
   guess: { since: number; likely: boolean; busy: boolean; /** Expected end, only when a recording was ended by hand. */ ends: number | null } | null;
   recording: Recording | null;
-  /** How the last recording ended: `mixed` when something else big came on at the start as well, `nothing` when there was too little to see. */
-  result: 'learned' | 'mixed' | 'nothing' | null;
+  /** How the last recording ended: `mixed` when something else big came on at the start as well, `measured` when it was on too shortly or takes too little to recognise, `nothing` when there was too little to see. */
+  result: 'learned' | 'mixed' | 'measured' | 'nothing' | null;
   /** What the meter showed during the last recording. Forgotten when WattF restarts. */
   last: Trace | null;
 }
@@ -161,6 +163,8 @@ export interface Recording extends Trace {
   heating: boolean;
   /** Something else big came on at the start as well. */
   doubt: boolean;
+  /** Only for an appliance that someone added by name. `ready`: the meter was read long enough to see it come on. `seen`: something that came on, `off` again or not. */
+  measuring: { ready: boolean; seen: { watts: number; off: boolean } | null } | null;
 }
 
 /** One program that the start button can start. */
@@ -605,6 +609,8 @@ export interface State {
   version: Version | null;
   /** When someone last fetched a copy of the readings. null where there is nothing to keep. */
   backup: { at: number | null } | null;
+  /** Whether someone can add an appliance by name. */
+  adds: boolean;
   /** Whether this WattF keeps a logbook. */
   logbook: boolean;
 }

@@ -8,7 +8,7 @@ import { localDate } from '../shared/time.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
 /** What cannot be made again. Logins, keys, admitted devices and the calendar stay out: a copy on a phone must not open anything. */
-const KEEP = ['settings.json', 'savings.json', 'finish.json', 'kliko.json', 'taken.json', 'history', 'readings', 'usage', 'months.json', 'recognise', 'logboek'];
+const KEEP = ['settings.json', 'savings.json', 'finish.json', 'kliko.json', 'taken.json', 'eigen.json', 'history', 'readings', 'usage', 'months.json', 'recognise', 'logboek'];
 const file = z.object({ at: z.number() });
 
 /** A copy of the readings and settings, to keep on another device. pi/install.sh puts it back. */
@@ -19,7 +19,7 @@ export class Backup {
   private meter: object;
 
   /** `meter`: the part of meter.json without logins. */
-  constructor(dir: string, meter: { host: string; extra: string[] }) {
+  constructor(dir: string, meter: { host: string }) {
     this.dir = dir;
     this.meter = meter;
     const saved = file.safeParse(readJson(join(dir, 'backup.json')));

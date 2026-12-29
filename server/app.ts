@@ -12,6 +12,7 @@ import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
 import { weekOf } from './logbook-report.ts';
 import { settingsPatch } from './settings.ts';
+import { LONGEST } from './own.ts';
 import type { Running } from './setup.ts';
 import { tripBody } from './trips.ts';
 import { EXAMPLES } from './sim/house.ts';
@@ -26,7 +27,9 @@ const demoPatch = z.object({ day: z.enum(Object.keys(EXAMPLES) as [string, ...st
 const askBody = z.object({ text: z.string().trim().min(1).max(300), previous: z.object({ why: z.string().max(300).nullable(), heating: z.string().max(200).nullable() }).partial().strict().optional() }).strict();
 const removeBody = z.object({ remove: z.string().max(64) }).strict();
 const codeBody = z.object({ code: z.string().max(20) }).strict();
-const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget']) }).strict();
+const learnBody = z.object({ device: z.string().max(60), action: z.enum(['start', 'finish', 'stop', 'cancel', 'forget', 'seen']) }).strict();
+const name = z.string().trim().min(1).max(LONGEST);
+const applianceBody = z.union([z.object({ add: name }).strict(), z.object({ device: z.string().max(100), name }).strict(), z.object({ remove: z.string().max(100) }).strict()]);
 const lookBody = z.object({ device: z.string().max(100) }).strict();
 const startBody = z.object({ device: z.string().max(100), program: z.string().max(1000), at: z.number().nullable() }).strict();
 const stopBody = z.object({ device: z.string().max(100), washing: z.boolean() }).strict();
@@ -196,7 +199,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks', '/api/trips'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/appliance', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks', '/api/trips'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
@@ -209,6 +212,11 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           const wish = learnBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
           if (!engine.recogniser?.[wish.data.action](wish.data.device)) return json(409, { error: 'Dat kan nu niet' });
+        } else if (path === '/api/appliance') {
+          const wish = applianceBody.safeParse(body);
+          if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });
+          const { data } = wish;
+          if (!('add' in data ? engine.addAppliance(data.add) : 'name' in data ? engine.renameAppliance(data.device, data.name) : engine.removeAppliance(data.remove))) return json(409, { error: 'Dat kan nu niet' });
         } else if (path === '/api/lamp') {
           const wish = lampBody.safeParse(body);
           if (!wish.success) return json(400, { error: z.prettifyError(wish.error) });

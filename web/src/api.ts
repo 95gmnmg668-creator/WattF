@@ -7,7 +7,8 @@ import { request } from './source.ts';
 
 export type Wish = { on: boolean; mode?: AircoMode } | { target: number } | { fan: Fan } | { purify: boolean };
 export type BoostTap = { at: number } | { /** Begin at once. */ now: true } | { stop: string } | { id: string; yes: boolean };
-export type Learn = 'start' | 'finish' | 'stop' | 'cancel' | 'forget';
+export type Learn = 'start' | 'finish' | 'stop' | 'cancel' | 'forget' | 'seen';
+export type Name = { add: string } | { device: string; name: string } | { remove: string };
 
 const EVERY = 5000;
 
@@ -62,6 +63,7 @@ export function useWattf() {
     example: (day: string | null, hour: number | null) => void run('/api/demo', { day, hour }),
     refresh: () => void run('/api/state'),
     learn: (device: string, action: Learn) => void run('/api/learn', { device, action }),
+    appliance: (what: Name) => run('/api/appliance', what),
     /** Resolves once WattF knows whether it worked. */
     lamp: (device: string, lamp: string, on: boolean) => run('/api/lamp', { device, lamp, on }),
     scene: (device: string, scene: string, moving: boolean) => run('/api/scene', { device, scene, moving }),

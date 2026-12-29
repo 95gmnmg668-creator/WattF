@@ -40,6 +40,7 @@ import type { FinishWatch } from './finish.ts';
 import type { Hub } from './hub.ts';
 import type { Logbook } from './logbook.ts';
 import type { Months } from './months.ts';
+import type { OwnBox } from './own.ts';
 import type { Recogniser } from './recogniser.ts';
 import type { Savings } from './savings.ts';
 import type { SettingsStore } from './settings.ts';
@@ -117,6 +118,8 @@ export class Engine {
   private imagined: { key: string; month: number; since: number } | null = null;
   /** Learns and recognises appliances in the readings of the meter. Not in the imagined household. */
   recogniser: Recogniser | null = null;
+  /** The appliances that someone added by name. null where nothing can be added. */
+  own: OwnBox | null = null;
   /** What each device did, for looking back. Not in the imagined household. */
   usage: Usage | null = null;
   /** What Daikin told about each month. Only with readings of your own. */
@@ -173,6 +176,46 @@ export class Engine {
     hub.onRead((d) => { this.months?.add(d); });
     if (this.history) hub.onRead((d) => { if (d.report.quarters) this.history!.shine(d.report.quarters); if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
   }
+
+  /** Adds the appliances that someone named themselves. Later ones come in while WattF runs. */
+  names(own: OwnBox) {
+    this.own = own;
+    if (this.recogniser) this.recogniser.measured = (id, watts) => own.measured(id, watts);
+    for (const { id } of own.list) this.recogniser?.knows(id);
+    this.ownChanged();
+  }
+
+  private ownChanged() {
+    const devices = this.own!.devices;
+    this.config.devices = [...this.config.devices.filter((d) => d.link || !d.id.startsWith('eigen-')), ...devices];
+    this.hub.own(devices);
+    this.logbook?.knows(this.config);
+  }
+
+  /** Begins to measure it at once, unless another appliance is being recorded. false when the name cannot be used. */
+  addAppliance(name: string): boolean {
+    const made = !this.taken(name) && this.own?.add(name);
+    if (!made) return false;
+    this.recogniser?.knows(made.id);
+    this.ownChanged();
+    this.recogniser?.start(made.id);
+    return true;
+  }
+
+  renameAppliance(id: string, name: string): boolean {
+    if (this.taken(name, id) || !this.own?.rename(id, name)) return false;
+    this.ownChanged();
+    return true;
+  }
+
+  removeAppliance(id: string): boolean {
+    if (!this.own?.remove(id)) return false;
+    this.recogniser?.drop(id);
+    this.ownChanged();
+    return true;
+  }
+
+  private taken(name: string, id?: string) { return this.config.devices.some((d) => d.id !== id && d.name.toLowerCase() === name.trim().toLowerCase()); }
 
   start() {
     this.timer = setInterval(() => { void this.refresh(); void this.trips.tick(this.clock()); this.saveHistory(); this.watch(); void this.boost?.tick(); }, 60_000);
@@ -559,7 +602,7 @@ export class Engine {
       rest: net == null || sunNow == null ? null : Math.max(0, (net + sunNow) * 1000 - powers.reduce((a, b) => a + b, 0)),
       lights: this.lights(now, devices, prices),
       background: this.background?.(now) ?? null, climate: this.climate.size > 0,
-      sources: [...Object.values(this.status).filter((s) => s.id !== 'rain' || this.sources.rain), ...(this.trips.traffic ? [this.trips.traffic] : [])], version: this.version(), backup: this.backup && { at: this.backup.at }, logbook: !!this.logbook
+      sources: [...Object.values(this.status).filter((s) => s.id !== 'rain' || this.sources.rain), ...(this.trips.traffic ? [this.trips.traffic] : [])], version: this.version(), backup: this.backup && { at: this.backup.at }, adds: !!this.own, logbook: !!this.logbook
     };
   }
 
@@ -625,8 +668,8 @@ export class Engine {
     return devices.map((d) => {
       if (!recogniser.learns(d.id)) return d;
       const match = matches.find((m) => m.id === d.id), likely = !!match && match.share >= 0.8;
-      const recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy, ends: match.ends } : null };
-      return { ...d, recognise, report: likely && match.heating ? { ...d.report, power: { value: match.watts, quality: 'estimated' as const } } : d.report };
+      const own = this.own?.list.find((a) => a.id === d.id), recognise = { ...recogniser.status(d.id), guess: match ? { since: match.since, likely, busy: match.busy, ends: match.ends } : null };
+      return { ...d, recognise, ...(own && { own: { watts: own.watts } }), report: likely && match.heating ? { ...d.report, power: { value: match.watts, quality: 'estimated' as const } } : d.report };
     });
   }
 
