@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aircosIn, onecta, pairOnecta, parseAirco, parseHome, parseTank } from '../server/adapters/onecta.ts';
+import { Months } from '../server/months.ts';
 import { knownAircos, linkBoiler, startMeter } from '../server/meter.ts';
 import { problemIn } from '../server/problem.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { memoryTokens } from '../server/tokens.ts';
-import { HOUR, startOfDay } from '../shared/time.ts';
+import { HOUR, localDate, startOfDay } from '../shared/time.ts';
 import { details } from '../web/src/deviceText.ts';
 import { market, weather } from './helpers.ts';
 
@@ -213,10 +214,17 @@ it('shows the boiler next to the meter, and changes nothing', async () => {
   const room = (s: typeof state) => new Map(details(s.devices.find((d) => d.id === 'heating')!, s));
   expect(room(state).get('Nu')).toBe('20,5 °C');
   expect(room((await texts(answer({ room: null }))).state).get('Binnen gemeten')).toBe('Daikin geeft de kamertemperatuur niet door');
+  expect(shown.get('Verbruik per maand')).toBe('Daikin meldt het niet');
+  const body = answer(), tank = body.at(-1)!.managementPoints[1]!, m = Array.from({ length: 24 }, (_, i) => (i === 2 ? 23 : null));
+  const told = await texts([...body.slice(0, -1), { ...body.at(-1)!, managementPoints: [body.at(-1)!.managementPoints[0]!, { ...tank, consumptionData: { value: { electrical: { heating: { m } } } } }] }]);
+  expect(told.shown.get('Verbruik per maand')).toBe(`Bewaard vanaf maart ${Number(localDate(Date.now()).slice(0, 4)) - 1}`);
+  expect(told.state.devices.find((d) => d.id === 'boiler')!.report.months).toBeUndefined();
   const off = await texts(answer({ on: 'off' }));
   expect(off.shown.get('Warmt op')).toBe('Nee, warm water staat uit');
   expect(off.state.plan.advice.some((a) => a.id === 'boiler')).toBe(false);
   await running.stop();
+  // written when WattF stops, not only once a minute
+  expect(new Months(dir).since('boiler')).toMatch(/-03$/);
   await home.close();
   expect(new Set(daikin.requests)).toEqual(new Set(['POST /oidc/token', 'GET /v1/gateway-devices']));
   expect(new Set(home.requests.map((r) => r.device))).toEqual(new Set(['p1']));

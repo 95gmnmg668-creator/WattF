@@ -101,7 +101,11 @@ export interface Report {
   scenes?: LampScene[];
   /** What it used yesterday in kWh, per two hours from midnight, as its maker tells. null for hours that are not known. */
   yesterday?: (number | null)[];
+  /** What it used per month in kWh, as its maker tells: January to December of last year and then of this year. */
+  months?: Partial<Record<Use, (number | null)[]>>;
 }
+
+export type Use = 'heating' | 'cooling';
 
 export interface Device {
   id: string;
@@ -120,6 +124,8 @@ export interface Device {
   control?: { last: Command | null; /** Lately gone wrong, for each lamp or group of lamps. */ failed?: Command[]; /** The dishwasher has a start button on the screen. */ start?: boolean };
   /** Only for an appliance that WattF can learn to recognise in the readings of the meter. */
   recognise?: Recognition;
+  /** Only for a device whose maker may tell its use per month: the first month that WattF keeps, such as "2026-03". null when there is none. */
+  monthsSince?: string | null;
 }
 
 export interface Recognition {
@@ -522,6 +528,24 @@ export interface Bins { count: number; next: BinDay | null; until: string | null
 /** `key`: whether there is a key for the traffic. `notices`: who has to leave soon or now, the first to go first. */
 export interface Trips { key: boolean; list: (Omit<Trip, 'from' | 'to'> & { from: string; to: string })[]; notices: TripNotice[] }
 
+/** The heating in the last finished month, next to the same month a year earlier. */
+export interface HeatYear {
+  /** Such as "2026-11". */
+  month: string;
+  /** kWh that the maker tells. */
+  kwh: number;
+  /** kWh of a year earlier, converted to the weather of this year. An estimate. */
+  before: number;
+  /** 0.2 is a fifth more than a year earlier. */
+  share: number;
+  /** Euros that the difference costs. null without prices. */
+  extra: number | null;
+  /** `same` when the difference is no larger than chance. */
+  verdict: 'more' | 'less' | 'same';
+  /** Clear and recent enough for a message. */
+  tell: boolean;
+}
+
 export interface State {
   now: number;
   demo: { day: string | null; hour: number | null; /** The example stands on a real date, so the sky is that of that date. */ dated?: boolean } | null;
@@ -558,6 +582,8 @@ export interface State {
   /** When someone has to leave to be on time. */
   trips: Trips;
   heating: HeatingTip | null;
+  /** null without a comparable month, or without the weather of both. */
+  heatYear: HeatYear | null;
   boost: BoostState | null;
   finish: Finish | null;
   devices: Device[];

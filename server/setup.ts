@@ -21,6 +21,7 @@ import { FinishWatch } from './finish.ts';
 import { History } from './history.ts';
 import { Hub } from './hub.ts';
 import { Logbook } from './logbook.ts';
+import { Months } from './months.ts';
 import { Readings } from './readings.ts';
 import { Recogniser } from './recogniser.ts';
 import { Savings } from './savings.ts';
@@ -28,6 +29,7 @@ import { SettingsStore } from './settings.ts';
 import { startFakeHome, type FakeHome } from './sim/devices.ts';
 import { fetchMarket } from './sources/prices.ts';
 import { StationKeeper } from './sources/station.ts';
+import { fetchMonth } from './sources/climate.ts';
 import { fetchRain } from './sources/rain.ts';
 import { fetchThunder, fetchWeather } from './sources/weather.ts';
 import { fileTokens, type TokenStore } from './tokens.ts';
@@ -68,7 +70,7 @@ export interface Running { engine: Engine; fake: FakeHome | null; /** null in th
  * Starts WattF. Without data/config.json it runs on an imitated home on this computer and makes no
  * connection to any device in your home.
  */
-export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather, thunder: fetchThunder, rain: fetchRain }, roads, clock, only, awake, mac = new KeepAwake(), version }: { mac?: KeepAwake; /** Left out in tests: it asks GitHub. */ version?: VersionWatch; dir?: string; sources?: Sources; /** Where the addresses and the traffic come from. */ roads?: Roads; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
+export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMarket, weather: fetchWeather, thunder: fetchThunder, rain: fetchRain, month: fetchMonth }, roads, clock, only, awake, mac = new KeepAwake(), version }: { mac?: KeepAwake; /** Left out in tests: it asks GitHub. */ version?: VersionWatch; dir?: string; sources?: Sources; /** Where the addresses and the traffic come from. */ roads?: Roads; clock?: () => number; /** Exactly these devices, whatever data/config.json says. */ only?: Config; /** Devices are left alone while this is false, except those of BACKGROUND when the settings say so. */ awake?: () => boolean } = {}): Promise<Running> {
   const own = only ?? loadConfig(dir), demo = !own;
   // first, so that it also hears about a damaged file
   const logbook = demo ? null : new Logbook(dir), quiet = logbook && onComplaint((what, e) => logbook.error(what, e)), fallen = (e: unknown) => logbook?.crash(e);
@@ -87,6 +89,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   }
   if (!demo) engine.recogniser = new Recogniser(dir, config.devices);
   if (!demo) engine.usage = new Usage(dir);
+  if (!demo) engine.months = new Months(dir);
   if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) engine.bins = new BinBox(dir);
   if (!demo) engine.tasks = new TaskBox(dir);

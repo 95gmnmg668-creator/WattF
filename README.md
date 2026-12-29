@@ -16,6 +16,7 @@ Een kleine computer in huis haalt alles op. WattF zelf vraagt geen account en ge
 - **Tips**: wanneer je beter kunt wassen, drogen, afwassen, douchen of verwarmen, en wat dat scheelt. Pas vanaf 10 cent.
 - **Vandaag en gisteren**: waar je geld heen ging, wat lang aanstond en wat je bespaarde.
 - **Zonnepanelen**: wat ze opleveren, in een eigen ring op de klok.
+- **Verwarming**: of je warmtepomp meer verbruikt dan [een jaar eerder](docs/meter.md#verwarming-vergeleken-met-een-jaar-eerder), omgerekend naar het weer van nu.
 
 ![Terugblik op gisteren, met de kosten per apparaat](docs/images/terugblik.webp)
 

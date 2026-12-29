@@ -1,5 +1,5 @@
 import { COOLED } from '../../shared/boiler.ts';
-import { at, capital, clock, degrees, euro, moment, period, watts } from '../../shared/format.ts';
+import { at, capital, clock, degrees, euro, moment, monthName, period, watts } from '../../shared/format.ts';
 import { fanName } from './Climate.tsx';
 import type { Activity, CommandStatus, Device, Kind, State } from '../../shared/types.ts';
 
@@ -96,6 +96,7 @@ export function details(d: Device, state: State): [string, string][] {
   }
   add('Legionellacyclus', d.kind === 'boiler' && 'Regelt de warmtepomp zelf. WattF verandert daar niets aan');
   add(d.availability === 'unlinked' ? 'Koppelen kan' : 'Gelezen via', d.availability === 'unlinked' ? LINK[d.kind] ?? 'Via Home Assistant' : `${d.via}${d.simulated ? ', nagebootst' : ''}`);
+  add('Verbruik per maand', d.monthsSince !== undefined && d.availability === 'live' && (d.monthsSince ? `Bewaard vanaf ${monthName(d.monthsSince)}` : 'Daikin meldt het niet'));
   add('Laatst gelezen', d.availability !== 'live' && d.availability !== 'unlinked' && (d.seen ? clock(d.seen) : 'Nog niet gelukt'));
   if (d.control?.start) add('Bedienen', 'Start en stopt alleen als iemand het hier bevestigt');
   else if (d.kind === 'dishwasher' && !d.control && d.via === 'Home Connect' && !d.simulated) add('Bedienen', 'Starten staat uit. Aanzetten kan op je Mac met npm run meter -- vaatwasser');
