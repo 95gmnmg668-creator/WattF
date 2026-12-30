@@ -16,7 +16,9 @@ De namen vul je in bij **Instellingen**, **Gezin**, **Namen van het huishouden**
 
 Het bekertje op het scherm Nu opent de punten van deze week, vanaf maandag. Met **Haal weg** haal je een punt van deze week weer weg. Zonder namen is er geen bekertje.
 
-Wie de meeste punten met de kliko heeft, is de **klikomaster**. Dat kan vanaf 5 punten, en het telt over alle weken. Bij een gelijke stand blijft de oude master. Gaat iemand er echt overheen, dan is er vuurwerk.
+Wie de meeste punten met de kliko heeft, is de **klikomaster**. Dat kan vanaf 5 punten, en het telt over alle weken. Bij een gelijke stand blijft de oude master. Gaat iemand er echt overheen, dan is er vuurwerk. De eerste keer dat je iemand verslaat, is het hele scherm even voor jou.
+
+Na een klusje met de kliko zegt WattF hoeveel punten je nog nodig hebt. De master hoort hoe ver de nummer twee nog weg is. Dat staat ook bij de stand, en nergens anders.
 
 ## Grenzen
 

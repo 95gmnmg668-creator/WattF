@@ -18,7 +18,7 @@ import { Face } from './Face.tsx';
 import { momentAt } from './Sky.tsx';
 import { Fireworks } from './NewYear.tsx';
 import { SHOWN, usePraise } from './praise.ts';
-import { Credits, CupButton, PointPanel, type PointTap } from './Points.tsx';
+import { Credits, CupButton, Honour, PointPanel, type PointTap } from './Points.tsx';
 import { paid } from './Recap.tsx';
 import { Leave } from './Leave.tsx';
 import { Planned } from './Planned.tsx';
@@ -115,7 +115,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, po
   // the panel shows them all already
   // once WattF knows that the chore is done, its message makes room for the compliment
   const praised = done && !(done.chore === 'bin' ? bin : finish) ? done : null;
-  const crowned = praised && praised.chore !== 'dishes' && state.points.crowned && now - state.points.crowned.at < SHOWN;
+  const crowned = praised && praised.chore !== 'dishes' && state.points.crowned && now - state.points.crowned.at < SHOWN, grand = crowned && state.points.crowned!.first ? state.points.master!.name : null;
   const taskRow = state.tasks.due.length > 0 && panel !== 'tasks';
   const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), closePanel = useCallback(() => setPanel(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
   const [closed, setClosed] = useState(() => storage.read('licht')), [told, setTold] = useState(() => storage.read('klok')), [known, setKnown] = useState(() => storage.read('verwarming'));
@@ -161,7 +161,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, po
   if (gazing && flat) return gaze;
   // the sky opens over this screen, because the house in it is where you leave from
   return (<>
-    <div className="now">
+    <div className={grand ? 'now grand' : 'now'}>
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
       {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} jacket={() => setPanel('jacket')} /> : panel === 'jacket' ? <JacketPanel state={state} close={closePanel} change={change} /> : panel === 'tasks' ? <TaskPanel tasks={state.tasks} tick={task} close={closePanel} /> : panel === 'points' ? <PointPanel points={state.points} now={now} tap={point} close={closePanel} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
@@ -232,13 +232,13 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, po
         {state.trips.notices.map((n) => <Leave key={n.id} notice={n} tap={() => leave(n.id)} />)}
         {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank('dishes'); dishes(t); }} />}
         {bin && <BinOut {...binText(bin, now)} kinds={bin.kinds} done={() => { thank('bin', bin.date); binsOut(bin.date); }} />}
-        {praised && <Credits key={praised.chore} praise={praised} points={state.points} tap={point} stay={stayThanked} end={thanked} />}
+        {praised && <Credits key={praised.chore} praise={praised} points={state.points} now={now} tap={point} stay={stayThanked} end={thanked} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
         {taskRow && <TaskRow tasks={state.tasks} tick={task} more={() => { setAsking(false); setPanel('tasks'); }} />}
         {dated && <p className="dated">{dated}</p>}
         {binsOver && <p className="dated">De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.</p>}
       </div>}
-      {crowned && <div className="cheer"><Fireworks /></div>}
+      {crowned && <div className="cheer"><Fireworks />{grand && <Honour name={grand} />}</div>}
       <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
     </div>
     {gaze}

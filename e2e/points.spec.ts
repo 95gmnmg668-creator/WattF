@@ -61,11 +61,11 @@ for (const [name, width, height] of [['wall', 1280, 800], ['small', 960, 600], [
       await inside();
       await shot('wie');
       await credits.getByRole('button', { name: 'Robin' }).click();
-      await expect(credits).toContainText('Punt voor Robin.Dat is nummer 1 deze week.');
+      await expect(credits).toContainText('Punt voor Robin.Nog 4 punten en je bent klikomaster.');
       // the wrong one: back to the names
       await credits.getByRole('button', { name: 'Toch niet' }).click();
       await credits.getByRole('button', { name: 'Kim' }).click();
-      await expect(credits).toContainText('Punt voor Kim.Dat is nummer 1 deze week.');
+      await expect(credits).toContainText('Punt voor Kim.Nog 4 punten en je bent klikomaster.');
       await expect(page.locator('.cheer')).toHaveCount(0);
       await inside();
       await shot('punt');
@@ -90,7 +90,17 @@ for (const [name, width, height] of [['wall', 1280, 800], ['small', 960, 600], [
       await expect(page.locator('.cheer')).toHaveCount(1);
       await inside();
       await page.waitForTimeout(600);
-      await shot('vuurwerk');
+      // the first time that Kim beats someone, everything else makes room
+      await expect(page.locator('.honour')).toHaveText('Kimis de nieuwe klikomaster');
+      await expect(page.locator('.cup')).toBeHidden();
+      const honour = (await page.locator('.honour p').boundingBox())!;
+      expect(honour.x).toBeGreaterThanOrEqual(0);
+      expect(honour.x + honour.width).toBeLessThanOrEqual(width);
+      await shot('onthaal');
+      await credits.getByRole('button', { name: 'Toch niet' }).click();
+      await expect(page.locator('.cheer')).toHaveCount(0);
+      await expect(page.locator('.cup')).toBeVisible();
+      await credits.getByRole('button', { name: 'Kim' }).click();
       running.engine.points.give('Kim', 'dishes', clock - 2 * HOUR);
       running.engine.points.give('Sam', 'dishes', clock - HOUR);
 
@@ -98,7 +108,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['small', 960, 600], [
       await page.getByRole('button', { name: 'Punten' }).click();
       const panel = page.getByRole('region', { name: 'Punten' });
       await expect(panel.locator('.score li')).toHaveText(['Kim3', 'Sam1', 'Robin0', 'Charlie0']);
-      await expect(panel).toContainText('Kim is de klikomaster6 punten met de kliko');
+      await expect(panel).toContainText('Kim is de klikomaster6 punten met de kliko. Robin heeft nog maar 1 punt achterstand.');
       expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
       await shot('stand');
       await panel.getByRole('button', { name: 'Haal punt van Kim weg, kliko buiten' }).first().click();

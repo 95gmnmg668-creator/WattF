@@ -137,9 +137,9 @@ function Year({ year: { month, kwh, before, share, verdict } }: { year: HeatYear
 }
 
 /** Whether clean dishes are still in it, which only people know. */
-function Unload({ device, state: { finish, points }, tap, point }: { device: Device; state: State; point: (tap: PointTap) => void; tap: (tap: Dishes) => void }) {
+function Unload({ device, state: { now, finish, points }, tap, point }: { device: Device; state: State; point: (tap: PointTap) => void; tap: (tap: Dishes) => void }) {
   const { activity } = device.report, { praised, thank, stay, end } = usePraise();
-  if (!finish && praised) return <Credits praise={praised} points={points} tap={point} stay={stay} end={end} />;
+  if (!finish && praised) return <Credits praise={praised} points={points} now={now} tap={point} stay={stay} end={end} />;
   if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => { thank('dishes'); tap({ at: finish.at, action: 'emptied' }); }}>Uitgeruimd</button></div>;
   if (activity === 'running' || activity === 'ready' || stopped(device)) return null;
   return <div className="unload"><button type="button" onClick={() => tap({ action: 'full' })}>Er zit schone vaat in</button></div>;
