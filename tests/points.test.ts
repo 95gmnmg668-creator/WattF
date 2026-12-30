@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { PointBox } from '../server/points.ts';
 import { startWattf } from '../server/setup.ts';
-import { weekStart } from '../shared/points.ts';
+import { chase, cheer, heldFor, weekStart } from '../shared/points.ts';
 import { HOUR } from '../shared/time.ts';
 import { market, weather } from './helpers.ts';
 
@@ -24,7 +24,7 @@ describe('points for chores', () => {
   });
   it('counts per week, and for the title over all weeks', () => {
     const dir = folder(), box = new PointBox(dir);
-    expect(box.status(HOUSE, NOW)).toEqual({ names: HOUSE, week: HOUSE.map((name) => ({ name, count: 0 })), master: null, crowned: null, recent: [] });
+    expect(box.status(HOUSE, NOW)).toEqual({ names: HOUSE, week: HOUSE.map((name) => ({ name, count: 0 })), bins: HOUSE.map((name) => ({ name, count: 0 })), master: null, crowned: null, recent: [] });
     for (let i = 0; i < 5; i++) box.give('Sam', i % 2 ? 'back' : 'bin', NOW - 9 * DAY);
     box.give('Kim', 'bin', NOW - DAY);
     // the dishes do not count for the title
@@ -40,12 +40,30 @@ describe('points for chores', () => {
     expect(give('Sam')).toMatchObject({ master: { name: 'Sam', count: 5 }, crowned: { id: 5, beat: null } });
     expect(give('Sam').crowned).toBeNull();
     expect(give('Kim', 6)).toMatchObject({ master: { name: 'Sam' }, crowned: null });
-    expect(give('Kim')).toMatchObject({ master: { name: 'Kim', count: 7 }, crowned: { id: 13, at: NOW, beat: 'Sam' } });
+    expect(give('Kim')).toMatchObject({ master: { name: 'Kim', count: 7 }, crowned: { id: 13, at: NOW, beat: 'Sam', first: true } });
     box.take(13);
     expect(box.status(HOUSE, NOW)).toMatchObject({ master: { name: 'Sam' }, crowned: null });
     // the number of a point that was taken back is never used again
     expect(give('Kim').crowned!.id).toBe(14);
+    // the second time is no longer the first
+    expect(give('Sam', 2).crowned).toMatchObject({ beat: 'Kim', first: true });
+    expect(give('Kim', 2).crowned).toMatchObject({ beat: 'Sam', first: false });
   });
+  it('builds up to the title, and keeps the master awake', () => {
+    const box = new PointBox(null), says = (name: string, at = NOW) => { box.give(name, 'bin', at); const c = cheer(box.status(HOUSE, NOW), name, NOW); return `${c.title} ${c.text}`; };
+    const old = NOW - 22 * DAY;
+    expect([1, 2, 3, 4].map(() => says('Robin', old))).toEqual(['Punt voor Robin. Nog 4 punten en je bent klikomaster.', 'Punt voor Robin. Nog 3 punten en je bent klikomaster.', 'Je komt in de buurt, Robin. Nog 2 punten en je bent klikomaster.', 'Je bent er bijna, Robin. Nog 1 punt en je bent klikomaster.']);
+    box.give('Robin', 'bin', old);
+    expect(says('Robin')).toBe('Nog steeds klikomaster, Robin. Al 3 weken.');
+    expect(says('Kim')).toBe('Punt voor Kim. Nog 6 punten en je verslaat Robin.');
+    expect(says('Robin')).toBe('Nog steeds klikomaster, Robin. Al 3 weken. Kim staat 6 punten achter.');
+    for (let i = 0; i < 4; i++) says('Kim');
+    expect(says('Kim')).toBe('Je komt in de buurt, Kim. Nog 2 punten en je verslaat Robin.');
+    expect(says('Kim')).toBe('Je bent er bijna, Kim. Nog 1 punt en Robin is verslagen.');
+    expect(chase(box.status(HOUSE, NOW))).toBe('Kim heeft er net zoveel.');
+    expect(says('Robin')).toBe('Pas op je titel, Robin. Kim heeft nog maar 1 punt achterstand.');
+  });
+  it.each([[6, ''], [7, 'Al een week.'], [27, 'Al 3 weken.'], [59, 'Al 8 weken.'], [60, 'Al 2 maanden.']])('counts %i days with the title', (days, text) => { expect(heldFor(NOW - days * DAY, NOW)).toBe(text); });
   it('gives one more for bringing the same bin out and in, as long as both points stand', () => {
     const box = new PointBox(null), now = () => box.status(HOUSE, NOW), count = (name: string) => now().week.find((w) => w.name === name)!.count;
     box.give('Sam', 'bin', NOW, '2030-01-16');
