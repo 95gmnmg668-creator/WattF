@@ -17,6 +17,9 @@ test.use({ deviceScaleFactor: 2 });
 
 for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] as const) {
   test(`shows what the panels gave on a ${name}`, async ({ page }) => {
+    // the last quarter of yesterday only counts five minutes after midnight, so just after midnight the test starts a bit later
+    const clock = Date.now, early = clock() - startOfDay(clock()) < 6 * 60_000;
+    if (early) Date.now = () => clock() + 6 * 60_000;
     const home = await startFakeHome(() => houseAt(14, { temperature: 7, sun: 0 })), edge = await startSolaredge(), dir = mkdtempSync(join(tmpdir(), 'wattf-')), midnight = startOfDay(Date.now(), -1);
     edge.watts = (at) => (sunHeight(at) > 1 ? Math.round(90 * sunHeight(at)) : null);
     fileTokens(join(dir, 'tokens.json')).set('solaredge', solarToken());
@@ -45,6 +48,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('apparaat');
       expect(edge.requests.every((r) => r.startsWith('GET') || r === 'POST /oauth2/token')).toBe(true);
     } finally {
+      Date.now = clock;
       server.closeAllConnections();
       server.close();
       await running.stop();
