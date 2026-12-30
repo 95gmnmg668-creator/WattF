@@ -85,7 +85,8 @@ export interface Seen { seen: number | null; see: (start: number | null) => void
 /** How long a chosen hour stays on screen after letting go. */
 const LINGER = 4000;
 
-function caption(cost: number | null, exporting: boolean): string {
+/** What the amount in the middle means. */
+export function caption(cost: number | null, exporting: boolean): string {
   if (cost != null && cost < -0.004) return 'Winst per uur';
   return cost != null && cost > 0.004 && exporting ? 'Verlies per uur' : 'Kosten per uur';
 }

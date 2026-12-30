@@ -25,7 +25,7 @@ type When = 'never' | 'summer' | 'always';
 const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen', jacket: 'Jas' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
-export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {
+export function SettingsScreen({ state, change, example, refresh, guarded, guard }: { state: State; /** Whether this screen goes black by itself. */ guarded: boolean; guard: (on: boolean) => void; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {
   const [reading, setReading] = useState(false), [group, setGroup] = useState<string | null>(null), [seek, setSeek] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
   const { settings: s, contract, demo } = state, named = s.wearers.filter((w) => w.name), round = possible(state.devices), shown = picks(state.devices, s);
@@ -116,6 +116,9 @@ export function SettingsScreen({ state, change, example, refresh }: { state: Sta
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}
       <Row name="Weergave" also="licht donker thema kleur" note="Op al je schermen. Nu houdt altijd de kleuren van de lucht.">
         <Choice<'dark' | 'light'> name="Weergave" value={s.look} pick={(look) => change({ look })} options={[{ value: 'dark', label: 'Donker' }, { value: 'light', label: 'Licht' }]} />
+      </Row>
+      <Row name="OLED-scherm beschermen" also="inbranden inbranding schermbeveiliging zwart" note="Alleen op dit scherm. Na 5 minuten zonder aanraking wordt het zwart, met klein wat stroom nu kost. Dat verspringt elke minuut. Tik om terug te gaan. Voor een LCD-scherm is dit niet nodig.">
+        <div className="link"><Toggle name="OLED-scherm beschermen" on={guarded} wish={null} tap={guard} /></div>
       </Row>
       {round.length > 0 && (
         <Row name="Knoppen op Nu" also={`startscherm ${round.map((x) => x.name).join(' ')}`} note={`Zet aan wat je op het eerste scherm wilt zien, hooguit ${MOST}.${round.some((x) => x.kind === 'airco') ? ' Zomer is van mei tot en met september.' : ''}`}>

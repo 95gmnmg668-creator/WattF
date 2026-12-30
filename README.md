@@ -60,6 +60,7 @@ Wat daarvan met echte apparaten is geprobeerd, staat bij [Welke apparaten werken
 
 - [Vragen stellen](docs/spraak.md) in gewone taal, zoals *kan de was nu aan?* Je typt of dicteert ze.
 - Licht of donker, en zelf kiezen welke knoppen op het eerste scherm staan.
+- Een OLED-scherm beschermen tegen inbranden. Dan wordt het na 5 minuten zwart, met alleen wat stroom nu kost.
 - Bijwerken en een reservekopie maken met een tik, en een logboek van wat er misging.
 
 De foto's komen uit de voorbeeldwoning. Namen, bedragen en afspraken daarop zijn verzonnen.
