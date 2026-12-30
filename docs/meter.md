@@ -257,9 +257,13 @@ Op Nu komt alleen een melding als het verschil duidelijk is: minstens 20% en €
 
 De vergelijking werkt met een echte warmtepomp van Daikin.
 
+## Vandaag
+
+Op het scherm Nu staat altijd wat vandaag tot nu toe kostte, en waar je op uitkomt als je zo doorgaat. Dat laatste is een schatting. Miste WattF een stuk van de dag, dan is ook het eerste bedrag deels geschat en staat er ± voor. Zonder prijzen staan de bedragen er niet.
+
 ## Gisteren
 
-Op het scherm Nu staat wat je stroom gisteren kostte. Tik erop voor een terugblik: wat het meeste kostte, wat lang aanstond en soms een tip voor vandaag.
+Tik op die bedragen voor een terugblik op gisteren: wat het meeste kostte, wat lang aanstond en soms een tip voor vandaag.
 
 | Wat | Hoe WattF het weet |
 |---|---|
@@ -278,7 +282,7 @@ Vanaf 6:00 staat vandaag erbij: wat je tot nu toe kwijt bent, naast gisteren tot
 
 Verder:
 
-- De regel staat er pas als de meter en de prijzen de hele dag dekken. Per apparaat begint het bij de eerste hele dag na het bijwerken.
+- De terugblik is er pas als de meter en de prijzen de hele dag dekken. Per apparaat begint het bij de eerste hele dag na het bijwerken.
 - Een vergelijking met een normale dag zit er nog niet in.
 - Dit is met nagebootste apparaten getest. Of jouw Daikin zijn verbruik meldt, is nog niet bekend.
 

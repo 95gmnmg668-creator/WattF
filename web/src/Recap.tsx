@@ -2,7 +2,7 @@ import { clock, energy, euro } from '../../shared/format.ts';
 import type { Compared, Recap as Day } from '../../shared/types.ts';
 
 /** With solar panels a day can bring in money. */
-export const paid = (total: number, measured: boolean) => `${measured ? '' : '±\u00a0'}${euro(Math.abs(total))}${total < -0.004 ? ' verdiend' : ''}`;
+const paid = (total: number, measured: boolean) => `${measured ? '' : '±\u00a0'}${euro(Math.abs(total))}${total < -0.004 ? ' verdiend' : ''}`;
 
 /** Keeps the sign and the amount on one line. */
 const about = (cost: number) => `±\u00a0${euro(cost)}`;
