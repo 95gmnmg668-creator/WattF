@@ -108,13 +108,13 @@ function boostText({ boost, now, devices }: State): { title: string; text: strin
 
 export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, leave, lamp, climate, open, lookBack, refresh, change }: { state: State; change: (patch: Partial<Settings>) => Promise<void>; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; task: (id: number, done: boolean) => void; leave: (id: number) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
   const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | 'jacket' | 'tasks' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
-  const { outside, sky, remark, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
+  const { outside, sky, clockChange, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state), bin = state.bins.notice, binsOver = !!state.bins.until && !state.bins.next, heavens = heavensNow(state);
   // the panel shows them all already
   const taskRow = state.tasks.due.length > 0 && panel !== 'tasks';
   const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), closePanel = useCallback(() => setPanel(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
-  const [closed, setClosed] = useState(() => storage.read('licht')), [enjoyed, setEnjoyed] = useState(() => storage.read('mooi')), [known, setKnown] = useState(() => storage.read('verwarming'));
-  const close = () => { storage.write('licht', today); setClosed(today); }, enjoy = () => { storage.write('mooi', today); setEnjoyed(today); };
+  const [closed, setClosed] = useState(() => storage.read('licht')), [told, setTold] = useState(() => storage.read('klok')), [known, setKnown] = useState(() => storage.read('verwarming'));
+  const close = () => { storage.write('licht', today); setClosed(today); }, tell = () => { storage.write('klok', today); setTold(today); };
 
   const price = plan.ring[0]?.price, calm = price != null && bandOf(price) === BANDS[0], several = (lights?.names.length ?? 0) > 1;
   // the joke about the lamps is the first to go when there is something to know about outside
@@ -136,9 +136,9 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
   // a message about the heating that needs someone comes to the front, whatever tip is open
   const [paged, setPaged] = useState<{ to: number; past?: string; /** Someone just asked for this, so that is what they want to see. */ stay?: 'dishes' }>({ to: 0 }), stays = paged.stay ? tips.indexOf(paged.stay) : -1, turned = paged.past !== shift?.title ? 0 : stays < 0 ? paged.to : stays, turn = (to: number) => setPaged({ to, past: shift?.title }), stay = () => setPaged({ to: turned, past: shift?.title, stay: 'dishes' });
   const shown = tips[turned % tips.length] ?? null;
-  // a wink never competes: only when there is no tip, peak, bad weather, appointment or message. Snow is worth a smile
+  // the clock never competes: only when there is no tip, peak, bad weather, appointment or message
   const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || !!bin || state.trips.notices.length > 0 || praised || state.agenda.length > 0 || state.tasks.due.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
-  const wink = !busy && enjoyed !== today ? remark : null;
+  const tonight = !busy && told !== today ? clockChange : null;
   const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now), extra = shown === 'boost' ? water : shown === 'shift' ? shift : shown === 'dishes' ? begun : null, aboutWater = shown === 'boost', more = shown === 'year' ? year : null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
   // what one tap can do about the tip, or with sun to spare
@@ -210,7 +210,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, task, le
             <i style={{ width: `${Math.max(4, (Math.max(0, r.cost) / most) * 100)}%`, background: colorOf(r.price) }} />
           </div>
         ))}
-        {wink && <p className="wink">{wink.title}{wink.text && ` ${wink.text}`} <button type="button" onClick={enjoy}>{wink.button}</button></p>}
+        {tonight && <p className="aside">{tonight} <button type="button" onClick={tell}>Goed om te weten</button></p>}
         {note && !shown && (
           <div className="note">
             <strong>{list(note.names)} {several ? 'hebben' : 'heeft'} het licht nog aan.</strong>

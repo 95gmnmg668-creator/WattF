@@ -1,6 +1,5 @@
 import type { Look, Point } from './light.ts';
 import type { WeatherNote } from './outside.ts';
-import type { Remark } from './remarks.ts';
 import type { Jacket, Wearer } from './jacket.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
@@ -587,8 +586,8 @@ export interface State {
   outside: WeatherNote[];
   /** What to do because of the weather, the most urgent first. */
   sky: SkyTip[];
-  /** A wink about the day outside. */
-  remark: Remark | null;
+  /** What happens to the clock tonight, on the day before it changes. */
+  clockChange: string | null;
   /** Whether to wear a jacket today. null without a forecast. */
   jacket: Jacket | null;
   money: Money;
