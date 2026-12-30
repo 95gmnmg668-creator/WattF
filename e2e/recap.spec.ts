@@ -20,7 +20,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     await page.request.put('/api/demo', { data: { day: 'gewoon', hour: 14 } });
     await page.goto('/');
     const line = page.locator('.day-cost');
-    await expect(line).toHaveText(/^Vandaag tot nu€\d+,\d\dAls je zo doorgaat±€\d+,\d\d$/);
+    await expect(line).toHaveText(/^Vandaag tot nu€\d+,\d\dEind van de dag±€\d+,\d\d$/);
     await line.scrollIntoViewIfNeeded();
     // both amounts keep their place, also on a dear day
     const [now, end] = (await line.textContent())!.match(/€\d+,\d\d/g)!, high = (await line.boundingBox())!.height;
@@ -81,7 +81,7 @@ test('at home it only shows what is known', async ({ page }) => {
   const back = page.getByRole('button', { name: /^Vandaag tot nu/ });
   // without yesterday today still has its amounts, with nothing to tap
   const first = await open();
-  await expect(page.locator('.day-cost')).toHaveText(/^Vandaag tot nu.*€\d.*Als je zo doorgaat±€\d/);
+  await expect(page.locator('.day-cost')).toHaveText(/^Vandaag tot nu.*€\d.*Eind van de dag±€\d/);
   await expect(back).toHaveCount(0);
   await first();
   writeFileSync(join(dir, 'history', `${date}.json`), JSON.stringify({ quarters }));

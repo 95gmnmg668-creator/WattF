@@ -240,7 +240,7 @@ function DayCost({ state: { money, recap, demo }, open }: { state: State; open: 
   if (money.soFar == null || money.today == null) return null;
   const parts = <>
     <span>Vandaag tot nu<strong>{!money.measured && !demo && <i>±</i>}{euro(money.soFar)}</strong></span>
-    <span>Als je zo doorgaat<strong><i>±</i>{euro(money.today)}</strong></span>
+    <span>Eind van de dag<strong><i>±</i>{euro(money.today)}</strong></span>
   </>;
   return recap ? <button type="button" className="day-cost" onClick={open}>{parts}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button> : <div className="day-cost">{parts}</div>;
 }

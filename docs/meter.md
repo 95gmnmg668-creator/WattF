@@ -259,7 +259,7 @@ De vergelijking werkt met een echte warmtepomp van Daikin.
 
 ## Vandaag
 
-Op het scherm Nu staat altijd wat vandaag tot nu toe kostte, en waar je op uitkomt als je zo doorgaat. Dat laatste is een schatting. Miste WattF een stuk van de dag, dan is ook het eerste bedrag deels geschat en staat er ± voor. Zonder prijzen staan de bedragen er niet.
+Op het scherm Nu staat altijd wat vandaag tot nu toe kostte, en waar je aan het eind van de dag op uitkomt. Dat laatste is een schatting. Miste WattF een stuk van de dag, dan is ook het eerste bedrag deels geschat en staat er ± voor. Zonder prijzen staan de bedragen er niet.
 
 ## Gisteren
 

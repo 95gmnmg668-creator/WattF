@@ -12,7 +12,7 @@ export function Prices({ state }: { state: State }) {
     <div className="prices">
       <div className="money">
         <p>Vandaag tot nu{!money.measured && money.soFar != null && ', geschat'}<strong>{amount(money.soFar)}</strong></p>
-        <p>Als je zo doorgaat<strong>{amount(money.today)}</strong></p>
+        <p>Eind van de dag<strong>{amount(money.today)}</strong></p>
         <p>Nu per kWh<strong>{amount(current?.buy ?? null)}</strong></p>
       </div>
       {state.saved && <Saved saved={state.saved} now={now} demo={!!state.demo} />}
