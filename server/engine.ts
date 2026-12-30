@@ -33,6 +33,7 @@ import type { OnectaControl } from './control/onecta.ts';
 import type { CommandLog } from './control/log.ts';
 import type { Television } from './control/webos.ts';
 import { BinBox } from './bins.ts';
+import { PointBox } from './points.ts';
 import { TaskBox } from './tasks.ts';
 import { TripBox } from './trips.ts';
 import type { Backup } from './backup.ts';
@@ -141,6 +142,8 @@ export class Engine {
   bins = new BinBox(null);
   /** What the family must not forget. Kept in memory only in the imagined household. */
   tasks = new TaskBox(null);
+  /** Who did which chore. Kept in memory only in the imagined household. */
+  points = new PointBox(null);
   /** Who has to leave when. Not used in the imagined household, which has someone of its own. */
   trips = new TripBox(null);
   /** The day on which someone tapped the message in the imagined household. */
@@ -509,6 +512,12 @@ export class Engine {
     return this.cheaperFor(hours);
   }
 
+  /** Who belongs to the household. */
+  household(): string[] {
+    const typed = [...new Set(this.settings.current.wearers.map((w) => w.name).filter(Boolean))];
+    return typed.length || !this.demo ? typed : PEOPLE;
+  }
+
   now(): number {
     const day = this.example();
     if (!day) return this.clock();
@@ -627,7 +636,7 @@ export class Engine {
       prices, past: this.past(now, prices, forecast), weather: here ? (rain ? rainNow(here, rain, now) : here) : null, outlook, rain, outside: weatherNotes(outlook, now, rain),
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices), recap: this.recap(now, devices, prices, forecast, plan, loads),
-      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), tasks: this.tasks.status(now), trips: this.demo ? exampleTrips(now, this.left === localDate(now)) : this.trips.status(now), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
+      agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), tasks: this.tasks.status(now), points: this.points.status(this.household(), now), trips: this.demo ? exampleTrips(now, this.left === localDate(now)) : this.trips.status(now), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
       clockChange: clockChangeOf(now),
       jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say

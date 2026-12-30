@@ -303,6 +303,8 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
 }
 
 test('keeps saying that the dishwasher is full until someone empties it', async ({ page }) => {
+  // the compliment stays for 20 seconds, twice
+  test.slow();
   let finish: object | null = null, hours = 0;
   const taps: { action: string }[] = [];
   const full = () => { finish = { name: 'Vaatwasser', sure: true, seen: false, told: false }; hours = 0; };
@@ -328,8 +330,8 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
     await expect(page.getByRole('status')).toContainText('Schone vaat voor Robin');
     await expect(page.getByRole('status')).toContainText('Al 4 uur');
     await page.getByRole('button', { name: 'Uitgeruimd' }).click();
-    await expect(page.getByRole('status')).toContainText('Lekker bezig, Robin.');
-    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 9000 });
+    await expect(page.getByRole('status')).toContainText('Ik wil de credits');
+    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 23_000 });
   }
   expect(taps.map((t) => t.action)).toEqual(['seen', 'emptied', 'seen', 'emptied']);
 });

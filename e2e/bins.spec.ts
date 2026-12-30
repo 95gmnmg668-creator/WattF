@@ -26,10 +26,12 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const shot = async (what: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kliko-${name}-${what}.png` }); };
     const go = (to: string) => page.getByRole('navigation').getByRole('button', { name: to }).click(), row = page.locator('.row', { hasText: 'Kliko-dagen' });
+    const claim = async () => { await page.getByRole('button', { name: 'Ik wil de credits' }).click(); await page.locator('.credits').getByRole('button', { name: 'Robin' }).click(); };
     // relative to today, so these days follow no real schedule
     const day = (n: number) => localDate(startOfDay(midnight, n) + HOUR);
     try {
       await running.engine.hub.poll(true);
+      running.engine.settings.update({ wearers: [{ name: 'Robin', shift: 0, settled: 0, told: null }] });
       await page.setViewportSize({ width, height });
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       await go('Instellingen');
@@ -55,6 +57,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('avond');
       await page.getByRole('button', { name: 'Staat buiten' }).click();
       await expect(page.locator('.bin')).toHaveCount(0);
+      await claim();
 
       // the next day, once it has been emptied
       clock = startOfDay(midnight, 1) + 16 * HOUR;
@@ -63,12 +66,15 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('binnen');
       await page.getByRole('button', { name: 'Staat binnen' }).click();
       await expect(page.locator('.bin')).toHaveCount(0);
+      await claim();
+      await expect(page.locator('.credits')).toContainText('Robin krijgt een bonuspunt.');
+      await shot('bonus');
 
       clock = startOfDay(midnight, 5) + 12 * HOUR;
       await page.reload();
       await expect(page.locator('.bin')).toContainText('Haal de kliko met restafval weer binnen.');
       await page.getByRole('button', { name: 'Staat binnen' }).click();
-      await expect(page.locator('.agenda')).toHaveText('De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.');
+      await expect(page.locator('.agenda')).toContainText('De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.');
       await go('Instellingen');
       await group(page, 'Gezin');
       await row.getByRole('button', { name: 'Wis' }).click();

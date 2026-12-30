@@ -83,6 +83,9 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .spark circle { stroke: none; }
 .fireworks path { fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-dasharray: 0.3 9; stroke-dashoffset: -0.6; }
 .fireworks .rise { opacity: 0; }
+/* over everything, and never in the way of a tap */
+.cheer { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }
+.cheer svg { position: absolute; top: 0; left: 2.75rem; width: 27.5rem; aspect-ratio: 1; overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .eve .fuse { transition: stroke-dasharray 1s linear; }
   .spark { transition: transform 1s linear; }
@@ -311,6 +314,21 @@ nav [aria-current] { background: var(--ink); color: var(--paper); }
 .panel .to-sky { min-height: max(44px, 3.5rem); padding: 0 1rem; display: flex; align-items: center; gap: 0.875rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; }
 .panel .to-sky > svg:last-child { height: 0.875rem; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .planet { position: absolute; z-index: 1; top: calc(1.75rem + 2 * max(44px, 2.75rem)); right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); padding: 0; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.09); }
+.cup { position: absolute; z-index: 1; top: calc(2.25rem + 3 * max(44px, 2.75rem)); right: 0.75rem; width: max(44px, 2.75rem); height: max(44px, 2.75rem); padding: 0; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.85); background: rgb(255 255 255 / 0.09); }
+.cup svg { width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* with many names the buttons go on below */
+.credits .taps { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+.panel .score { display: grid; justify-content: stretch; gap: 0.5rem; }
+.panel .score li { display: grid; grid-template-columns: 6rem 1fr 2rem; justify-items: stretch; align-items: center; gap: 0.75rem; font-size: 1.125rem; font-weight: 600; }
+.panel .score span { font-size: 1.125rem; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel .score i { height: 0.75rem; border-radius: 0.375rem; background: #7ed08a; }
+.panel .score strong { grid-column: 3; text-align: right; font-variant-numeric: tabular-nums; }
+.panel .master { padding: 0.625rem 0.875rem; border-radius: 0.875rem; background: rgb(255 255 255 / 0.12); font-size: 0.9375rem; }
+.panel .master strong { display: block; font-size: 1.125rem; }
+.panel .given { max-height: 11rem; overflow-y: auto; display: grid; justify-content: stretch; gap: 0.375rem; }
+.panel .given li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.panel .given span { display: block; font-size: 0.875rem; color: rgb(255 255 255 / 0.75); }
+.panel .given button { flex: none; min-height: 44px; padding: 0 0.75rem; border-radius: 0.625rem; background: rgb(255 255 255 / 0.12); font-weight: 600; white-space: nowrap; }
 .planet > svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* something is going on up there */
 .planet.special { background: rgb(8 12 24 / 0.55); box-shadow: 0 0 0 2px rgb(255 217 138 / 0.9), 0 0 1.125rem 0.25rem rgb(255 205 110 / 0.45); }
@@ -809,7 +827,7 @@ select { min-width: 13rem; }
   nav { flex: 0 0 auto; flex-direction: row; padding: 0.5rem 0.625rem calc(0.5rem + env(safe-area-inset-bottom)); margin-top: auto; }
   nav button { flex: 1 0 auto; height: 3.75rem; padding: 0 0.25rem; }
   .now { flex-direction: column; padding: 1rem 1.25rem 0; gap: 0; overflow-x: hidden; overflow-y: auto; justify-content: flex-start; }
-  .asker, .weather-sign, .planet { right: 0.375rem; }
+  .asker, .weather-sign, .planet, .cup { right: 0.375rem; }
   /* the ground goes on below the drawing */
   .eve::before { content: ''; flex: 1; }
   .eve::after { content: ''; flex: 2.5; align-self: stretch; margin: 0 -1.25rem; background: var(--ground); }

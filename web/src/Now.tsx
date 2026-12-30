@@ -16,7 +16,9 @@ import type { Heavens } from '../../shared/heavens.ts';
 import { Gaze, heavensNow, HeavenPanel, HeavenSign, isFlat } from './Heavens.tsx';
 import { Face } from './Face.tsx';
 import { momentAt } from './Sky.tsx';
-import { praise, usePraise } from './praise.ts';
+import { Fireworks } from './NewYear.tsx';
+import { SHOWN, usePraise } from './praise.ts';
+import { Credits, CupButton, PointPanel, type PointTap } from './Points.tsx';
 import { paid } from './Recap.tsx';
 import { Leave } from './Leave.tsx';
 import { Planned } from './Planned.tsx';
@@ -106,11 +108,14 @@ function boostText({ boost, now, devices }: State): { title: string; text: strin
   return current?.state === 'ended' && (current.outcome === 'missed' || current.outcome === 'failed') ? outcomeOf(current, now) : null;
 }
 
-export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, task, leave, lamp, climate, open, lookBack, refresh, change }: { state: State; change: (patch: Partial<Settings>) => Promise<void>; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; binsIn: (date: string) => void; task: (id: number, done: boolean) => void; leave: (id: number) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
-  const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | 'jacket' | 'tasks' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), [praised, thank] = usePraise();
+export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, task, point, leave, lamp, climate, open, lookBack, refresh, change }: { state: State; change: (patch: Partial<Settings>) => Promise<void>; /** Opens what yesterday cost. */ lookBack: () => void; answer: (id: string, yes: boolean) => void; boost: (tap: BoostTap) => Promise<void>; dishes: (tap: Dishes) => void; binsOut: (date: string) => void; binsIn: (date: string) => void; task: (id: number, done: boolean) => void; point: (tap: PointTap) => void; leave: (id: number) => void; lamp: (device: string, lamp: string, on: boolean) => Promise<void>; climate: (device: string, wish: Wish) => Promise<void>; /** Opens one of the devices. */ open: (device: string) => void; refresh: () => void } & Seen) {
+  const [asking, setAsking] = useState(false), [panel, setPanel] = useState<'weather' | 'sky' | 'jacket' | 'tasks' | 'points' | null>(null), [gazing, setGazing] = useState<Heavens | null>(null), { praised: done, thank, stay: stayThanked, end: thanked } = usePraise();
   const { outside, sky, clockChange, plan, heating, shower, now, lights, money, finish, recap } = state, { group } = plan, today = localDate(now);
   const dated = calendarAge(state), bin = state.bins.notice, back = state.bins.back, binsOver = !!state.bins.until && !state.bins.next, heavens = heavensNow(state);
   // the panel shows them all already
+  // once WattF knows that the chore is done, its message makes room for the compliment
+  const praised = done && !{ bin, back, dishes: finish }[done.chore] ? done : null;
+  const crowned = praised && praised.chore !== 'dishes' && state.points.crowned && now - state.points.crowned.at < SHOWN;
   const taskRow = state.tasks.due.length > 0 && panel !== 'tasks';
   const [flat, setFlat] = useState(false), closeSky = useCallback(() => setGazing(null), []), closePanel = useCallback(() => setPanel(null), []), noDepth = useCallback(() => setFlat(true), [setFlat]);
   const [closed, setClosed] = useState(() => storage.read('licht')), [told, setTold] = useState(() => storage.read('klok')), [known, setKnown] = useState(() => storage.read('verwarming'));
@@ -137,7 +142,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, 
   const [paged, setPaged] = useState<{ to: number; past?: string; /** Someone just asked for this, so that is what they want to see. */ stay?: 'dishes' }>({ to: 0 }), stays = paged.stay ? tips.indexOf(paged.stay) : -1, turned = paged.past !== shift?.title ? 0 : stays < 0 ? paged.to : stays, turn = (to: number) => setPaged({ to, past: shift?.title }), stay = () => setPaged({ to: turned, past: shift?.title, stay: 'dishes' });
   const shown = tips[turned % tips.length] ?? null;
   // the clock never competes: only when there is no tip, peak, bad weather, appointment or message
-  const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || !!bin || !!back || state.trips.notices.length > 0 || praised || state.agenda.length > 0 || state.tasks.due.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
+  const busy = tips.some((t) => t != null) || !!plan.peak || plan.mood === 'wait' || !!note || !!finish || !!bin || !!back || state.trips.notices.length > 0 || !!praised || state.agenda.length > 0 || state.tasks.due.length > 0 || money.perHour == null || outside.some((w) => w.severe && w.kind !== 'snow');
   const tonight = !busy && told !== today ? clockChange : null;
   const cloud = shown && typeof shown === 'object' && 'title' in shown ? shown : null, tip = typeof shown === 'string' || cloud ? null : shown as Plan['tips'][number] | null, fresh = shown === 'shower' ? shower : null, warmth = shown === 'heating' ? heating : null, words = warmth && heatingText(warmth, now), extra = shown === 'boost' ? water : shown === 'shift' ? shift : shown === 'dishes' ? begun : null, aboutWater = shown === 'boost', more = shown === 'year' ? year : null;
   const [costNow, later, laterAt, laterPrice] = tip ? [tip.now, tip.later, tip.at, tip.price] : [group.now, group.later, group.laterAt, group.laterPrice];
@@ -159,10 +164,11 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, 
     <div className="now">
       <Dial state={state} seen={seen} see={see} />
       <Shortcuts state={state} lamp={lamp} climate={climate} open={open} refresh={refresh} />
-      {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} jacket={() => setPanel('jacket')} /> : panel === 'jacket' ? <JacketPanel state={state} close={closePanel} change={change} /> : panel === 'tasks' ? <TaskPanel tasks={state.tasks} tick={task} close={closePanel} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
+      {asking ? <Ask open={setAsking} refresh={refresh} /> : panel === 'weather' ? <Weather state={state} close={closePanel} jacket={() => setPanel('jacket')} /> : panel === 'jacket' ? <JacketPanel state={state} close={closePanel} change={change} /> : panel === 'tasks' ? <TaskPanel tasks={state.tasks} tick={task} close={closePanel} /> : panel === 'points' ? <PointPanel points={state.points} now={now} tap={point} close={closePanel} /> : panel === 'sky' ? <HeavenPanel state={state} close={closePanel} go={look} /> : <>
       <button type="button" className="asker" aria-label="Vraag iets" onClick={() => setAsking(true)}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" /></svg></button>
       <WeatherSign state={state} open={() => setPanel('weather')} />
       <HeavenSign heavens={heavens} open={() => setPanel('sky')} />
+      {state.points.names.length > 0 && <CupButton open={() => setPanel('points')} />}
       <section className="advice">
         <p className="today">{dayOf(seen ?? now)}</p>
         {outside.length > 0 && <ul className="outside" aria-label="Weer">{outside.map((w) => <li key={w.text} className={w.severe ? 'severe' : undefined}><svg aria-hidden="true" viewBox="0 0 24 24"><path d={OUTSIDE[w.kind]} /></svg>{w.text}</li>)}</ul>}
@@ -224,15 +230,16 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, 
       </section></>}
       {(state.trips.notices.length > 0 || finish || bin || back || binsOver || praised || state.agenda.length > 0 || taskRow || dated) && <div className="agenda">
         {state.trips.notices.map((n) => <Leave key={n.id} notice={n} tap={() => leave(n.id)} />)}
-        {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank(); dishes(t); }} />}
-        {!finish && praised && <div className="finish" role="status"><Face mood="trots" /><p>{praise(state.settings.unloader)}</p></div>}
-        {back && <BinsIn {...backText(back, now)} kinds={back.kinds} done={() => binsIn(back.date)} />}
-        {bin && <BinOut {...binText(bin, now)} kinds={bin.kinds} done={() => binsOut(bin.date)} />}
+        {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank('dishes'); dishes(t); }} />}
+        {back && !praised && <BinsIn {...backText(back, now)} kinds={back.kinds} done={() => { thank('back', back.date); binsIn(back.date); }} />}
+        {bin && <BinOut {...binText(bin, now)} kinds={bin.kinds} done={() => { thank('bin', bin.date); binsOut(bin.date); }} />}
+        {praised && <Credits key={praised.chore} praise={praised} points={state.points} tap={point} stay={stayThanked} end={thanked} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
         {taskRow && <TaskRow tasks={state.tasks} tick={task} more={() => { setAsking(false); setPanel('tasks'); }} />}
         {dated && <p className="dated">{dated}</p>}
         {binsOver && <p className="dated">De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.</p>}
       </div>}
+      {crowned && <div className="cheer"><Fireworks /></div>}
       <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
     </div>
     {gaze}

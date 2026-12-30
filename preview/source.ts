@@ -5,6 +5,7 @@ import { Savings } from '../server/savings.ts';
 import { SettingsStore } from '../server/settings.ts';
 import { EXAMPLES } from '../server/sim/house.ts';
 import type { PriceResult } from '../server/sources/prices.ts';
+import type { Chore } from '../shared/points.ts';
 import { HOUR, localHour } from '../shared/time.ts';
 import type { Station } from '../shared/station.ts';
 import type { Device, LogbookWeek, Settings, StartLook, State, WeatherHour } from '../shared/types.ts';
@@ -101,6 +102,11 @@ export async function request(path: string, body?: unknown): Promise<State> {
   if (path === '/api/tasks') {
     const { id, done } = body as { id: number; done: boolean };
     e.tasks.tick(id, done, e.now());
+  }
+  if (path === '/api/points') {
+    const tap = body as { name: string; chore: Chore; day?: string } | { remove: number };
+    if ('remove' in tap) e.points.take(tap.remove);
+    else e.points.give(tap.name, tap.chore, e.now(), tap.day);
   }
   if (path === '/api/tv') await e.turnOff((body as { device: string }).device);
   if (path === '/api/demo') {

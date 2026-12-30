@@ -3,6 +3,7 @@ import type { AircoMode, Dishes, Fan, Settings, State } from '../../shared/types
 import type { Look } from '../../shared/light.ts';
 import { FarClock } from '../../shared/newyear.ts';
 import { Locked } from './access.ts';
+import type { PointTap } from './Points.tsx';
 import { request } from './source.ts';
 
 export type Wish = { on: boolean; mode?: AircoMode } | { target: number } | { fan: Fan } | { purify: boolean };
@@ -81,6 +82,8 @@ export function useWattf() {
     binsIn: (date: string) => void run('/api/bins', { in: date }),
     /** Ticks a family task, or takes that back. */
     task: (id: number, done: boolean) => void run('/api/tasks', { id, done }),
+    /** Gives someone a point for a chore, or takes one back. */
+    point: (tap: PointTap) => void run('/api/points', tap),
     /** Someone is going, or stays at home today. */
     leave: (id: number) => void run('/api/trips', { leave: id }),
     answer: (id: string, yes: boolean) => void run('/api/heating', { id, yes })
