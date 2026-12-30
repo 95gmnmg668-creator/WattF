@@ -1,6 +1,7 @@
 import type { Look, Point } from './light.ts';
 import type { WeatherNote } from './outside.ts';
 import type { Jacket, Wearer } from './jacket.ts';
+import type { Points } from './points.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 import type { BinDay } from './bins.ts';
@@ -604,6 +605,8 @@ export interface State {
   bins: Bins;
   /** What the family must not forget. */
   tasks: Tasks;
+  /** Who did which chore. */
+  points: Points;
   /** When someone has to leave to be on time. */
   trips: Trips;
   heating: HeatingTip | null;

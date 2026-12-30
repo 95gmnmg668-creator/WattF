@@ -4,6 +4,7 @@ import type { Kind } from '../shared/types.ts';
 import { Access } from './access.ts';
 import { KeepAwake } from './awake.ts';
 import { BinBox } from './bins.ts';
+import { PointBox } from './points.ts';
 import { TaskBox } from './tasks.ts';
 import { TripBox, type Roads } from './trips.ts';
 import { CalendarBox } from './calendar.ts';
@@ -102,6 +103,7 @@ export async function startWattf({ dir = DATA_DIR, sources = { market: fetchMark
   if (!demo) engine.calendar = new CalendarBox(dir);
   if (!demo) engine.bins = new BinBox(dir);
   if (!demo) engine.tasks = new TaskBox(dir);
+  if (!demo) engine.points = new PointBox(dir);
   if (!demo) engine.trips = new TripBox(dir, roads);
   if (!demo) {
     const finish = engine.finish = new FinishWatch(dir);

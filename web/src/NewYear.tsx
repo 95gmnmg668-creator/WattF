@@ -17,7 +17,7 @@ const SHOTS = [
   { x: 510, y: 380, size: 80, color: '#7cc8ff', wait: 2.6 }, { x: -110, y: 40, size: 85, color: '#a5e8c0', wait: 3 }, { x: 640, y: 20, size: 90, color: '#ff9db0', wait: 3.4 }
 ];
 
-const Fireworks = () => (
+export const Fireworks = () => (
   <svg className="scene fireworks" aria-hidden="true" viewBox="0 0 540 540">
     {SHOTS.map(({ x, y, size, color, wait }) => (
       <g key={`${x} ${y}`} transform={`translate(${x} ${y})`} stroke={color} style={{ '--wait': `${wait}s` } as CSSProperties}>
