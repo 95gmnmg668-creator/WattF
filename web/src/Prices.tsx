@@ -7,8 +7,7 @@ import type { PriceSlot, State } from '../../shared/types.ts';
 export function Prices({ state }: { state: State }) {
   const { now, prices, money } = state, tomorrow = startOfDay(now, 1), current = prices.find((p) => now >= p.start && now < p.end);
   const amount = (n: number | null) => (n == null ? 'Onbekend' : euro(n));
-  const real = !state.demo?.day && state.sources.some((s) => s.id === 'prices' && s.ok);
-  const origin = !state.contract.dynamic ? state.contract.name : state.demo?.day ? 'verzonnen tarieven' : real ? `${state.contract.name}, echt` : state.contract.name;
+  const origin = state.contract.dynamic && state.demo?.day ? 'verzonnen tarieven' : state.contract.name;
   return (
     <div className="prices">
       <div className="money">
