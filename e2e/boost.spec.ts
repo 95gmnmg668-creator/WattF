@@ -21,7 +21,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
   test(`heats the water once more at a moment that someone agreed to, on a ${name}`, async ({ page }) => {
     test.setTimeout(90_000);
     const home = await startFakeHome(() => houseAt(20, { temperature: 7, sun: 0 })), daikin = await startDaikin(), dir = mkdtempSync(join(tmpdir(), 'wattf-'));
-    const midnight = startOfDay(Date.now()), morrow = startOfDay(midnight, 1);
+    // a set day: this runs into the night, and at the turn of the year the fireworks take over the screen
+    const midnight = startOfDay(Date.parse('2026-12-10T12:00:00Z')), morrow = startOfDay(midnight, 1);
     let clock = midnight + 20.5 * HOUR;
     daikin.water = { target: 50, now: 46, settable: true };
     fileTokens(join(dir, 'tokens.json')).set('onecta', daikinToken());
