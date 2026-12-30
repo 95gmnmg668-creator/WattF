@@ -69,7 +69,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('gepland');
       expect(daikin.writes).toEqual([]);
 
-      clock = at;
+      // a minute late, because on the last day of the year midnight itself belongs to the fireworks
+      clock = at + 60_000;
       await engine.boost!.tick();
       await expect(page.getByText('Verwarmt extra tot 50 °C')).toBeVisible({ timeout: 10_000 });
       expect(daikin.writes.map((w) => w.body.value)).toEqual([55]);
