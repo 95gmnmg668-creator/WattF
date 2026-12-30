@@ -69,19 +69,7 @@ Er staat steeds één tip op het scherm, met de knop ernaast blader je verder. R
 | Vorst | Vanaf 12:00, als het de komende nacht -3 graden of kouder wordt en de vorige nacht niet |
 | Vertrek | Bij een afspraak binnen twee uur, als het onderweg regent of glad of mistig is. De agenda is nog verzonnen |
 
-**Opmerkingen.** Een knipoog zonder bedrag, in één kleine regel onder de bedragen. Hij wijkt voor alles: er staat alleen iets als er geen tip, piek, slecht weer, afspraak, melding van de vaatwasser of opmerking over de lampen is. Sneeuw, gewone regen en mist tellen hier niet als slecht weer. Hooguit één per dag, weg te tikken, en gewone opmerkingen hooguit één dag op drie. Alleen een mooi weekend, sneeuw en de klok komen altijd in aanmerking. Elke keer staat er een andere tekst. De grenzen zijn een eigen keuze, en WattF kent geen vrije dagen of roosters.
-
-| Opmerking | Wanneer |
-|---|---|
-| Weekendje weg, strand of werken | Van 11 tot 17 uur steeds 23 tot 33 graden, droog, zonnig en minder dan windkracht 5. Donderdag en vrijdag gaat het over het hele weekend |
-| Sneeuw | Het sneeuwt nu |
-| Schaatsen | Drie dagen steeds onder nul en gemiddeld hooguit -3 graden. Of het ijs veilig is, weet WattF niet |
-| Koud en zonnig | De hele middag hooguit 5 graden, droog en zonnig |
-| Vliegerweer | September tot en met november, een droge middag met 25 tot 50 km/u wind |
-| Mist | Het is nu mistig |
-| Grauwe dag | Oktober tot en met maart, een grijze natte middag |
-| Klok | De dag voor zomertijd of wintertijd |
-| Meer licht | 22 tot en met 27 december |
+**De klok.** De dag voor zomertijd of wintertijd staat er tussen 8 en 21 uur één kleine regel onder de bedragen, weg te tikken. Hij wijkt voor alles: tips, pieken, slecht weer, afspraken en meldingen.
 
 **De was.** Hoe snel water verdampt, volgt uit temperatuur, luchtvochtigheid, wind en zon, met de formule van Penman zoals Shuttleworth die in 1993 opschreef voor open water. De wind in een tuin telt voor de helft van de verwachting. Dat een volle waslijn droog is na 1 mm verdamping is een eigen schatting, niet gemeten. De besparing is wat de droger op dat moment zou kosten. Met zonnepanelen is dat op een zonnige dag vaak bijna niets, en dan verschijnt de tip niet.
 

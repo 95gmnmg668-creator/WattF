@@ -22,7 +22,7 @@ import { Toggle } from './Toggle.tsx';
 /** When a round button stands on the first screen. */
 type When = 'never' | 'summer' | 'always';
 
-const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', nice: 'Opmerkingen', jacket: 'Jas' };
+const TIPS: Record<SkyKind, string> = { laundry: 'Was buiten', sun: 'Zon op komst', cold: 'Kou op komst', windows: 'Ramen dicht', frost: 'Vorst', leave: 'Vertrek', jacket: 'Jas' };
 const amounts = (list: number[]) => list.map((value) => ({ value, label: euro(value) }));
 
 export function SettingsScreen({ state, change, example, refresh }: { state: State; refresh: () => void; change: (patch: Partial<Settings>) => Promise<void>; example: (day: string | null, hour: number | null) => void }) {

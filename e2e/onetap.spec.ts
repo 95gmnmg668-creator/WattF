@@ -30,7 +30,7 @@ async function atHome({ price, sun = 0, water = 46, clock = Date.now }: { price:
     weather: async () => weather(startOfDay(midnight, -1), 96)
   };
   const running = await startMeter((home.config.devices.find((d) => d.id === 'p1')!.link as { host: string }).host, { dir, sources, clock, bridge: { host: bridge.host, key: 'sleutel' }, boiler: { ...daikin.options, litres: 300 }, dishwasher: { clientId: 'voorbeeld', base: machine.base, button: true } });
-  running.engine.settings.update({ operateDaikin: true, dishwasherNight: true, dishwasherReady: null, tipsOff: ['nice'] });
+  running.engine.settings.update({ operateDaikin: true, dishwasherNight: true, dishwasherReady: null });
   await running.engine.hub.poll(true);
   const server = createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));

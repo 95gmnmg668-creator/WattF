@@ -10,7 +10,7 @@ import { isOutsideRoom } from '../shared/lights.ts';
 import { weatherNotes } from '../shared/outside.ts';
 import { rainNow, STEP } from '../shared/rain.ts';
 import { jacketOf } from '../shared/jacket.ts';
-import { remarkOf } from '../shared/remarks.ts';
+import { clockChangeOf } from '../shared/clockchange.ts';
 import { coldTip, frostTip, laundryTip, leaveTip, sunTip, windowsTip, type SkyTip } from '../shared/skytips.ts';
 import { reminders } from '../shared/agenda.ts';
 import { exampleAgenda, PEOPLE } from './sim/agenda.ts';
@@ -628,7 +628,7 @@ export class Engine {
       money: this.money(now, prices, forecast, net != null && current ? costOf(net, current) : null, (net ?? 0) < 0),
       saved: this.saved(now, devices), recap: this.recap(now, devices, prices, forecast, plan, loads),
       agenda, calendar: this.calendar?.status(now) ?? null, bins: this.bins.status(now, this.demo ? exampleBins(now) : undefined), tasks: this.tasks.status(now), trips: this.demo ? exampleTrips(now, this.left === localDate(now)) : this.trips.status(now), sky: this.skyTips(now, devices, prices, forecast, plan, panels, agenda[0]?.start),
-      remark: settings.tipsOff.includes('nice') ? null : remarkOf(now, this.weatherNow()),
+      clockChange: clockChangeOf(now),
       jacket: jacketOf(this.weatherNow(), rain, now, settings.wearers, settings.tipsOff.includes('jacket')),
       // with sun to spare there is something better to say
       plan, shower, heating: plan.mood === 'use' && !heat?.answer ? null : heat, shift: this.shift(now), heatYear: this.heatYear(now, devices), boost, finish: this.finish?.done ?? null, devices,
