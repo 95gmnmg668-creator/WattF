@@ -309,7 +309,7 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
   const answer = async () => {
     const state = await (await page.request.get('/api/state')).json() as { now: number; settings: object; bins: object };
     // in the evening the imagined household also has a bin to put outside
-    return { ...state, bins: { ...state.bins, notice: null }, settings: { ...state.settings, unloader: 'Robin' }, finish: finish && { ...finish, at: state.now - hours * 3_600_000 - 60_000 } };
+    return { ...state, bins: { ...state.bins, notice: null, back: null }, settings: { ...state.settings, unloader: 'Robin' }, finish: finish && { ...finish, at: state.now - hours * 3_600_000 - 60_000 } };
   };
   await page.route('**/api/state', async (route) => route.fulfill({ json: await answer() }));
   await page.route('**/api/finish', async (route) => {
@@ -442,8 +442,8 @@ test('loads a newer version of the screen by itself, but not while someone is bu
 test('tells that the clock changes only when there is nothing else to say, until someone taps it away', async ({ page }) => {
   let quiet = false;
   await page.route('**/api/state', async (route) => {
-    const response = await route.fetch(), state = await response.json() as { plan: object; now: number };
-    await route.fulfill({ response, json: { ...state, clockChange: 'Vannacht verandert de tijd.', ...(quiet && { plan: { ...state.plan, tips: [], peak: null, mood: 'fine' }, sky: [], shower: null, heating: null, finish: null, agenda: [], lights: null, outside: [] }) } });
+    const response = await route.fetch(), state = await response.json() as { plan: object; now: number; bins: object };
+    await route.fulfill({ response, json: { ...state, bins: { ...state.bins, notice: null, back: null }, clockChange: 'Vannacht verandert de tijd.', ...(quiet && { plan: { ...state.plan, tips: [], peak: null, mood: 'fine' }, sky: [], shower: null, heating: null, finish: null, agenda: [], lights: null, outside: [] }) } });
   });
   await page.reload();
   // an appointment, a tip or the lamps go first

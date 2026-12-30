@@ -547,8 +547,8 @@ export interface Update { phase: 'ready' | 'busy' | 'failed'; /** Why the last a
 /** `at`: when a phone last delivered the list. `count`: appointments still to come. `problem`: why the last delivery was refused. */
 export interface Calendar { linked: boolean; at: number | null; count: number; age: 'fresh' | 'old' | 'expired'; problem: string | null }
 
-/** `count`: collections still to come. `until`: the last day in the list, null without a list. `notice`: what has to be put outside now. */
-export interface Bins { count: number; next: BinDay | null; until: string | null; notice: BinDay | null }
+/** `count`: collections still to come. `until`: the last day in the list, null without a list. `notice`: what has to be put outside now. `back`: what stands empty at the street. */
+export interface Bins { count: number; next: BinDay | null; until: string | null; notice: BinDay | null; back: BinDay | null }
 
 /** `key`: whether there is a key for the traffic. `notices`: who has to leave soon or now, the first to go first. */
 export interface Trips { key: boolean; list: (Omit<Trip, 'from' | 'to'> & { from: string; to: string })[]; notices: TripNotice[] }

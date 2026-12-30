@@ -43,7 +43,7 @@ const climateBody = z.union([z.object({ device: z.string().max(100), on: z.boole
 const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ now: z.literal(true) }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
-const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
+const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ in: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
 const tripsBody = z.union([z.object({ key: z.string().trim().regex(/^[\w-]{8,100}$/).nullable() }).strict(), z.object({ save: tripBody }).strict(), z.object({ remove: z.number().int() }).strict(), z.object({ leave: z.number().int() }).strict()]);
 const taskBody = z.object({ id: z.number().int(), done: z.boolean() }).strict();
 /** What went wrong on a screen. */
@@ -266,6 +266,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           const wish = binBody.safeParse(body);
           if (!wish.success) return json(400, { error: 'Deze lijst kan WattF niet lezen.' });
           if ('out' in wish.data) engine.bins.putOut(wish.data.out);
+          else if ('in' in wish.data) engine.bins.bringIn(wish.data.in);
           else if (engine.demo) return json(404, { error: 'De voorbeeldwoning heeft eigen dagen' });
           else if (wish.data.list == null) engine.bins.forget();
           else {

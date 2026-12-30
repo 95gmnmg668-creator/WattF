@@ -17,7 +17,7 @@ export function BinRow({ bins: { count, next, until }, refresh }: { bins: Bins; 
   const note = wrong ?? (text != null ? 'Plak een regel per keer, zoals: 2030-01-31 restafval. Dit vervangt de vorige lijst.'
     : next ? `Volgende: ${dayOf(dayStart(next.date))}, ${list(next.kinds.map((k) => BINS[k]))}. Nog ${count} ${count === 1 ? 'dag' : 'dagen'}, tot en met ${dayOf(dayStart(until!))}.`
     : until ? `De lijst liep tot en met ${dayOf(dayStart(until))}. Plak een nieuwe.`
-    : 'WattF zegt de avond ervoor welke kliko buiten moet. De dagen blijven op je eigen computer.');
+    : 'WattF zegt de avond ervoor welke kliko buiten moet, en na het legen dat hij weer naar binnen mag. De dagen blijven op je eigen computer.');
   return (
     <Row name="Kliko-dagen" also="afval vuilnis container" note={note}>
       <div className="link bins">

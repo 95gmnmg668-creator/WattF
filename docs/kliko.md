@@ -2,6 +2,8 @@
 
 WattF zegt op het scherm Nu welke kliko buiten moet. De melding staat er vanaf 17:00 de avond ervoor tot 09:00 op de dag zelf, of tot iemand op **Staat buiten** tikt.
 
+Vanaf 15:00 op de ophaaldag vraagt WattF om de kliko weer binnen te halen. Die melding blijft staan tot iemand op **Staat binnen** tikt, hooguit een week. Moet er die avond ook een andere kliko buiten, dan gaat die melding voor.
+
 ## De dagen invullen
 
 1. Open **Instellingen**, zoek **Kliko-dagen** en tik op **Plak lijst**.

@@ -1,4 +1,4 @@
-import { list } from './format.ts';
+import { capital, dayName, list } from './format.ts';
 import { HOUR, localDate, localHour, startOfDay } from './time.ts';
 
 export const BINS = { rest: 'restafval', gft: 'GFT', pmd: 'PMD', paper: 'papier' } as const;
@@ -7,7 +7,7 @@ export type BinKind = keyof typeof BINS;
 export interface BinDay { date: string; kinds: BinKind[] }
 
 /** The message shows from this hour on the evening before, until this hour on the day itself. */
-const EVENING = 17, MORNING = 9, MOST = 400;
+const EVENING = 17, MORNING = 9, /** By this hour on the day itself the bins have been emptied. */ EMPTIED = 15, /** After this many days nobody needs to hear it any more. */ WEEK = 7, MOST = 400;
 
 const WORDS: [RegExp, BinKind][] = [[/rest/i, 'rest'], [/gft|groente|tuin/i, 'gft'], [/pmd|plastic/i, 'pmd'], [/papier|karton/i, 'paper']];
 const LINE = /^(?:(\d{4})-(\d\d?)-(\d\d?)|(\d\d?)-(\d\d?)-(\d{4}))[\s,;:]+(.+)$/;
@@ -39,6 +39,18 @@ export function binDaysIn(text: string): BinDay[] | string {
 export function binNotice(days: BinDay[], out: string | null, now: number): BinDay | null {
   const hour = localHour(now), date = hour >= EVENING ? localDate(startOfDay(now, 1) + HOUR) : hour < MORNING ? localDate(now) : null;
   return date === out ? null : days.find((d) => d.date === date) ?? null;
+}
+
+/** What stands empty at the street. `done` is the newest day for which someone brought the bins in. The date is the newest one here. */
+export function binsBack(days: BinDay[], done: string | null, now: number): BinDay | null {
+  const today = localDate(now), from = localDate(startOfDay(now, -WEEK) + HOUR);
+  const left = days.filter((d) => d.date > from && d.date > (done ?? '') && (d.date < today || (d.date === today && localHour(now) >= EMPTIED)));
+  return left.length ? { date: left.at(-1)!.date, kinds: [...new Set(left.flatMap((d) => d.kinds))] } : null;
+}
+
+export function backText({ date, kinds }: BinDay, now: number): { title: string; text: string } {
+  const several = kinds.length > 1, day = dayName(dayStart(date), now);
+  return { title: `Haal de ${several ? 'kliko’s' : 'kliko'} met ${list(kinds.map((k) => BINS[k]))} weer binnen.`, text: `${capital(day)} geleegd` };
 }
 
 export function binText({ date, kinds }: BinDay, now: number): { title: string; text: string } {

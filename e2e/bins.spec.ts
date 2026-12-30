@@ -56,8 +56,18 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.getByRole('button', { name: 'Staat buiten' }).click();
       await expect(page.locator('.bin')).toHaveCount(0);
 
+      // the next day, once it has been emptied
+      clock = startOfDay(midnight, 1) + 16 * HOUR;
+      await page.reload();
+      await expect(page.locator('.bin')).toContainText('Haal de kliko met GFT weer binnen.Vandaag geleegd');
+      await shot('binnen');
+      await page.getByRole('button', { name: 'Staat binnen' }).click();
+      await expect(page.locator('.bin')).toHaveCount(0);
+
       clock = startOfDay(midnight, 5) + 12 * HOUR;
       await page.reload();
+      await expect(page.locator('.bin')).toContainText('Haal de kliko met restafval weer binnen.');
+      await page.getByRole('button', { name: 'Staat binnen' }).click();
       await expect(page.locator('.agenda')).toHaveText('De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.');
       await go('Instellingen');
       await group(page, 'Gezin');

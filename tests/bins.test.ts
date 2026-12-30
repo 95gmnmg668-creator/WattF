@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { binDaysIn, binNotice, binText } from '../shared/bins.ts';
+import { backText, binDaysIn, binNotice, binsBack, binText } from '../shared/bins.ts';
 import { HOUR } from '../shared/time.ts';
 import { createApp } from '../server/app.ts';
 import { BinBox } from '../server/bins.ts';
@@ -46,15 +46,47 @@ describe('the message', () => {
   });
 });
 
+describe('bringing the bins back in', () => {
+  const back = (iso: string, done: string | null = null) => binsBack(binDaysIn(LIST) as never, done, at(iso));
+  it('asks from 15:00 on the day itself, and keeps asking', () => {
+    expect(['2030-01-14T14:59:00+01:00', '2030-01-14T15:00:00+01:00', '2030-01-15T08:00:00+01:00'].map((t) => back(t)?.date ?? null)).toEqual([null, '2030-01-14', '2030-01-14']);
+  });
+  it('counts what is still outside together, and stops after a week', () => {
+    expect(back('2030-01-17T15:00:00+01:00')).toEqual({ date: '2030-01-17', kinds: ['rest', 'paper', 'gft'] });
+    expect(back('2030-01-17T15:00:00+01:00', '2030-01-14')?.kinds).toEqual(['gft']);
+    expect(back('2030-01-18T08:00:00+01:00', '2030-01-17')).toBeNull();
+    expect(back('2030-01-24T08:00:00+01:00')).toBeNull();
+  });
+  it('says what comes in and when it was emptied', () => {
+    expect(backText(DAYS[1] as never, at('2030-01-17T16:00:00+01:00'))).toEqual({ title: 'Haal de kliko met GFT weer binnen.', text: 'Vandaag geleegd' });
+    expect(backText(DAYS[0] as never, at('2030-01-15T16:00:00+01:00'))).toEqual({ title: 'Haal de kliko’s met restafval en papier weer binnen.', text: 'Gisteren geleegd' });
+  });
+});
+
 describe('the box', () => {
+  it('does not ask about what was emptied before the first list, or take back a newer answer', () => {
+    const box = new BinBox(folder()), later = at('2030-01-16T12:00:00+01:00'), after = at('2030-01-17T18:00:00+01:00');
+    box.replace(LIST, later);
+    expect(box.status(later).back).toBeNull();
+    expect(box.status(after).back?.kinds).toEqual(['gft']);
+    // an evening on which another bin goes out
+    const busy = new BinBox(folder()), evening = at('2030-01-16T18:00:00+01:00');
+    busy.replace(LIST, NOW);
+    expect(busy.status(evening)).toMatchObject({ notice: { date: '2030-01-17' }, back: null });
+    busy.putOut('2030-01-17');
+    expect(busy.status(evening).back?.date).toBe('2030-01-14');
+    box.bringIn('2030-01-17');
+    box.bringIn('2030-01-14');
+    expect(box.status(after).back).toBeNull();
+  });
   it('remembers the days and what is outside, only for the owner of the computer', () => {
     const dir = folder(), box = new BinBox(dir);
     expect(box.replace(LIST, NOW)).toBeNull();
     box.putOut('2030-01-14');
     expect(statSync(join(dir, 'kliko.json')).mode & 0o777).toBe(0o600);
-    expect(new BinBox(dir).status(NOW)).toEqual({ count: 2, next: DAYS[0], until: '2030-01-17', notice: null });
+    expect(new BinBox(dir).status(NOW)).toEqual({ count: 2, next: DAYS[0], until: '2030-01-17', notice: null, back: null });
     // the list has run out
-    expect(new BinBox(dir).status(at('2030-01-18T08:00:00+01:00'))).toEqual({ count: 0, next: null, until: '2030-01-17', notice: null });
+    expect(new BinBox(dir).status(at('2030-01-18T08:00:00+01:00'))).toEqual({ count: 0, next: null, until: '2030-01-17', notice: null, back: { date: '2030-01-17', kinds: ['rest', 'paper', 'gft'] } });
   });
   it('keeps the old list when the new one is wrong or over', () => {
     const box = new BinBox(folder());
@@ -67,7 +99,7 @@ describe('the box', () => {
     box.replace(LIST, NOW);
     box.forget();
     expect(readFileSync(join(dir, 'kliko.json'), 'utf8')).not.toContain('2030');
-    expect(box.status(NOW)).toEqual({ count: 0, next: null, until: null, notice: null });
+    expect(box.status(NOW)).toEqual({ count: 0, next: null, until: null, notice: null, back: null });
   });
 });
 
@@ -88,6 +120,7 @@ describe('over the home network', () => {
     expect(running.engine.state().bins.notice).toEqual(DAYS[0]);
     expect((await put({ out: '2030-01-14' })).status).toBe(200);
     expect(running.engine.state().bins.notice).toBeNull();
+    expect((await put({ in: '2030-01-14' })).status).toBe(200);
     expect((await put({ list: null })).status).toBe(200);
     expect(running.engine.state().bins.until).toBeNull();
   });
@@ -95,6 +128,7 @@ describe('over the home network', () => {
     const res = await put({ list: 'maandag PMD' });
     expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([400, expect.stringContaining('Regel 1')]);
     expect((await put({ out: 'morgen' })).status).toBe(400);
+    expect((await put({ in: 'morgen' })).status).toBe(400);
     expect((await put({ list: LIST }, { origin: 'https://elders.example' })).status).toBe(403);
   });
 });
