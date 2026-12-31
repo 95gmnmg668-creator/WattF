@@ -10,18 +10,19 @@ const rays = (count: number, size: number, turn = 0) => Array.from({ length: cou
   return `M${(x * 8).toFixed(1)} ${(y * 8).toFixed(1)}L${(x * size).toFixed(1)} ${(y * size).toFixed(1)}`;
 }).join('');
 
-/** In the measures of the clock. The first ones burst exactly at midnight, and a phone shows only those near the middle. */
+/** In the measures of the clock, around the words and never through them. The first ones burst exactly at midnight, and a phone shows only those near the middle. */
 const SHOTS = [
-  { x: 120, y: 90, size: 105, color: '#ffd980', wait: 0 }, { x: 430, y: 70, size: 90, color: '#ff9db0', wait: 0.25 }, { x: -130, y: 170, size: 105, color: '#7cc8ff', wait: 0.5 },
-  { x: 720, y: 150, size: 125, color: '#ffd980', wait: 0.7 }, { x: 275, y: 60, size: 115, color: '#a5e8c0', wait: 1.6 }, { x: 40, y: 390, size: 75, color: '#ff9db0', wait: 2.1 },
-  { x: 510, y: 380, size: 80, color: '#7cc8ff', wait: 2.6 }, { x: -110, y: 40, size: 85, color: '#a5e8c0', wait: 3 }, { x: 640, y: 20, size: 90, color: '#ff9db0', wait: 3.4 }
+  { x: 110, y: 50, size: 100, color: '#ffd980', wait: 0 }, { x: 440, y: 40, size: 90, color: '#ff9db0', wait: 0.25 }, { x: -130, y: 170, size: 105, color: '#7cc8ff', wait: 0.5 },
+  { x: 720, y: 150, size: 125, color: '#ffd980', wait: 0.7 }, { x: 275, y: 40, size: 100, color: '#a5e8c0', wait: 1.6 }, { x: 0, y: 455, size: 60, color: '#ff9db0', wait: 2.1 },
+  { x: 540, y: 460, size: 65, color: '#7cc8ff', wait: 2.6 }, { x: -110, y: 40, size: 85, color: '#a5e8c0', wait: 3 }, { x: 640, y: 20, size: 90, color: '#ff9db0', wait: 3.4 }
 ];
 
 export const Fireworks = () => (
   <svg className="scene fireworks" aria-hidden="true" viewBox="0 0 540 540">
     {SHOTS.map(({ x, y, size, color, wait }) => (
       <g key={`${x} ${y}`} transform={`translate(${x} ${y})`} stroke={color} style={{ '--wait': `${wait}s` } as CSSProperties}>
-        <path className="rise" pathLength={1} d="M0 260V0" />
+        {/* on its way up it would pass through the words */}
+        {(x <= 0 || x >= C * 2) && <path className="rise" pathLength={1} d="M0 260V0" />}
         <path className="burst" pathLength={18} d={rays(18, size)} />
         <path className="burst" pathLength={10} d={rays(10, size * 0.55, 0.5)} />
       </g>
@@ -50,8 +51,8 @@ export function NewYear({ state, left, year }: { state: State; left: number; yea
           <>
             <Fireworks />
             <svg role="img" aria-label={`Gelukkig nieuwjaar, het is ${year}`} viewBox="0 0 540 540">
-              <text x={C} y="176" className="wish">Gelukkig nieuwjaar</text>
-              <text x={C} y="342" className="year">{year}</text>
+              <text x={C} y="205" className="wish">Gelukkig nieuwjaar</text>
+              <text x={C} y="390" className="year">{year}</text>
             </svg>
           </>
         )}
