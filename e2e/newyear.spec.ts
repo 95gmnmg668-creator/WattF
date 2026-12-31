@@ -28,6 +28,18 @@ for (const [name, width, height] of [['tablet', 1280, 800], ['phone', 390, 844],
     }
     await expect(timer).toHaveAccessibleName('Nog 1 seconde tot 2027', { timeout: 15_000 });
     await expect(page.getByRole('img', { name: 'Gelukkig nieuwjaar, het is 2027' })).toBeVisible();
+    // the tails of the g and the j stay well above the year
+    const gap = await page.getByRole('img', { name: /Gelukkig nieuwjaar/ }).evaluate((svg) => {
+      const pen = document.createElement('canvas').getContext('2d')!;
+      const [wish, year] = [...svg.querySelectorAll('text')].map((t) => {
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(t);
+        pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+        const m = pen.measureText(t.textContent!), y = Number(t.getAttribute('y'));
+        return { top: y - m.actualBoundingBoxAscent, bottom: y + m.actualBoundingBoxDescent };
+      });
+      return year!.top - wish!.bottom;
+    });
+    expect(gap).toBeGreaterThan(30);
   });
 }
 
