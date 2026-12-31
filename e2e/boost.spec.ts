@@ -8,6 +8,7 @@ import { startMeter } from '../server/meter.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { fileTokens } from '../server/tokens.ts';
+import { newYear } from '../shared/newyear.ts';
 import { HOUR, startOfDay } from '../shared/time.ts';
 import { daikinToken, startDaikin } from '../tests/daikin.ts';
 import { market, weather } from '../tests/helpers.ts';
@@ -21,7 +22,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
   test(`heats the water once more at a moment that someone agreed to, on a ${name}`, async ({ page }) => {
     test.setTimeout(90_000);
     const home = await startFakeHome(() => houseAt(20, { temperature: 7, sun: 0 })), daikin = await startDaikin(), dir = mkdtempSync(join(tmpdir(), 'wattf-'));
-    const midnight = startOfDay(Date.now()), morrow = startOfDay(midnight, 1);
+    // the clock runs past midnight, and the screen for the new year would cover everything
+    const today = startOfDay(Date.now()), midnight = newYear(startOfDay(today, 1)) ? startOfDay(today, -1) : today, morrow = startOfDay(midnight, 1);
     let clock = midnight + 20.5 * HOUR;
     daikin.water = { target: 50, now: 46, settable: true };
     fileTokens(join(dir, 'tokens.json')).set('onecta', daikinToken());
