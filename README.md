@@ -14,7 +14,7 @@ Een kleine computer in huis haalt alles op. WattF zelf vraagt geen account en ge
 
 - **Nu**: wat je huis per uur kost, met een klok die goedkope en dure uren laat zien. Morgen staat erbij, bekend of geschat.
 - **Tips**: wanneer je beter kunt wassen, drogen, afwassen, douchen of verwarmen, en wat dat scheelt. Pas vanaf 10 cent.
-- **Vandaag en gisteren**: waar je geld heen ging, wat lang aanstond en wat je bespaarde.
+- **Vandaag en gisteren**: wat vandaag tot nu toe kost, waar je op uitkomt, waar je geld heen ging, wat lang aanstond en wat je bespaarde.
 - **Zonnepanelen**: wat ze opleveren, in een eigen ring op de klok.
 - **Verwarming**: of je warmtepomp meer verbruikt dan [een jaar eerder](docs/meter.md#verwarming-vergeleken-met-een-jaar-eerder), omgerekend naar het weer van nu.
 

@@ -38,7 +38,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       await shot('nu');
       // what the panels gave yesterday, quarter by quarter, counts in the look back
-      await page.getByRole('button', { name: /^Gisteren €/ }).click();
+      await page.getByRole('button', { name: /^Vandaag tot nu/ }).click();
       await expect(page.getByRole('listitem').filter({ hasText: 'Je zon' })).toContainText('scheelde');
       await shot('gisteren');
       await page.getByRole('button', { name: 'Terug naar Nu' }).click();
