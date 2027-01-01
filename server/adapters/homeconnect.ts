@@ -39,6 +39,8 @@ export function homeconnect(options: HomeConnectOptions, tokens: TokenStore): Ad
         const start = data.options.find((o) => last(o.key) === 'StartInRelative')?.value;
         if (state === 'DelayedStart' && typeof start === 'number') report.startsAt = Date.now() + start * 1000;
         if (typeof left === 'number') report.minutesLeft = Math.round(left / 60);
+        const progress = data.options.find((o) => last(o.key) === 'ProgramProgress')?.value;
+        if (state !== 'DelayedStart' && typeof progress === 'number' && progress >= 0 && progress <= 100) report.partLeft = 1 - progress / 100;
       }
       return report;
     }

@@ -126,6 +126,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(machine.writes.length).toBe(1);
       expect(JSON.stringify(machine.writes)).toContain('Program.Auto2');
       expect(JSON.stringify(machine.writes)).toContain('ExtraDry');
+      // it has only just begun, and WattF saw that itself
+      expect(await part(row.getByRole('button', { name: 'Vaatwasser loopt, open' }))).toBe(100);
       await shot('loopt');
       expect(await row.locator('button').evaluateAll((all) => all.every((b) => { const r = b.getBoundingClientRect(); return r.width >= 48 && r.height >= 48 && r.right <= innerWidth && r.bottom <= innerHeight; }))).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -212,3 +214,22 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     } finally { await close(); }
   });
 }
+
+test('the ring of the dishwasher runs out, and the lamps have a ring before someone places the rooms', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { bridge, machine, url, close } = await atHome();
+  // nothing tells which rooms are downstairs
+  bridge.zones = [];
+  Object.assign(machine, { state: 'Run', progress: 40, seconds: 5400 });
+  const row = page.getByRole('group', { name: 'Snel bedienen' }), dashes = (name: string) => row.getByRole('button', { name }).locator('.part').evaluate((e) => { const { strokeDasharray, strokeDashoffset } = (e as SVGElement).style; return [parseFloat(strokeDasharray), parseFloat(strokeDashoffset)].map(Math.round); });
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(url);
+    await expect(row.getByRole('button', { name: 'Vaatwasser loopt, open' })).toContainText('1u30', { timeout: 15_000 });
+    // 60 percent is left, and ends at the top
+    expect(await dashes('Vaatwasser loopt, open')).toEqual([60, -40]);
+    await expect(row.getByRole('button', { name: 'Lampen beneden, kies eerst de kamers' })).toBeVisible();
+    expect(await dashes('Lampen beneden, kies eerst de kamers')).toEqual([67, 0]);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/ringen.png` });
+  } finally { await close(); }
+});

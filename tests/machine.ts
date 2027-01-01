@@ -6,7 +6,7 @@ const text = async (req: IncomingMessage) => { let body = ''; for await (const p
 /** An imitated Bosch dishwasher that remembers its state, as far as the documentation describes it. */
 export async function startMachine() {
   const m = {
-    state: 'Ready', door: 'Closed', allowed: true, local: false, program: 'Dishcare.Dishwasher.Program.Eco50' as string | null, longest: 86_400, seconds: 4 * 3600,
+    state: 'Ready', door: 'Closed', allowed: true, local: false, program: 'Dishcare.Dishwasher.Program.Eco50' as string | null, longest: 86_400, seconds: 4 * 3600, /** In percent, for a machine that tells. */ progress: null as number | null,
     /** A delay that someone set on the machine before, and what it does now. */
     kept: 0, delay: 0, extras: [] as string[],
     /** The programs it offers, each with its extra options. */
@@ -45,7 +45,7 @@ export async function startMachine() {
     if (path.endsWith('/programs/available')) return send({ data: { programs: Object.keys(m.offers).map((key) => ({ key: `Dishcare.Dishwasher.Program.${key}`, constraints: { execution: 'selectandstart' } })) } });
     if (m.broken && path.endsWith(m.broken)) return send({ error: {} }, 409);
     if (path.includes('/programs/available/')) return send({ data: { key: m.program, options: m.longest ? [{ key: 'BSH.Common.Option.StartInRelative', constraints: { min: 0, max: m.longest, stepsize: 60 } }, ...(m.offers[path.split('.').at(-1)!] ?? []).map((o) => ({ key: `Dishcare.Dishwasher.Option.${o}` }))] : [] } });
-    if (path.includes('/programs/')) return m.program ? send({ data: { key: m.program, options: [{ key: 'BSH.Common.Option.RemainingProgramTime', value: m.seconds }, { key: 'BSH.Common.Option.StartInRelative', value: m.delay }, ...m.extras.map((key) => ({ key, value: true }))] } }) : send({ error: {} }, 404);
+    if (path.includes('/programs/')) return m.program ? send({ data: { key: m.program, options: [{ key: 'BSH.Common.Option.RemainingProgramTime', value: m.seconds }, { key: 'BSH.Common.Option.StartInRelative', value: m.delay }, ...(m.progress == null ? [] : [{ key: 'BSH.Common.Option.ProgramProgress', value: m.progress }]), ...m.extras.map((key) => ({ key, value: true }))] } }) : send({ error: {} }, 404);
     return send({ data: { homeappliances: [{ haId: 'VOORBEELD-1', type: 'Dishwasher', connected: true }] } });
   })(); });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));

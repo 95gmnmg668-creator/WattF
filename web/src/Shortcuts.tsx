@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DOWNSTAIRS, FLOORS, isDownstairs, isFloor, isUpstairs, OUTSIDE, UPSTAIRS } from '../../shared/lights.ts';
+import { DOWNSTAIRS, FLOORS, isDownstairs, isFloor, isUpstairs, lampsInside, OUTSIDE, UPSTAIRS } from '../../shared/lights.ts';
 import { aircoMode, chosen, gone, spot, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock, list } from '../../shared/format.ts';
 import type { AircoMode, Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
@@ -35,14 +35,14 @@ const left = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.flo
 const wrong = (c: Command | null | undefined, now: number) => (c && (c.status === 'failed' || c.status === 'expired') && now - c.at < FAILED ? c : null);
 
 /** What the ring around a circle tells: how much is on, from 0 to 1, and null when WattF cannot see the device. */
-interface Status { part: number | null; tone: 'light' | 'warm' | 'cool' | 'plain' }
+interface Status { part: number | null; tone: 'light' | 'warm' | 'cool' | 'plain' | 'calm'; /** What is on fills clockwise. What is left runs out clockwise, like the hand of a clock. */ down?: boolean }
 
 /** Full means everything is on. Dashes mean nobody knows, so that it does not look as if it is off. */
-function Ring({ part, tone }: Status) {
+function Ring({ part, tone, down }: Status) {
   return (
     <svg className="ring" aria-hidden="true" viewBox="0 0 100 100" data-tone={tone}>
-      <circle cx="50" cy="50" r="47" className={part == null ? 'gone' : 'track'} />
-      {part != null && <circle cx="50" cy="50" r="47" pathLength="100" className="part" style={{ strokeDasharray: `${part * 100} 200`, opacity: part > 0 ? 1 : 0 }} />}
+      <circle cx="50" cy="50" r="46" className={part == null ? 'gone' : 'track'} />
+      {part != null && <circle cx="50" cy="50" r="46" pathLength="100" className="part" style={{ strokeDasharray: `${part * 100} 200`, strokeDashoffset: down ? part * 100 - 100 : 0, opacity: part > 0 ? 1 : 0 }} />}
     </svg>
   );
 }
@@ -96,18 +96,20 @@ const Gone = ({ kind, name }: { kind: Shortcut['kind']; name: string }) => <Circ
 function LampsCircle({ of: { device, kind, name }, state, set, open, more, show }: { of: Shortcut; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> } & Tell) {
   const [tapped, setTapped] = useState<boolean | null>(null), { known, lit, count } = look(device, DOWNSTAIRS), last = device.control!.last;
   // the garden does not count
-  const above = FLOORS.filter((f) => f.id !== DOWNSTAIRS && f.id !== OUTSIDE).map((f) => ({ name: f.name.toLowerCase(), ...look(device, f.id) })).filter((f) => f.count), house = above.reduce((n, f) => n + f.count, count), burn = above.reduce((n, f) => n + f.lit, 0);
+  const above = FLOORS.filter((f) => f.id !== DOWNSTAIRS && f.id !== OUTSIDE).map((f) => ({ name: f.name.toLowerCase(), ...look(device, f.id) })).filter((f) => f.count), inside = lampsInside(device.report), house = inside.length, burn = inside.filter((l) => l.on).length;
+  // `extra` is what a tap is about to change, before the lamps themselves tell
+  const ring = (extra: number): Status => ({ part: (burn + extra) / house, tone: 'light' });
   const hold = () => show(!more), others = more && <Rooms device={device} state={state} set={set} />;
   if (gone(device)) return <Gone kind={kind} name={name} />;
-  if (!known) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} hold={hold} />{others}</>;
+  if (!known) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} ring={house ? ring(0) : null} tap={() => open(device.id)} hold={hold} />{others}</>;
   if (!house) return <Gone kind={kind} name={name} />;
-  const ring = (below: number): Status => ({ part: (below + burn) / house, tone: 'light' }), upstairs = above.map((f) => `, ${f.name} ${f.lit} van ${f.count} aan`).join('');
+  const upstairs = above.map((f) => `, ${f.name} ${f.lit} van ${f.count} aan`).join('');
   // no power downstairs, but upstairs can still be reached
   if (!count) return <><Circle kind={kind} label={`${name}, niet bereikbaar${upstairs}`} on={null} ring={ring(0)} tap={hold} hold={hold} />{others}</>;
   const wish = tapped ?? (last?.part === DOWNSTAIRS && waits(last, state.now) ? last.action === 'on' : null);
   const tap = async () => { const to = !lit; setTapped(to); await set(device.id, DOWNSTAIRS, to); setTapped(null); };
   const burns = wish == null ? lit : wish ? Math.max(lit, 1) : 0;
-  return <><Circle kind={kind} label={`${name}, ${wish != null ? going(wish).toLowerCase() : lit ? `${lit} van ${count} aan` : 'alles uit'}${upstairs}`} on={wish ?? lit > 0} busy={wish != null} ring={ring(burns)} able={device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
+  return <><Circle kind={kind} label={`${name}, ${wish != null ? going(wish).toLowerCase() : lit ? `${lit} van ${count} aan` : 'alles uit'}${upstairs}`} on={wish ?? lit > 0} busy={wish != null} ring={ring(burns - lit)} able={device.availability === 'live'} tap={() => void tap()} hold={hold} />{others}</>;
 }
 
 function AircoCircle({ of: { device, kind, name }, state, several, set, more, show }: { of: Shortcut; /** With more than one, the circle says which it is. The colour tells the rest. */ several: boolean; state: State; set: (device: string, wish: Wish) => Promise<void> } & Tell) {
@@ -146,7 +148,7 @@ function AircoCircle({ of: { device, kind, name }, state, several, set, more, sh
 
 /** Two taps start Auto with extra dry. The first one asks the machine whether that is possible, and starts nothing. After a long press the other programs stand there, and those take two taps as well. */
 function DishwasherCircle({ of: { device, kind, name }, state, say, open, more, show, refresh }: { of: Shortcut; state: State; refresh: () => void } & Tell) {
-  const [ready, setReady] = useState<{ program: string; at: number } | null>(null), [busy, setBusy] = useState(false), [programs, setPrograms] = useState<StartProgram[]>([]), { report: { activity, startsAt, minutesLeft }, control } = device, last = control!.last;
+  const [ready, setReady] = useState<{ program: string; at: number } | null>(null), [busy, setBusy] = useState(false), [programs, setPrograms] = useState<StartProgram[]>([]), { report: { activity, startsAt, minutesLeft, partLeft }, control } = device, last = control!.last;
   useEffect(() => {
     if (!ready) return;
     const forget = setTimeout(() => { setReady(null); say(null); }, ARMED);
@@ -154,7 +156,7 @@ function DishwasherCircle({ of: { device, kind, name }, state, say, open, more, 
   }, [ready, say]);
   if (gone(device)) return <Gone kind={kind} name={name} />;
   const runs = activity === 'running', later = activity === 'ready';
-  if (runs || later) return <Circle kind={kind} label={`${name} ${runs ? 'loopt' : 'start later'}, open`} on={null} ring={runs ? { part: 1, tone: 'plain' } : null} word={runs ? (minutesLeft ? left(minutesLeft) : 'loopt') : startsAt ? clock(startsAt) : 'later'} tap={() => open(device.id)} />;
+  if (runs || later) return <Circle kind={kind} label={`${name} ${runs ? 'loopt' : 'start later'}, open`} on={null} ring={runs ? { part: partLeft ?? 0, tone: 'calm', down: true } : null} word={runs ? (minutesLeft ? left(minutesLeft) : 'loopt') : startsAt ? clock(startsAt) : 'later'} tap={() => open(device.id)} />;
   const sent = (last?.action === 'start' && (last.status === 'requested' || last.status === 'sent') && state.now - last.at < START_WAITS) || stops(last, state.now);
   const full = state.finish ? 'Er zit nog schone vaat in. ' : '';
   const ask = async () => {
