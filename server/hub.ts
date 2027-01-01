@@ -30,6 +30,8 @@ export class Hub {
   private listeners: ((device: Device) => void)[] = [];
   private failures: ((device: Device, error: unknown) => void)[] = [];
   private simulated: boolean;
+  /** Adds what WattF itself knows to an answer, such as the floor of a room. */
+  complement: (report: Report) => Report = (report) => report;
 
   constructor(config: Config, tokens: TokenStore, simulated: boolean) {
     this.simulated = simulated;
@@ -115,7 +117,7 @@ export class Hub {
     const { id, kind, name } = e.config, patience = (e.adapter?.everyMs ?? 0) * 3 + 10_000;
     const age = e.seen == null ? Infinity : now - e.seen;
     const availability = !e.adapter ? 'unlinked' : age <= patience ? 'live' : age <= Math.max(10 * 60_000, patience * 2) ? 'stale' : 'offline';
-    return { id, kind, name, via: e.adapter?.via ?? '', availability, simulated: this.simulated, seen: e.seen, problem: e.problem, report: availability === 'offline' ? {} : e.report };
+    return { id, kind, name, via: e.adapter?.via ?? '', availability, simulated: this.simulated, seen: e.seen, problem: e.problem, report: availability === 'offline' ? {} : this.complement(e.report) };
   }
 
   devices(now = Date.now()): Device[] { return this.entries.map((e) => this.describe(e, now)); }

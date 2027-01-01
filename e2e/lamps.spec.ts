@@ -67,19 +67,6 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await settled(page);
       expect(bridge.writes.at(-1)!.path).toBe('/clip/v2/resource/light/Kapstok');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      // switching off above the list moves nothing, and a wrong tap can be undone in the same place
-      const place = async (of: Locator) => { const b = await of.boundingBox(); return [Math.round(b!.x), Math.round(b!.y)]; };
-      const list = page.getByRole('switch', { name: 'Alles in Keuken' }), next = page.getByRole('button', { name: 'Zet Eetkamer uit' });
-      await expect(page.locator('.lit button')).toHaveCount(2);
-      const before = [await place(list), await place(next)];
-      await page.getByRole('button', { name: 'Zet Keuken uit' }).click();
-      await expect(list).not.toBeChecked();
-      await expect(page.getByRole('button', { name: 'Zet Keuken aan' })).toBeEnabled();
-      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lampen-${name}-uitgezet.png` });
-      expect([await place(list), await place(next)]).toEqual(before);
-      await next.click();
-      await expect(page.getByText('Alles is uit')).toBeVisible({ timeout: 10_000 });
-      expect(await place(list)).toEqual(before[0]);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lampen-${name}-alles-uit.png` });
       bridge.onSwitch = 'error';
       await page.getByRole('switch', { name: 'Alles in Logeerkamer' }).click();
@@ -107,11 +94,10 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       expect(await moving()).toBe(0);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await all.click({ force: true });
-      await page.getByRole('button', { name: 'Zet Keuken uit' }).click();
-      const pill = page.getByRole('button', { name: 'Keuken gaat uit', exact: true });
-      await expect(pill).toHaveAttribute('data-on', 'false');
-      await expect(page.getByRole('switch', { name: 'Alles in Keuken' })).not.toBeChecked({ timeout: 500 });
-      await pill.click({ force: true });
+      const kitchen = page.getByRole('switch', { name: 'Alles in Keuken' });
+      await kitchen.click();
+      await expect(kitchen).not.toBeChecked({ timeout: 500 });
+      await kitchen.click({ force: true });
       await shot('wacht');
       await settled(page);
       await expect(all).toBeChecked();
@@ -143,15 +129,36 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await page.goto(url);
       const unfold = async () => { if (name === 'phone') await page.getByRole('button', { name: 'Snel bedienen' }).click({ timeout: 15_000 }); };
       await unfold();
-      // the first time someone says once which rooms are downstairs
+      // the first time someone says once where each room is
       await page.getByRole('button', { name: 'Lampen beneden, kies eerst de kamers' }).click({ timeout: 15_000 });
-      await page.getByRole('button', { name: 'Kies wat beneden is' }).click();
-      await expect(page.getByRole('checkbox', { name: 'Tuin' })).toHaveCount(0);
-      for (const room of ['Keuken', 'Hal', 'Eetkamer', 'Bijkeuken']) await page.getByRole('checkbox', { name: room, exact: true }).check();
+      await page.getByRole('button', { name: 'Kamers indelen' }).click();
+      const place = (room: string, floor: string) => page.getByRole('group', { name: room, exact: true }).getByRole('button', { name: floor });
+      // the Hue app already told this one
+      await expect(place('Tuin', 'Buiten')).toHaveAttribute('aria-pressed', 'true');
+      for (const [floor, rooms] of Object.entries({ Beneden: ['Keuken', 'Hal', 'Eetkamer', 'Bijkeuken'], Boven: ['Logeerkamer', 'Speelkamer', 'Berging'], Zolder: ['Atelier'] })) for (const room of rooms) await place(room, floor).click();
+      await expect(place('Atelier', 'Zolder')).toHaveAttribute('aria-pressed', 'true');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await shot('kiezen');
-      await page.getByRole('button', { name: 'Bewaar' }).click();
-      await expect(page.getByRole('button', { name: 'Zet beneden uit' })).toBeEnabled();
+      await page.getByRole('button', { name: 'Terug naar Verlichting' }).click();
+      const floors = page.locator('.lamps .floor');
+      await expect(floors).toHaveText([/Beneden6 van 9 lampen aan/, /Boven4 lampen, uit, 1 niet bereikbaar/, /Zolder1 van 4 lampen aan, 1 niet bereikbaar/, /Buiten1 van 2 lampen aan/]);
+      await expect(page.locator('.lamps .group')).toHaveCount(4);
       await shot('lampen');
+      // a tap on the name opens only the rooms of that floor
+      await floors.filter({ hasText: 'Beneden' }).locator('.open').click();
+      await expect(page.locator('.lamps .group .open > span:first-child')).toHaveText(['Keuken', 'Hal', 'Eetkamer', 'Bijkeuken']);
+      // the name has the colour that belongs to the card
+      expect(await page.locator('.card').filter({ hasText: 'Eetkamer' }).evaluate((e) => getComputedStyle(e.querySelector('span')!).color === getComputedStyle(e).color)).toBe(true);
+      await shot('open');
+      await page.getByRole('button', { name: 'Terug naar de verdiepingen' }).click();
+      const garden = page.getByRole('switch', { name: 'Alles buiten' });
+      await garden.click();
+      await settled(page);
+      await expect(garden).not.toBeChecked();
+      expect(burning()).toEqual(before.filter((l) => l !== 'Terras'));
+      await garden.click();
+      await settled(page);
+      await expect(garden).toBeChecked();
       await page.getByRole('navigation').getByRole('button', { name: 'Nu', exact: true }).click();
       await unfold();
       const widget = page.getByRole('switch', { name: 'Lampen beneden' });
