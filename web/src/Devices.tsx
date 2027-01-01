@@ -15,7 +15,8 @@ import { Learning } from './Learning.tsx';
 import { Dim, Wheel } from './Shine.tsx';
 import { NewAppliance, OwnAppliance } from './Own.tsx';
 import { Start } from './Start.tsx';
-import { praise, usePraise } from './praise.ts';
+import { usePraise } from './praise.ts';
+import { Credits, type PointTap } from './Points.tsx';
 import { details, power, status, stopped } from './deviceText.ts';
 import { Themes } from './Themes.tsx';
 import { going, Toggle, waits } from './Toggle.tsx';
@@ -32,7 +33,7 @@ type Off = (device: string) => Promise<void>;
 type Operate = (device: string, wish: Wish) => Promise<void>;
 
 /** On the wall the details stand beside the list. On a phone they open below the device itself. */
-export function Devices({ state, id, open, change, learn, appliance, lamp, shine, theme, climate, boost, answer, tvOff, dishes, refresh }: { answer: (id: string, yes: boolean) => void; state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+export function Devices({ state, id, open, change, learn, appliance, lamp, shine, theme, climate, boost, answer, tvOff, dishes, point, refresh }: { answer: (id: string, yes: boolean) => void; state: State; /** The device that is open. */ id: string | null; open: (id: string | null) => void; change: (patch: Partial<Settings>) => Promise<void>; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; point: (tap: PointTap) => void; refresh: () => void }) {
   const phone = useUpright();
   // the new order shows at once, also while WattF is still saving it
   const [placed, setPlaced] = useState<string[] | null>(null), saving = useRef(0), list = useRef<HTMLDivElement>(null);
@@ -60,7 +61,7 @@ export function Devices({ state, id, open, change, learn, appliance, lamp, shine
       <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" {...sort.row(d.id, d.name)} onClick={() => show(phone && d === selected ? null : d.id)}>
         <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
       </button>
-      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} floor={floor} show={setPart} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} refresh={refresh} /></section>}
+      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} floor={floor} show={setPart} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} point={point} refresh={refresh} /></section>}
     </div>
   );
   return (
@@ -84,14 +85,14 @@ export function Devices({ state, id, open, change, learn, appliance, lamp, shine
       {selected && !phone && (
         <section className="detail" key={selected.id + (floor ?? '')}>
           {!floor && <h1>{selected.name}</h1>}
-          <Details device={selected} state={state} rename={rename} floor={floor} show={setPart} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} refresh={refresh} />
+          <Details device={selected} state={state} rename={rename} floor={floor} show={setPart} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} point={point} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, rename, floor, show, learn, appliance, reopen, lamp, shine, theme, climate, boost, answer, tvOff, dishes, refresh }: { answer: (id: string, yes: boolean) => void; device: Device; state: State; rename: (names: Record<string, string>) => void; /** The floor whose rooms are open. */ floor: Floor | null; show: (part: Floor | 'arrange' | null) => void; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; /** Opens it by its id, or closes it. */ reopen: (id: string | null) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; refresh: () => void }) {
+function Details({ device, state, rename, floor, show, learn, appliance, reopen, lamp, shine, theme, climate, boost, answer, tvOff, dishes, point, refresh }: { answer: (id: string, yes: boolean) => void; device: Device; state: State; rename: (names: Record<string, string>) => void; /** The floor whose rooms are open. */ floor: Floor | null; show: (part: Floor | 'arrange' | null) => void; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; /** Opens it by its id, or closes it. */ reopen: (id: string | null) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; point: (tap: PointTap) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   if (device.own && device.recognise) {
     const rows = device.recognise.guess ? details(device, state) : [];
@@ -111,7 +112,7 @@ function Details({ device, state, rename, floor, show, learn, appliance, reopen,
     <>
       {first && learning}
       {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} shine={(id, look) => shine(device.id, id, look)} theme={(id, moving) => theme(device.id, id, moving)} floor={floor} show={show} />}
-      {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} />}
+      {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} point={point} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
       {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} mode={aircoMode(state.settings, state.now)} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
       {device.kind === 'heatpump' && <HeatPlan state={state} cancel={(id) => answer(id, false)} />}
@@ -140,10 +141,10 @@ function Year({ year: { month, kwh, before, share, verdict } }: { year: HeatYear
 }
 
 /** Whether clean dishes are still in it, which only people know. */
-function Unload({ device, state: { finish, settings }, tap }: { device: Device; state: State; tap: (tap: Dishes) => void }) {
-  const { activity } = device.report, [praised, thank] = usePraise();
-  if (!finish && praised) return <div className="unload" role="status"><p>{praise(settings.unloader)}</p></div>;
-  if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => { thank(); tap({ at: finish.at, action: 'emptied' }); }}>Uitgeruimd</button></div>;
+function Unload({ device, state: { now, finish, points }, tap, point }: { device: Device; state: State; point: (tap: PointTap) => void; tap: (tap: Dishes) => void }) {
+  const { activity } = device.report, { praised, thank, stay, end } = usePraise();
+  if (!finish && praised) return <Credits praise={praised} points={points} now={now} tap={point} stay={stay} end={end} />;
+  if (finish) return <div className="unload"><p>Er zit nog schone vaat in.</p><button type="button" onClick={() => { thank('dishes'); tap({ at: finish.at, action: 'emptied' }); }}>Uitgeruimd</button></div>;
   if (activity === 'running' || activity === 'ready' || stopped(device)) return null;
   return <div className="unload"><button type="button" onClick={() => tap({ action: 'full' })}>Er zit schone vaat in</button></div>;
 }
