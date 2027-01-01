@@ -34,7 +34,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     const rung = () => page.evaluate(() => (window as unknown as { rung: number }).rung);
     const add = async (who: string, time: string) => {
       await page.getByRole('button', { name: 'Voeg toe' }).click();
-      await form.getByLabel('Wie').fill(who);
+      const pick = form.getByRole('button', { name: who, exact: true });
+      if (who === 'Robin') await form.getByLabel('Wie').fill(who); else { await pick.click(); await expect(pick).toHaveAttribute('aria-pressed', 'true'); }
       const list = form.getByRole('group', { name: 'Gevonden adressen' });
       await form.getByLabel('Waar vertrek je?').fill('kerkstr');
       await expect(list.getByRole('button')).toHaveCount(2);
@@ -45,10 +46,14 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       // the list leaves when someone goes on, and typing all of it is fine too
       await form.getByLabel('Waar moet je zijn?').fill('dorps');
       await expect(list.getByRole('button')).toHaveCount(1);
-      await form.getByLabel('Wie').focus();
+      // what comes after the list stays where it is, or a tap beside the list would miss
+      const monday = form.getByRole('button', { name: 'maandag' }), before = await monday.boundingBox();
+      await monday.focus();
       await expect(list).toHaveCount(0);
+      expect(await monday.boundingBox()).toEqual(before);
       await form.getByLabel('Waar moet je zijn?').fill('Dorpsplein 2, Voorbeeldstad');
       for (const d of WEEK) await form.getByRole('button', { name: d }).click();
+      for (const d of WEEK) await expect(form.getByRole('button', { name: d })).toHaveAttribute('aria-pressed', 'true');
       // the first time counts for every day, until a day gets its own
       await form.locator('input[type=time]').first().fill(time);
       for (const field of await form.locator('input[type=time]').all()) await expect(field).toHaveValue(time);
@@ -68,7 +73,20 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(page.getByRole('status').filter({ hasText: 'Sleutel goedgekeurd' })).toBeVisible();
       await add('Robin', '08:30');
       await expect(page.getByText('Sleutel goedgekeurd')).toHaveCount(0);
+      // who lives here is only filled in once
+      for (const [i, who] of ['Sam', 'Kim'].entries()) {
+        await page.getByLabel(`Naam ${i + 1} van het huishouden`).fill(who);
+        await page.getByLabel(`Naam ${i + 1} van het huishouden`).press('Enter');
+        await expect(page.getByLabel(`Naam ${i + 2} van het huishouden`)).toBeVisible();
+      }
       await add('Sam', '08:45');
+      // a trip that was saved with another name keeps it
+      await page.getByRole('button', { name: 'Wijzig Robin' }).click();
+      await expect(form.getByRole('group', { name: 'Wie?' }).getByRole('button')).toHaveText(['Sam', 'Kim', 'Robin']);
+      await expect(form.getByRole('button', { name: 'Robin' })).toHaveAttribute('aria-pressed', 'true');
+      await form.evaluate((el) => el.scrollIntoView());
+      await shot('wie');
+      await form.getByRole('button', { name: 'Annuleer' }).click();
       const row = page.locator('.row', { hasText: 'Robin' });
       await expect(row).toContainText(/Er zijn: .*08:30.*om 09:15.*\. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, meestal 28 min./);
       await row.scrollIntoViewIfNeeded();
