@@ -66,8 +66,11 @@ export function SettingsScreen({ state, change, example, refresh, guarded, guard
         <Choice name="Vaatwasser ’s nachts" value={s.dishwasherNight} pick={(dishwasherNight) => change({ dishwasherNight })} options={[{ value: false, label: 'Niet' }, { value: true, label: 'Wel' }]} />
       </Row>
       {state.devices.some((d) => d.kind === 'dishwasher' && !d.simulated && d.availability !== 'unlinked') && (
-        <Row name="Wie ruimt de vaatwasser uit?" note="Staat bij de melding op Nu, en krijgt een compliment na het uitruimen. De naam blijft op je eigen computer. Leeg laten mag.">
-          <Name label="Wie ruimt de vaatwasser uit?" value={s.unloader} save={(unloader) => change({ unloader })} />
+        <Row name="Wie ruimt de vaatwasser uit?" note="Staat bij de melding op Nu. Kies uit de namen van het huishouden, bij Gezin.">
+          <select aria-label="Wie ruimt de vaatwasser uit?" value={s.unloader} onChange={(e) => change({ unloader: e.target.value })}>
+            <option value="">Wisselt</option>
+            {[...new Set([...named.map((w) => w.name), ...(s.unloader ? [s.unloader] : [])])].map((name) => <option key={name}>{name}</option>)}
+          </select>
         </Row>
       )}
 </> },
@@ -101,13 +104,13 @@ export function SettingsScreen({ state, change, example, refresh, guarded, guard
           {SKY_TIPS.map((id) => <button key={id} type="button" aria-pressed={!s.tipsOff.includes(id)} onClick={() => change({ tipsOff: s.tipsOff.includes(id) ? s.tipsOff.filter((x) => x !== id) : [...s.tipsOff, id] })}>{TIPS[id]}</button>)}
         </div>
       </Row>
-      <Row name="Wie wil eigen jasadvies?" note="Dan kan iedereen apart zeggen dat het te koud of te warm was. De namen blijven op je eigen computer. Leeg laten mag.">
+</> },
+    { id: 'gezin', name: 'Gezin', now: 'Namen, agenda, kliko, vertrek', rows: <>
+      <Row name="Namen van het huishouden" also="punten klikomaster jasadvies wie" note="Voor de punten bij klusjes, en iedereen krijgt eigen jasadvies. De namen blijven op je eigen computer.">
         <div className="people">
-          {[...named, ...(named.length < MOST_WEARERS ? [null] : [])].map((w, i) => <Name key={`${i}${w?.name}`} label={`Naam ${i + 1} voor jasadvies`} value={w?.name ?? ''} save={(name) => change({ wearers: [...named.slice(0, i), ...(name ? [w ? { ...w, name } : { name, shift: 0, settled: 0, told: null }] : []), ...named.slice(i + 1)] })} />)}
+          {[...named, ...(named.length < MOST_WEARERS ? [null] : [])].map((w, i) => <Name key={`${i}${w?.name}`} label={`Naam ${i + 1} van het huishouden`} value={w?.name ?? ''} save={(name) => { if (!named.some((x) => x.name === name)) void change({ wearers: [...named.slice(0, i), ...(name ? [w ? { ...w, name } : { name, shift: 0, settled: 0, told: null }] : []), ...named.slice(i + 1)] }); }} />)}
         </div>
       </Row>
-</> },
-    { id: 'gezin', name: 'Gezin', now: 'Agenda, kliko, vertrek', rows: <>
       {state.calendar && <CalendarRow calendar={state.calendar} now={state.now} refresh={refresh} />}
       {!demo && <BinRow bins={state.bins} refresh={refresh} />}
       <TripRows trips={state.trips} demo={!!demo} refresh={refresh} />
