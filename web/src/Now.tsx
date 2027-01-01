@@ -238,7 +238,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, 
         {binsOver && <p className="dated">De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.</p>}
       </div>}
       {crowned && <div className="cheer"><Fireworks />{grand && <Honour name={grand} />}</div>}
-      <p className="source"><Battery />{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
+      <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}<Battery /></p>
     </div>
     {gaze}
   </>);

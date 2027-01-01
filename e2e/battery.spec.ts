@@ -49,9 +49,9 @@ test('shows no battery in a browser that cannot tell', async ({ page }) => {
   await expect(page.locator('.battery')).toHaveCount(0);
 });
 
-// with round buttons the line goes under the menu, where there is less room
+// a home with round buttons, and in the evening a message about the bin
 for (const hour of [13, 22]) {
-  test(`fits under the menu next to the round buttons at ${hour}:00`, async ({ page }) => {
+  test(`stands on one line in the corner, clear of the rest, at ${hour}:00`, async ({ page }) => {
     const now = startOfDay(Date.parse('2026-12-24T09:00:00Z')) + hour * HOUR, home = await startFakeHome(() => houseAt(hour, { temperature: 7, sun: 0 })), bridge = await startBridge();
     const sources = {
       market: async (from: number, to: number) => ({ slots: market(from, (to - from) / HOUR, () => 0.12), used: ['voorbeeld'], failed: [], checked: 0, differs: 0 }),
@@ -62,18 +62,24 @@ for (const hour of [13, 22]) {
     const server = createApp(running, join(import.meta.dirname, '..', 'dist'), running.asked);
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     try {
-      await page.addInitScript(() => { Object.assign(window, { fully: { getBatteryLevel: () => 100, isPlugged: () => true } }); });
+      running.engine.bins.replace('2026-12-25 restafval', now);
+      await page.addInitScript(() => { Object.assign(window, { fully: { getBatteryLevel: () => 76, isPlugged: () => false } }); });
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       await expect(page.locator('.now .shortcuts')).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('.source')).toContainText('er is een nieuwere');
-      const battery = (await page.locator('.battery').boundingBox())!, menu = (await page.getByRole('navigation').getByRole('button', { name: 'Instellingen' }).boundingBox())!, screen = (await page.locator('.tablet').boundingBox())!;
+      const told = hour === 22;
+      await expect(page.locator('.agenda')).toHaveCount(told ? 1 : 0);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/batterij-thuis-${hour}.png` });
       await page.evaluate(() => { Object.assign(window, { fully: { getBatteryLevel: () => 9, isPlugged: () => false } }); document.dispatchEvent(new Event('visibilitychange')); });
       await expect(page.locator('.battery')).toHaveClass(/low/);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/batterij-thuis-laag-${hour}.png` });
-      expect(battery.y).toBeGreaterThanOrEqual(menu.y + menu.height);
-      expect(battery.x).toBeGreaterThanOrEqual(screen.x);
-      expect(battery.x + battery.width).toBeLessThanOrEqual(menu.x + menu.width + 8);
+      const box = async (what: string) => (await page.locator(what).boundingBox())!, line = await box('.source'), messages = told ? await box('.agenda') : null, buttons = await box('.shortcuts'), advice = await box('.advice');
+      expect(line.height).toBeLessThan(24);
+      expect(line.x + line.width).toBeLessThanOrEqual(1280);
+      expect(line.y + line.height).toBeLessThanOrEqual(800);
+      expect(line.x).toBeGreaterThan(buttons.x + buttons.width);
+      if (messages) expect(messages.y + messages.height).toBeLessThanOrEqual(line.y);
+      expect(advice.y + advice.height).toBeLessThanOrEqual((messages ?? line).y + 1);
     } finally {
       server.closeAllConnections();
       server.close();
