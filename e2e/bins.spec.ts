@@ -53,8 +53,15 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(page.locator('.bin')).toHaveCount(0);
       clock = midnight + 19 * HOUR;
       await page.reload();
-      await expect(page.locator('.bin')).toContainText('Zet de kliko met GFT buiten.Morgen wordt hij geleegd');
+      await expect(page.locator('.bin')).toContainText('Zet de kliko met GFT buiten.Morgen geleegd');
       await shot('avond');
+      await expect(page.locator('.bin.last')).toHaveCount(0);
+
+      // still not outside in the morning: now it stands out
+      clock = startOfDay(midnight, 1) + 7.5 * HOUR;
+      await page.reload();
+      await expect(page.locator('.bin.last')).toContainText('Vandaag wordt hij geleegd');
+      await shot('ochtend');
       await page.getByRole('button', { name: 'Staat buiten' }).click();
       await expect(page.locator('.bin')).toHaveCount(0);
       await claim();
