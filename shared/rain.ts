@@ -56,12 +56,14 @@ export function rainNow(w: WeatherHour, steps: RainStep[], now: number): Weather
   return { ...w, rain: step.mm >= POURS ? step.mm : Math.min(4.9, step.mm), code: step.mm >= POURS ? 65 : step.mm < LIGHT ? 51 : 61 };
 }
 
-/** From here an umbrella is worth taking: in mm per hour for five minutes, and in mm for a whole hour. Own choices: docs/weer.md. */
-const SOAKS = 5, SOAKS_HOUR = 2;
+/** From here an umbrella is worth taking: in mm per hour for five minutes, and in mm for a whole hour. Gusts in km/h turn it inside out. Own choices: docs/weer.md. */
+const SOAKS = 5, SOAKS_HOUR = 2, FLIPS = 60;
 
-/** Rains hard now or within two hours. Per five minutes when that is known, or else by the hour. */
-export function umbrella(hours: WeatherHour[], steps: RainStep[] | null, now: number): boolean {
-  const near = hours.filter((w) => w.start + HOUR > now && w.start < now + 2 * HOUR), snow = (at: number) => near.some((w) => at >= w.start && at < w.start + HOUR && isSnow(w));
-  if (steps) return steps.some((s) => s.start + STEP > now && s.start < now + 2 * HOUR && s.mm >= SOAKS && !snow(s.start));
-  return near.some((w) => rainOf(w) === 'heavy' || (rainOf(w) != null && (w.rain ?? 0) >= SOAKS_HOUR));
+/** Whether it rains hard now or within two hours, and if the wind leaves an umbrella whole. Per five minutes when that is known, or else by the hour. */
+export function umbrella(hours: WeatherHour[], steps: RainStep[] | null, now: number): 'open' | 'blown' | null {
+  const end = now + 2 * HOUR, near = hours.filter((w) => w.start + HOUR > now && w.start < end);
+  const soaked = near.filter((w) => !isSnow(w) && (steps
+    ? steps.some((s) => s.start + STEP > now && s.start < end && s.start >= w.start && s.start < w.start + HOUR && s.mm >= SOAKS)
+    : rainOf(w) === 'heavy' || (rainOf(w) != null && (w.rain ?? 0) >= SOAKS_HOUR)));
+  return !soaked.length ? null : soaked.some((w) => (w.gusts ?? 0) >= FLIPS || w.wind >= FLIPS) ? 'blown' : 'open';
 }
