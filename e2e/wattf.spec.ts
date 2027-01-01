@@ -303,6 +303,7 @@ for (const [width, height] of [[960, 600], [1280, 800], [1024, 600], [800, 1280]
 }
 
 test('keeps saying that the dishwasher is full until someone empties it', async ({ page }) => {
+  await page.clock.install();
   let finish: object | null = null, hours = 0;
   const taps: { action: string }[] = [];
   const full = () => { finish = { name: 'Vaatwasser', sure: true, seen: false, told: false }; hours = 0; };
@@ -328,10 +329,14 @@ test('keeps saying that the dishwasher is full until someone empties it', async 
     await expect(page.getByRole('status')).toContainText('Schone vaat voor Robin');
     await expect(page.getByRole('status')).toContainText('Al 4 uur');
     await page.getByRole('button', { name: 'Uitgeruimd' }).click();
-    await expect(page.getByRole('status')).toContainText('Lekker bezig, Robin.');
-    await expect(page.getByRole('status')).toHaveCount(0, { timeout: 9000 });
+    await expect(page.getByRole('status')).toContainText('Ik wil de credits');
+    // it goes away by itself after 20 seconds
+    await page.clock.fastForward(21_000);
+    await expect(page.getByRole('status')).toHaveCount(0);
   }
   expect(taps.map((t) => t.action)).toEqual(['seen', 'emptied', 'seen', 'emptied']);
+  // a question that is still open must not outlive the test
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('says what weather is coming, and the date', async ({ page }) => {
