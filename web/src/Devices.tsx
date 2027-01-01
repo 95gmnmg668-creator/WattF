@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { capital, monthName, monthOnly, watts } from '../../shared/format.ts';
 import { monthAfter } from '../../shared/heatyear.ts';
 import { arrange, moved, split } from '../../shared/order.ts';
-import { DOWNSTAIRS, UPSTAIRS } from '../../shared/lights.ts';
+import { FLOORS, lampsOn, type Floor } from '../../shared/lights.ts';
 import { aircoMode } from '../../shared/shortcuts.ts';
 import { glow, type Look } from '../../shared/light.ts';
 import type { Device, Dishes, HeatYear, Lamp, LampGroup, Settings, State } from '../../shared/types.ts';
@@ -10,7 +10,7 @@ import type { BoostTap, Learn, Name, Wish } from './api.ts';
 import { BoostPlan } from './Boost.tsx';
 import { Climate } from './Climate.tsx';
 import { HeatPlan } from './Planned.tsx';
-import { Downstairs } from './Downstairs.tsx';
+import { Arrange, back, look as lookAt, tell } from './Floors.tsx';
 import { Learning } from './Learning.tsx';
 import { Dim, Wheel } from './Shine.tsx';
 import { NewAppliance, OwnAppliance } from './Own.tsx';
@@ -51,13 +51,17 @@ export function Devices({ state, id, open, change, learn, appliance, lamp, shine
   };
   const sort = useSort(list, { begin: () => { if (phone) open(null); }, drop: (device, to) => void drop(device, to) });
   const rename = (roomNames: Record<string, string>) => void change({ roomNames: { ...state.settings.roomNames, ...roomNames } });
+  // the lamps open with the floors. One floor or the whole arrangement takes their place
+  const [part, setPart] = useState<Floor | 'arrange' | null>(null), show = (device: string | null) => { setPart(null); open(device); };
+  const floor = selected?.kind === 'lights' && part && part !== 'arrange' ? part : null;
+  if (part === 'arrange' && selected?.kind === 'lights' && selected.control && selected.report.groups) return <Arrange device={selected} names={state.settings.roomNames} save={(floors) => change({ floors })} rename={rename} close={() => setPart(null)} />;
   const adding = id === NEW && state.adds, form = <NewAppliance state={state} add={async (name) => { await appliance({ add: name }); open(NEW + name); }} />;
   const row = (d: Device) => (
     <div className="item" key={d.id} data-sort={d.id} data-dragged={d.id === sort.dragging || undefined} style={sort.style(d.id)}>
-      <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" {...sort.row(d.id, d.name)} onClick={() => open(phone && d === selected ? null : d.id)}>
+      <button type="button" aria-pressed={phone ? undefined : d === selected} aria-expanded={phone ? d === selected : undefined} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" {...sort.row(d.id, d.name)} onClick={() => show(phone && d === selected ? null : d.id)}>
         <strong>{d.name}</strong><span>{status(d)}</span><span className="power">{power(d)}</span>
       </button>
-      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} change={change} rename={rename} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} point={point} refresh={refresh} /></section>}
+      {phone && d === selected && <section className="detail" aria-label={d.name}><Details device={d} state={state} rename={rename} floor={floor} show={setPart} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} point={point} refresh={refresh} /></section>}
     </div>
   );
   return (
@@ -79,16 +83,16 @@ export function Devices({ state, id, open, change, learn, appliance, lamp, shine
       </div>
       {adding && !phone && <section className="detail"><h1>Nieuw apparaat</h1>{form}</section>}
       {selected && !phone && (
-        <section className="detail" key={selected.id}>
-          <h1>{selected.name}</h1>
-          <Details device={selected} state={state} change={change} rename={rename} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} point={point} refresh={refresh} />
+        <section className="detail" key={selected.id + (floor ?? '')}>
+          {!floor && <h1>{selected.name}</h1>}
+          <Details device={selected} state={state} rename={rename} floor={floor} show={setPart} learn={learn} appliance={appliance} reopen={open} lamp={lamp} shine={shine} theme={theme} climate={climate} boost={boost} answer={answer} tvOff={tvOff} dishes={dishes} point={point} refresh={refresh} />
         </section>
       )}
     </div>
   );
 }
 
-function Details({ device, state, change, rename, learn, appliance, reopen, lamp, shine, theme, climate, boost, answer, tvOff, dishes, point, refresh }: { answer: (id: string, yes: boolean) => void; device: Device; state: State; change: (patch: Partial<Settings>) => Promise<void>; rename: (names: Record<string, string>) => void; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; /** Opens it by its id, or closes it. */ reopen: (id: string | null) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; point: (tap: PointTap) => void; refresh: () => void }) {
+function Details({ device, state, rename, floor, show, learn, appliance, reopen, lamp, shine, theme, climate, boost, answer, tvOff, dishes, point, refresh }: { answer: (id: string, yes: boolean) => void; device: Device; state: State; rename: (names: Record<string, string>) => void; /** The floor whose rooms are open. */ floor: Floor | null; show: (part: Floor | 'arrange' | null) => void; learn: (device: string, action: Learn) => void; appliance: (what: Name) => Promise<void>; /** Opens it by its id, or closes it. */ reopen: (id: string | null) => void; lamp: Switch; shine: Shines; theme: ShowTheme; climate: Operate; boost: (tap: BoostTap) => Promise<void>; tvOff: Off; dishes: (tap: Dishes) => void; point: (tap: PointTap) => void; refresh: () => void }) {
   const busy = state.devices.some((d) => d.recognise?.recording && d.id !== device.id);
   if (device.own && device.recognise) {
     const rows = device.recognise.guess ? details(device, state) : [];
@@ -107,7 +111,7 @@ function Details({ device, state, change, rename, learn, appliance, reopen, lamp
   return (
     <>
       {first && learning}
-      {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} shine={(id, look) => shine(device.id, id, look)} theme={(id, moving) => theme(device.id, id, moving)} picked={state.settings.downstairs} pick={(rooms) => change({ downstairs: rooms })} />}
+      {device.control && device.report.lamps && <Lamps device={device} now={state.now} set={(id, on) => lamp(device.id, id, on)} shine={(id, look) => shine(device.id, id, look)} theme={(id, moving) => theme(device.id, id, moving)} floor={floor} show={show} />}
       {device.kind === 'dishwasher' && !device.simulated && device.availability !== 'unlinked' && <Unload device={device} state={state} tap={dishes} point={point} />}
       {device.control?.start && <Start device={device} now={state.now} full={!!state.finish} refresh={refresh} />}
       {device.control && !(device.kind === 'boiler' && heats) && <Climate key={device.id} mode={aircoMode(state.settings, state.now)} device={device} now={state.now} set={(wish) => climate(device.id, wish)} />}
@@ -115,8 +119,8 @@ function Details({ device, state, change, rename, learn, appliance, reopen, lamp
       {device.kind === 'boiler' && state.boost && <BoostPlan boost={state.boost} allowed={!!device.control} now={state.now} target={device.report.target} act={boost} />}
       {device.control && device.kind === 'tv' && <TvOff device={device} now={state.now} off={() => tvOff(device.id)} />}
       {device.kind === 'heatpump' && state.heatYear && <Year year={state.heatYear} />}
-      <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      {device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
+      {!floor && <dl>{details(device, state).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+      {!(device.control && device.report.groups) && device.report.rooms?.map((r) => <RoomName key={r.id} room={r.name} value={state.settings.roomNames[r.id] ?? ''} save={(name) => rename({ [r.id]: name })} />)}
       {!first && learning}
     </>
   );
@@ -163,11 +167,8 @@ function TvOff({ device, now, off }: { device: Device; now: number; off: () => P
   );
 }
 
-/** How long a lamp that was just switched off stays under "Nu aan", to undo a wrong tap. */
-const HOLD = 5000;
-
-/** What is on now, then the rooms of the Hue app with their lamps, and below them the zones that combine lamps in another way. */
-function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void>; shine: (id: string, look: Look) => Promise<void>; theme: (id: string, moving: boolean) => Promise<void>; picked: string[] | null; pick: (rooms: string[]) => Promise<void> }) {
+/** The floors of the house with one switch each, and after a tap the rooms of that floor with their lamps. A room that nobody placed stands under the floors. */
+function Lamps({ device, now, set, shine, theme, floor, show }: { device: Device; now: number; set: (id: string, on: boolean) => Promise<void>; shine: (id: string, look: Look) => Promise<void>; theme: (id: string, moving: boolean) => Promise<void>; floor: Floor | null; show: (part: Floor | 'arrange' | null) => void }) {
   const { lamps = [], groups = [] } = device.report, [open, setOpen] = useState<string | null>(null), [tapped, setTapped] = useState<Record<string, boolean>>({});
   const last = device.control?.last;
   const wishes = last?.part && last.action !== 'set' && waits(last, now) ? { [last.part]: last.action === 'on', ...tapped } : tapped, wish = (id: string) => wishes[id] ?? null;
@@ -187,14 +188,6 @@ function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Devic
   const [begun, setGoing] = useState<string | null>(null), busyWith = (id: string) => begun === id || (last?.part === id && last.action === 'set' && waits(last, now));
   const start = async (id: string, moving: boolean) => { setGoing(id); await theme(id, moving); setGoing(null); };
   const live = device.availability === 'live', shineOf = (id: string, name: string, own: Lamp[]) => ({ name, lamps: own, wish: looks(id), able: live && wish(id) == null, set: (look: Look) => void change(id, look) });
-  // what was just switched off above keeps its place for a while, so nothing moves under a finger
-  const [held, setHeld] = useState<string[]>([]);
-  useEffect(() => {
-    if (!held.length || Object.keys(tapped).length) return;
-    const release = setTimeout(() => setHeld([]), HOLD);
-    return () => clearTimeout(release);
-  }, [held, tapped]);
-  const tapAbove = (id: string, on: boolean) => { setHeld((h) => [...h, id]); void tap(id, on); };
   const toggle = (id: string, name: string, on: boolean, able: boolean) => (
     <Toggle name={name} on={on} wish={wish(id)} able={able && device.availability === 'live'} tap={(to) => void tap(id, to)} />
   );
@@ -212,12 +205,7 @@ function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Devic
     </li>
   );
   const loose = lamps.filter((l) => !groups.some((g) => g.type === 'room' && g.lamps.includes(l.id)));
-  const rooms = groups.filter((g) => g.type === 'room'), burns = (l: Lamp) => l.on && l.reachable;
-  const all = [...rooms.map((g) => {
-    const own = lamps.filter((l) => g.lamps.includes(l.id));
-    return { id: own.length === 1 ? own[0]!.id : g.id, group: g.id, name: g.name, on: own.some(burns) };
-  }), ...loose.map((l) => ({ id: l.id, group: l.id, name: l.name, on: burns(l) }))];
-  const above = all.filter((a) => a.on || held.includes(a.id));
+  const rooms = groups.filter((g) => g.type === 'room'), zones = groups.filter((g) => g.type === 'zone');
   const card = (g: LampGroup) => {
     const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable), lit = able.filter((l) => l.on).length, away = own.length - able.length;
     // in a room with one lamp the switch is that lamp
@@ -246,31 +234,41 @@ function Lamps({ device, now, set, shine, theme, picked, pick }: { device: Devic
       </div>
     );
   };
-  const zones = groups.filter((g) => g.type === 'zone');
+  /** A zone belongs to the floor that has all of its lamps. */
+  const within = (g: LampGroup, on: Floor) => { const ids = lampsOn(groups, on); return g.lamps.length > 0 && g.lamps.every((l) => ids.includes(l)); };
+  const cards = (list: LampGroup[], title?: string) => list.length > 0 && <section className="cards">{title && <h2>{title}</h2>}{list.map(card)}</section>;
+  const switchOf = (on: Floor, name: string) => { const own = lookAt(device, on); return toggle(on, `Alles ${name.toLowerCase()}`, own.lit > 0, own.count > 0); };
+  if (floor) {
+    const { id, name } = FLOORS.find((f) => f.id === floor)!;
+    return (
+      <div className="lamps">
+        <h1 className="to-floors"><button type="button" autoFocus aria-label="Terug naar de verdiepingen" onClick={() => show(null)}>{back}</button>{name}{switchOf(id, name)}</h1>
+        {trouble(id)}
+        {cards(rooms.filter((r) => r.floor === id))}
+        {cards(zones.filter((z) => within(z, id)), 'Zones')}
+      </div>
+    );
+  }
+  const floors = FLOORS.map((f) => ({ ...f, own: lookAt(device, f.id) })).filter((f) => f.own.known), apart = rooms.filter((r) => !r.floor);
   return (
     <div className="lamps">
-      <section>
-        <h2>Nu aan</h2>
-        <div className="lit">
-          {above.length ? above.map((a) => {
-            const to = wish(a.id), on = to ?? a.on;
-            return (
-              <button type="button" key={a.id} data-on={on} aria-label={to != null ? `${a.name} ${going(to).toLowerCase()}` : `Zet ${a.name} ${on ? 'uit' : 'aan'}`} aria-busy={to != null} aria-disabled={to != null || undefined} disabled={to == null && device.availability !== 'live'} onClick={() => { if (to == null) tapAbove(a.id, !on); }}>
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9M6.5 6.5a8 8 0 1 0 11 0" /></svg>{a.name}
-              </button>
-            );
-          }) : <p>{lamps.some((l) => l.reachable) ? 'Alles is uit' : 'Geen lamp bereikbaar'}</p>}
-        </div>
-        <Downstairs device={device} picked={picked} wish={wish} pick={pick} set={(floor, on, rooms) => {
-          // these stay under "Nu aan" for a while, so each can come back with one tap
-          if (!on) setHeld((h) => [...h, ...all.filter((a) => a.on && rooms.includes(a.group)).map((a) => a.id)]);
-          void tap(floor, on);
-        }} />
-        {trouble(DOWNSTAIRS)}{trouble(UPSTAIRS)}
-      </section>
-      <section className="cards">{rooms.map(card)}</section>
-      {loose.length > 0 && <section className="cards">{groups.length > 0 && <h2>Zonder kamer</h2>}{loose.map((l) => card({ id: l.id, name: l.name, type: 'room', lamps: [l.id] }))}</section>}
-      {zones.length > 0 && <section className="cards"><h2>Zones</h2>{zones.map(card)}</section>}
+      {floors.length > 0 && (
+        <section className="cards">
+          {floors.map(({ id, name, own }) => (
+            <div className="group" key={id}>
+              <div className="card floor">
+                <button type="button" className="open" onClick={() => show(id)}><span>{name}<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg></span><span className="state">{wish(id) != null ? going(wish(id)!) : tell(own)}</span></button>
+                {switchOf(id, name)}
+              </div>
+              {trouble(id)}
+            </div>
+          ))}
+        </section>
+      )}
+      {rooms.length > 1 && <button type="button" className="place-rooms" onClick={() => show('arrange')}>Kamers indelen</button>}
+      {cards(apart, floors.length ? 'Nog niet ingedeeld' : undefined)}
+      {cards(loose.map((l) => ({ id: l.id, name: l.name, type: 'room', lamps: [l.id] })), groups.length ? 'Zonder kamer' : undefined)}
+      {apart.length > 0 && cards(zones.filter((z) => !floors.some((f) => within(z, f.id))), 'Zones')}
     </div>
   );
 }

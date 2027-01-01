@@ -2,6 +2,7 @@ import type { Look, Point } from './light.ts';
 import type { WeatherNote } from './outside.ts';
 import type { Jacket, Wearer } from './jacket.ts';
 import type { Points } from './points.ts';
+import type { Floor } from './lights.ts';
 import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 import type { BinDay } from './bins.ts';
@@ -34,7 +35,7 @@ export interface Lamp { id: string; name: string; on: boolean; /** false when th
 }
 
 /** A zone or room as someone made it in the Hue app. A lamp can be in several zones. */
-export interface LampGroup { id: string; name: string; type: 'zone' | 'room'; /** Ids of the lamps. */ lamps: string[]; /** Outside the house, such as a garden. */ outside?: boolean; /** The Hue app calls it downstairs. */ downstairs?: boolean }
+export interface LampGroup { id: string; name: string; type: 'zone' | 'room'; /** Ids of the lamps. */ lamps: string[]; /** Outside the house, such as a garden. */ outside?: boolean; /** The Hue app calls it downstairs. */ downstairs?: boolean; /** Where a room is, as far as WattF knows. */ floor?: Floor }
 
 /** A theme from the Hue app that is on the bridge. */
 export interface LampScene {
@@ -306,7 +307,9 @@ export interface Settings {
   wearers: Wearer[];
   /** Ids of the devices as someone put them on the screen. Devices that are not in it come last. */
   deviceOrder: string[];
-  /** Ids of the rooms with lamps that are downstairs, or null as long as nobody picked them. */
+  /** The floor per room with lamps, by its id. Empty as long as nobody placed them. */
+  floors: Record<string, Floor>;
+  /** What an earlier version kept: ids of the rooms downstairs. Only counts while `floors` is empty. */
   downstairs: string[] | null;
   /** Which round buttons stand on the first screen, or null as long as nobody chose. */
   shortcuts: string[] | null;
