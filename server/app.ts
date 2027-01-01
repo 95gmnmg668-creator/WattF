@@ -15,7 +15,7 @@ import { weekOf } from './logbook-report.ts';
 import { settingsPatch } from './settings.ts';
 import { LONGEST } from './own.ts';
 import type { Running } from './setup.ts';
-import { tripBody } from './trips.ts';
+import { roadBody, tripBody } from './trips.ts';
 import { EXAMPLES } from './sim/house.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
@@ -183,6 +183,16 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
         const typed = placeBody.safeParse(body);
         if (!typed.success) return json(400, { error: z.prettifyError(typed.error) });
         return json(200, { names: engine.demo ? [] : await engine.trips.suggest(typed.data.text) });
+      }
+      if (path === '/api/road' && req.method === 'POST') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const asked = roadBody.safeParse(body);
+        if (!asked.success) return json(400, { error: z.prettifyError(asked.error) });
+        if (engine.demo) return json(404, { error: 'De voorbeeldwoning heeft geen kaart' });
+        const road = await engine.trips.road(asked.data, engine.now());
+        return typeof road === 'string' ? json(400, { error: road }) : json(200, road);
       }
       if (path === '/api/agenda' && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
