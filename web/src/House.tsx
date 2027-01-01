@@ -1,6 +1,7 @@
 import { burning } from '../../shared/lights.ts';
 import { moonPhase } from '../../shared/moon.ts';
 import { heavyGusts, rainOf, windOf } from '../../shared/outside.ts';
+import { umbrella } from '../../shared/rain.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 import { Moon } from './Moon.tsx';
@@ -52,7 +53,10 @@ const LANTERNS = [{ x: 57, y: 596 }, { x: 202, y: 596 }];
 /** A house in a landscape, drawn in the measures of the clock above it. Now, one window is lit for each room with the light on, and the lamps on the wall are the ones outside. */
 export function House({ state, seen, labels }: { state: State; seen: number | null; labels: Bubble[] }) {
   const moment = momentAt(state, seen), look = lookOutside(moment), hour = localHour(moment.now);
-  const falls = moment.weather && rainOf(moment.weather), blows = moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather)), bent = blows ? (blows === 'hard' ? -7 : -13) : 0;
+  // only now: for a later hour the rain per five minutes is not known
+  const walks = seen == null ? umbrella(state.outlook, state.rain, state.now) : null, blown = walks === 'blown';
+  // an umbrella does not turn inside out between trees that stand still
+  const falls = moment.weather && rainOf(moment.weather), blows = (moment.weather && (heavyGusts(moment.weather) ? 'storm' : windOf(moment.weather))) || (blown ? 'hard' : null), bent = blows ? (blows === 'hard' ? -7 : -13) : 0;
   const { sun, moon } = lightsAt(moment, labels), night = starlight(moment);
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const now = burning(state.devices), lit = seen == null ? now.rooms : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
@@ -110,6 +114,21 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
           <g className="bends" style={{ transform: `rotate(${bent}deg)`, transformOrigin: '452px 655px' }}><circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" /></g>
           <circle cx="398" cy="638" r="20" /><circle cx="372" cy="645" r="15" />
           <path d="M-900 640Q-420 668 -60 645T420 640T900 646T1700 630V1100H-900Z" />
+          {walks && (
+            <g className="walker" transform="translate(290 639)">
+              {/* against the wind, so leaning into it while the umbrella goes the other way */}
+              <g transform={blown ? 'rotate(9)' : undefined}>
+                <path className="limbs" d="M-3 -22L-5 -11L-11 0M3 -22L7 -11L8 1M4 -43L10 -34L15 -40" />
+                <path d="M-7 -46Q0 -52 7 -46L10 -19H-11Z" /><circle cx="1" cy="-56" r="6.5" />
+                <g transform={blown ? 'rotate(-24 15 -38)' : undefined}>
+                  {blown && <path className="umbrella" d="M-15 -98Q-9 -71 15 -69Q39 -71 45 -98Q38 -91 31 -95Q23 -87 15 -92Q7 -87 -1 -95Q-8 -91 -15 -98Z" />}
+                  {blown && <path className="pole" d="M15 -69L-1 -95M15 -69L31 -95" />}
+                  <path className="pole" d="M15 -37V-94" />
+                  {!blown && <path className="umbrella" d="M-19 -66A34 25 0 0 1 49 -66Q40 -72 32 -66Q23 -72 15 -66Q7 -72 -2 -66Q-10 -72 -19 -66Z" />}
+                </g>
+              </g>
+            </g>
+          )}
         </g>
       </svg>
     </>

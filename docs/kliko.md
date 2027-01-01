@@ -1,6 +1,6 @@
 # Kliko-melding
 
-WattF zegt op het scherm Nu welke kliko buiten moet. De melding staat er vanaf 17:00 de avond ervoor tot 09:00 op de dag zelf, of tot iemand op **Staat buiten** tikt.
+WattF zegt op het scherm Nu welke kliko buiten moet. De melding staat er vanaf 17:00 de avond ervoor tot 09:00 op de dag zelf, of tot iemand op **Staat buiten** tikt. ’s Avonds is hij rustig en donker. Op de ochtend zelf wordt hij wit, want dan is het de laatste kans.
 
 Vanaf 15:00 op de ophaaldag vraagt WattF om de kliko weer binnen te halen. Die melding blijft staan tot iemand op **Staat binnen** tikt, hooguit een week. Moet er die avond ook een andere kliko buiten, dan gaat die melding voor.
 

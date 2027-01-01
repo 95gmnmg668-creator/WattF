@@ -31,6 +31,10 @@ export class OnectaControl {
   private options: Options;
   private session: OnectaSession;
   private closed = false;
+  /** Counts the commands, so that one whose place was taken stops looking whether it worked. */
+  private turn = 0;
+  /** Still on its way to Daikin. After that WattF only looks whether it worked. */
+  private sending = false;
   /** One command at a time: a second one would make it unclear which of them Daikin confirms. */
   busy = false;
   /** Ends when it is known whether the last command worked. */
@@ -42,20 +46,22 @@ export class OnectaControl {
     this.session = onectaSession(options.link, options.tokens);
   }
 
-  /** Sends one command, once. Returns when it is sent or refused; whether it worked appears in the log later. null while another command runs. */
+  /** Sends one command, once. Returns when it is sent or refused; whether it worked appears in the log later. null while another command runs. Only turning off an air conditioner does not wait for what Daikin makes of the command before it: nobody should be unable to stop it. */
   async set(wish: Wish, by: Command['by'], terms: Terms = {}): Promise<Command | null> {
-    if (this.busy) return null;
-    this.busy = true;
+    const over = this.busy;
+    if (over && (this.sending || !('on' in wish) || wish.on)) return null;
+    const turn = ++this.turn;
+    this.busy = this.sending = true;
     try {
-      const { command, check } = await this.send(wish, by, terms);
+      const { command, check } = await this.send(wish, by, terms, over);
       await this.shown;
       if (!check) this.busy = false;
-      else this.settled = this.confirm(command, wish).catch((e: unknown) => complain('Nakijken bij Daikin lukt niet', e)).finally(() => { this.busy = false; });
+      else this.settled = this.confirm(command, wish, turn).catch((e: unknown) => complain('Nakijken bij Daikin lukt niet', e)).finally(() => { if (turn === this.turn) this.busy = false; });
       return command;
     } catch (e) {
       this.busy = false;
       throw e;
-    }
+    } finally { this.sending = false; }
   }
 
   /** How many requests Daikin still allows today. */
@@ -63,7 +69,7 @@ export class OnectaControl {
 
   close() { this.closed = true; }
 
-  private async send(wish: Wish, by: Command['by'], { allowed = () => true, expected }: Terms): Promise<{ command: Command; check: boolean }> {
+  private async send(wish: Wish, by: Command['by'], { allowed = () => true, expected }: Terms, over: boolean): Promise<{ command: Command; check: boolean }> {
     const { device, log, link } = this.options, at = this.now();
     let command: Command = { id: randomUUID(), device, action: 'on' in wish ? (wish.on ? 'on' : 'off') : 'set', ...('target' in wish && { value: wish.target }), ...('on' in wish && wish.mode && { mode: wish.mode }), ...('fan' in wish && { fan: wish.fan }), ...('purify' in wish && { purify: wish.purify }), start: at, by, at, expires: at + VALID, status: 'requested' };
     const update = (patch: Partial<Command>) => { command = { ...command, ...patch }; log.save(command); return { command, check: false }; };
@@ -78,13 +84,14 @@ export class OnectaControl {
     if (reason || !target) return refuse(reason ?? 'Dit apparaat staat niet meer in je Onecta-app');
     const { set } = target;
     if (expected != null && set?.value !== expected) return update({ status: 'failed', kept: 'changed', reason: 'Iemand heeft de temperatuur veranderd. WattF heeft niets verstuurd' });
-    if (reached(target, wish)) return update({ status: 'confirmed' });
+    // right after another command Daikin may still tell how it was before that one, so then it goes out anyway
+    if (!over && reached(target, wish)) return update({ status: 'confirmed' });
     const path = `${link.base}/v1/gateway-devices/${encodeURIComponent(target.gateway)}/management-points/${encodeURIComponent(target.point)}/characteristics`;
     // first heating or cooling, while it is still off: if that goes wrong, it never starts doing the opposite
     const steps: { to: string; body: object }[] = 'target' in wish ? [{ to: 'temperatureControl', body: { value: wish.target, path: target.set!.path } }]
       : 'fan' in wish ? blow(target.fan!, wish.fan)
       : 'purify' in wish ? [{ to: 'streamerMode', body: { value: wish.purify ? 'on' : 'off' } }]
-      : [...(turns(target, wish) ? [{ to: 'operationMode', body: { value: wish.mode } }] : []), ...(target.on?.value !== wish.on ? [{ to: 'onOffMode', body: { value: wish.on ? 'on' : 'off' } }] : [])];
+      : [...(turns(target, wish) ? [{ to: 'operationMode', body: { value: wish.mode } }] : []), ...(over || target.on?.value !== wish.on ? [{ to: 'onOffMode', body: { value: wish.on ? 'on' : 'off' } }] : [])];
     for (const [i, { to, body }] of steps.entries()) {
       const same = i ? ('on' in wish ? 'De airco staat nog uit' : 'De ventilator staat nu wel op een vaste stand') : 'Er is niets veranderd';
       let res: Response, token: string;
@@ -139,16 +146,18 @@ export class OnectaControl {
   }
 
   /** The device itself has to report the new state, through Daikin. */
-  private async confirm(command: Command, wish: Wish) {
+  private async confirm(command: Command, wish: Wish, turn: number) {
     const { log } = this.options, sent = this.now();
     let last: Target | null = null;
     for (const moment of CHECKS) {
       await this.wait(Math.max(0, sent + moment - this.now()));
-      if (this.closed) return;
+      if (this.closed || turn !== this.turn) return;
       try { last = await this.look(); } catch { continue; }
+      if (turn !== this.turn) return;
       const done = !!last?.up && reached(last, wish);
       // first the new state, so that nobody sees a confirmed command with the old one
       await this.options.looked?.();
+      if (turn !== this.turn) return;
       if (done) log.save({ ...command, status: 'confirmed' });
       if (done) return;
     }

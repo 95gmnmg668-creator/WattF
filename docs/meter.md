@@ -120,6 +120,7 @@ Laat Daikin minder toe, dan gelden de grenzen van Daikin.
 - Kiest iemand een temperatuur, dan verandert er pas iets na een tik op **Zet op**.
 - WattF kijkt vlak voor elke opdracht hoe het apparaat staat, en daarna tot drie keer of het is gelukt. Dat kan anderhalve minuut duren. Zolang Daikin het niet bevestigt, blijft de oude stand staan. Lukt het niet, dan staat dat er.
 - De ventilator en de luchtzuivering staan er alleen als Daikin ze voor die airco doorgeeft, en werken alleen als hij aanstaat. Bij ventileren is er geen temperatuur om in te stellen.
+- Uitzetten kan altijd met een tik op het rondje, of met "Uit" als je het rondje lang indrukt. Dat hoeft niet te wachten tot Daikin de vorige opdracht heeft bevestigd.
 - Een opdracht kost Daikin hooguit zes verzoeken.
 
 Een airco is zo met een echt apparaat bediend. De rest is alleen met een nagebootste Daikin getest.

@@ -22,6 +22,12 @@ Gladheid door bevriezing van een natte weg staat er niet bij. Daarvoor is de tem
 
 In de tekening zie je motregen, regen en harde regen aan de druppels, en harde wind en storm aan de windvlagen en de bomen.
 
+**De paraplu.** Regent het hard, nu of binnen twee uur, dan loopt er een figuur met een gele paraplu onder de klok. Dat staat los van de agenda. Verder vooruit kijkt het niet, want zo ver reikt de regen per 5 minuten. Waait het in hetzelfde uur ook hard, dan klapt de paraplu om.
+
+- De paraplu komt vanaf 5 mm per uur in een stap van 5 minuten, of 2 mm in een heel uur als Buienradar er niet is. Dat is lager dan de grens voor "Harde regen" in de regel, want ook van minder word je nat. Bij sneeuw komt hij niet.
+- Hij klapt om vanaf windstoten van 60 km/u. Bij de grens van 75 km/u voor zware windstoten zou je het bijna nooit zien: in de 92 dagen tot en met 1 januari 2027 viel die op zeven punten in Nederland op nul tot twee dagen samen met 2 mm regen in een uur, en 60 km/u op twee tot zes dagen (Open-Meteo).
+- Het zijn eigen keuzes.
+
 ## Het weer van nu
 
 Rechtsboven op Nu staat altijd een klein rond knopje met een icoon en de temperatuur, ook als er niets te melden is. Een tik laat op de plek van de tip zien hoe het buiten is, met de komende uren. Het huis en de kosten blijven in beeld, en na een minuut gaat het paneel vanzelf dicht. Zonder weergegevens blijft het knopje staan. Het staat in `web/src/Weather.tsx`, de iconen en woorden in `web/src/hour.ts`.

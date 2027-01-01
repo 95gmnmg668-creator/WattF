@@ -41,7 +41,7 @@ describe('the message', () => {
     expect(binNotice([{ date: '2030-10-28', kinds: ['pmd'] }], null, at('2030-10-27T23:30:00+01:00'))?.date).toBe('2030-10-28');
   });
   it('says what goes out and when', () => {
-    expect(binText({ date: '2030-01-14', kinds: ['rest', 'paper'] }, NOW)).toEqual({ title: 'Zet de kliko’s met restafval en papier buiten.', text: 'Morgen worden ze geleegd' });
+    expect(binText({ date: '2030-01-14', kinds: ['rest', 'paper'] }, NOW)).toEqual({ title: 'Zet de kliko’s met restafval en papier buiten.', text: 'Morgen geleegd' });
     expect(binText({ date: '2030-01-14', kinds: ['gft'] }, NOW + 13 * HOUR)).toEqual({ title: 'Zet de kliko met GFT buiten.', text: 'Vandaag wordt hij geleegd' });
   });
 });
