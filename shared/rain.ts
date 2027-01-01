@@ -55,3 +55,15 @@ export function rainNow(w: WeatherHour, steps: RainStep[], now: number): Weather
   // the limit for heavy rain in an hour is lower than for a shower of a few minutes
   return { ...w, rain: step.mm >= POURS ? step.mm : Math.min(4.9, step.mm), code: step.mm >= POURS ? 65 : step.mm < LIGHT ? 51 : 61 };
 }
+
+/** From here an umbrella is worth taking: in mm per hour for five minutes, and in mm for a whole hour. Gusts in km/h turn it inside out. Own choices: docs/weer.md. */
+const SOAKS = 5, SOAKS_HOUR = 2, FLIPS = 60;
+
+/** Whether it rains hard now or within two hours, and if the wind leaves an umbrella whole. Per five minutes when that is known, or else by the hour. */
+export function umbrella(hours: WeatherHour[], steps: RainStep[] | null, now: number): 'open' | 'blown' | null {
+  const end = now + 2 * HOUR, near = hours.filter((w) => w.start + HOUR > now && w.start < end);
+  const soaked = near.filter((w) => !isSnow(w) && (steps
+    ? steps.some((s) => s.start + STEP > now && s.start < end && s.start >= w.start && s.start < w.start + HOUR && s.mm >= SOAKS)
+    : rainOf(w) === 'heavy' || (rainOf(w) != null && (w.rain ?? 0) >= SOAKS_HOUR)));
+  return !soaked.length ? null : soaked.some((w) => (w.gusts ?? 0) >= FLIPS || w.wind >= FLIPS) ? 'blown' : 'open';
+}

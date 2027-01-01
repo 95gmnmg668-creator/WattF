@@ -36,6 +36,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['tablet', 960, 600], 
       await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
       const lines = page.getByRole('list', { name: 'Weer' }).getByRole('listitem'), panel = page.getByRole('region', { name: 'Weer' });
       await expect(lines).toHaveText(['Onweer verwacht vanaf 19:00', 'Harde regen over 10 minuten, tot 14:50']);
+      await expect(page.locator('.walker')).toHaveCount(1);
+      await expect(page.locator('.walker .umbrella')).toHaveCount(1);
       await shot('nu');
       await page.locator('.weather-sign').click();
       await expect(panel).toContainText('Harde regen over 10 minuten, tot 14:50');
@@ -50,6 +52,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['tablet', 960, 600], 
       await running.engine.refresh();
       await page.reload();
       await expect(lines).toHaveText(['Onweer verwacht vanaf 19:00']);
+      await expect(page.locator('.walker')).toHaveCount(0);
       await page.locator('.weather-sign').click();
       await expect(panel).toContainText('Droog tot 16:05');
       await expect(panel.locator('.bars')).toHaveCount(0);

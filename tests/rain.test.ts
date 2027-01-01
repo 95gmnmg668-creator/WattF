@@ -8,7 +8,7 @@ import { startWattf } from '../server/setup.ts';
 import { readRain } from '../server/sources/rain.ts';
 import { thunderFrom } from '../server/sources/weather.ts';
 import { weatherNotes } from '../shared/outside.ts';
-import { rainNow, STEP } from '../shared/rain.ts';
+import { rainNow, STEP, umbrella } from '../shared/rain.ts';
 import type { RainStep, WeatherHour } from '../shared/types.ts';
 import { at, weather } from './helpers.ts';
 
@@ -127,5 +127,34 @@ describe('thunder and rain in WattF', () => {
   it('has no row for rain without a source', async () => {
     const { engine } = await open({});
     expect(engine.state().sources.map((s) => s.id)).toEqual(['prices', 'weather']);
+  });
+});
+
+describe('the umbrella', () => {
+  const hours = (patch: (hour: number) => Partial<WeatherHour> = () => ({ rain: 0 })) => weather(at(14), 24, (i) => patch(14 + i));
+  const pours = (hour: number, more: Partial<WeatherHour> = {}) => hours((h) => (h === hour ? { rain: 2, code: 61, ...more } : { rain: 0 }));
+  it('comes out for hard rain now or within two hours', () => {
+    expect(umbrella(hours(), steps([0, 10, 6]), NOW)).toBe('open');
+    expect(umbrella(hours(), steps([110, 120, 6]), NOW)).toBe('open');
+    expect(umbrella(hours(), steps([0, 120, 4]), NOW)).toBeNull();
+    // over by now
+    expect(umbrella(hours(), steps([0, 10, 6]), NOW + 10 * MINUTE)).toBeNull();
+  });
+  it('goes by the hour when the five minutes are not known', () => {
+    expect(umbrella(pours(15), null, NOW)).toBe('open');
+    expect(umbrella(pours(16), null, NOW)).toBeNull();
+    expect(umbrella(pours(15, { rain: 1.9 }), null, NOW)).toBeNull();
+    // the five minutes know better
+    expect(umbrella(pours(15), steps(), NOW)).toBeNull();
+  });
+  it('stays in when it snows', () => {
+    expect(umbrella(pours(14, { code: 73 }), null, NOW)).toBeNull();
+    expect(umbrella(hours(() => ({ code: 73 })), steps([0, 30, 6]), NOW)).toBeNull();
+  });
+  it('turns inside out when it blows hard in the same hour', () => {
+    expect(umbrella(pours(15, { gusts: 60 }), null, NOW)).toBe('blown');
+    expect(umbrella(pours(15, { gusts: 59 }), null, NOW)).toBe('open');
+    expect(umbrella(hours((h) => ({ rain: 0, gusts: h === 15 ? 80 : 20 })), steps([0, 30, 6]), NOW)).toBe('open');
+    expect(umbrella(hours((h) => ({ rain: 0, gusts: h === 15 ? 80 : 20 })), steps([70, 90, 6]), NOW)).toBe('blown');
   });
 });
