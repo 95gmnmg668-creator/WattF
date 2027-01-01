@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DAYS, hhmm, timesText } from '../../shared/trips.ts';
 import type { Trips } from '../../shared/types.ts';
 import { ring, sound } from './bell.ts';
-import { Row } from './Settings.tsx';
-import { saveTrip } from './source.ts';
+import { Check, Row } from './Settings.tsx';
+import { saveTrip, suggestPlaces } from './source.ts';
 import { Toggle } from './Toggle.tsx';
 
 const STEPS = 'https://github.com/95gmnmg668-creator/WattF/blob/main/docs/vertrek.md';
@@ -59,9 +59,9 @@ function TripForm({ trip, wrong, busy, send, close }: { trip: Known | null; wron
   };
   return (
     <form className="trip" aria-label="Vertrek" onSubmit={(e) => { e.preventDefault(); void send({ save: { id: trip?.id ?? null, name: name.trim(), from: from.trim(), to: to.trim(), times: Object.fromEntries(chosen.map((d) => { const [h, m] = times[d]!.split(':').map(Number); return [d, h! * 60 + m!]; })) } }); }}>
-      <label className="field small">Wie<input type="text" maxLength={14} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="field">Van<input type="text" maxLength={120} autoComplete="off" placeholder="Straat, nummer en plaats" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-      <label className="field">Naar<input type="text" maxLength={120} autoComplete="off" placeholder="Straat, nummer en plaats" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      <label className="field small ask">Wie?<input type="text" maxLength={14} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <Address label="Waar vertrek je?" value={from} set={setFrom} />
+      <Address label="Waar moet je zijn?" value={to} set={setTo} />
       <fieldset>
         <legend>Op welke dagen?</legend>
         <div className="week">{DAYS.map((d, i) => <button key={d} type="button" aria-label={LONG[i]} aria-pressed={i + 1 in times} onClick={() => pick(i + 1)}>{d}</button>)}</div>
@@ -80,5 +80,35 @@ function TripForm({ trip, wrong, busy, send, close }: { trip: Known | null; wron
         {trip && <button type="button" className="plain" disabled={busy} onClick={() => (sure ? void send({ remove: trip.id }) : setSure(true))}>{sure ? 'Zeker weten?' : 'Wis'}</button>}
       </div>
     </form>
+  );
+}
+
+/** An address to pick from a list while typing. What is typed in full without picking is looked up when saving. */
+function Address({ label, value, set }: { label: string; value: string; set: (value: string) => void }) {
+  const [picked, setPicked] = useState(value), [hits, setHits] = useState<string[]>([]), [here, setHere] = useState(false);
+  const text = value.trim(), done = !!text && value === picked, names = here && !done && text.length > 2 ? hits : [];
+  useEffect(() => {
+    if (done || text.length < 3) return;
+    const stop = new AbortController(), wait = setTimeout(async () => {
+      const found = await suggestPlaces(text, stop.signal);
+      if (!stop.signal.aborted) setHits(found);
+    }, 300);
+    return () => { clearTimeout(wait); stop.abort(); };
+  }, [text, done]);
+  return (
+    <div className="address" onFocus={() => setHere(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHere(false); }}>
+      <label className="field ask">{label}<input type="text" maxLength={120} autoComplete="off" spellCheck={false} placeholder="Begin met de straat" value={value} onChange={(e) => { set(e.target.value); if (e.target.value.trim().length < 3) setHits([]); }} />
+        {done && <Check />}</label>
+      {names.length > 0 && (
+        <div className="hits" role="group" aria-label="Gevonden adressen">
+          <p>Tik op het goede adres. Staat het er niet bij? Typ dan ook het nummer en de plaats.</p>
+          {names.map((name) => {
+            const [first, ...rest] = [...new Set(name.split(', '))];
+            // keeps the focus in the field, or the list would leave before the tap counts
+            return <button key={name} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPicked(name); set(name); setHits([]); }}><strong>{first}</strong><span>{rest.join(', ')}</span></button>;
+          })}
+        </div>
+      )}
+    </div>
   );
 }

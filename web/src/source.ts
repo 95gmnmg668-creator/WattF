@@ -75,6 +75,12 @@ export async function saveTrip(wish: { key: string | null } | { remove: number }
   return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
 }
 
+/** Addresses that start like `text`. None when WattF does not answer: typing all of it also works. */
+export async function suggestPlaces(text: string, signal: AbortSignal): Promise<string[]> {
+  const res = await fetch('/api/places', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), signal }).catch(() => null);
+  return res?.ok ? ((await res.json().catch(() => null)) as { names: string[] } | null)?.names ?? [] : [];
+}
+
 /** The code that lets another device in. null when WattF does not answer. */
 export async function enterCode(): Promise<string | null> {
   const res = await fetch('/api/code', { signal: AbortSignal.timeout(10_000) }).catch(() => null);

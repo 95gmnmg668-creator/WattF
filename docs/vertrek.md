@@ -23,7 +23,7 @@ De kleur gaat over de drukte, niet over te laat zijn. WattF vergelijkt met wat d
 
 1. Maak een gratis account op [developer.tomtom.com](https://developer.tomtom.com) en kopieer daar je sleutel (API key). [Uitleg van TomTom](https://docs.tomtom.com/platform/documentation/my-tomtom/how-to-get-a-tomtom-api-key).
 2. Open in WattF **Instellingen**, zoek **Op tijd vertrekken**, plak de sleutel en tik op **Bewaar**. WattF probeert hem meteen, met een route tussen twee steden.
-3. Tik op **Voeg toe** en vul in wie, van waar en waarheen. Kies de dagen en vul per dag in hoe laat je er moet zijn. De eerste tijd geldt voor alle dagen, tot je er een aanpast.
+3. Tik op **Voeg toe** en vul in wie. Begin bij de adressen met de straat en tik op het goede adres in de lijst. Kies de dagen en vul per dag in hoe laat je er moet zijn. De eerste tijd geldt voor alle dagen, tot je er een aanpast.
    Een adres is een straat, huisnummer en plaats. Vindt WattF het niet precies, dan zegt het dat en noemt het wat erop lijkt. Het kiest nooit zelf een andere straat. Kent PDOK alleen het huisnummer niet, dan rekent WattF met het midden van de straat.
 4. Kijk bij de regel die erbij komt of WattF de goede plekken vond en of de reistijd klopt.
 
@@ -39,7 +39,7 @@ Parkeren en lopen telt WattF niet mee, dus kies daarvoor een iets vroegere tijd.
 
 | Dienst | Krijgt | Wanneer |
 |---|---|---|
-| [PDOK](https://www.pdok.nl) van de overheid | Het adres dat je intikt | Als je een nieuw adres bewaart |
+| [PDOK](https://www.pdok.nl) van de overheid | Het adres dat je intikt | Tijdens het typen, vanaf drie tekens, en als je een nieuw adres bewaart |
 | [TomTom](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) | Begin en eind, afgerond op ongeveer honderd meter, en de vertrektijd | Bij het bewaren en rond het vertrek, elke 5 minuten |
 
 Namen gaan nergens heen. Adressen, namen, werktijden en de sleutel staan in `data/meter/vertrek.json` op je eigen computer. Ze zitten niet in de reservekopie. **Ontkoppel** wist alles. De adressen zijn wel te zien bij Instellingen, voor iedereen die in WattF mag.

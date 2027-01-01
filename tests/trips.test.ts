@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { startWattf } from '../server/setup.ts';
-import { fetchDrive, findSpot } from '../server/sources/traffic.ts';
+import { fetchDrive, findSpot, suggestSpots } from '../server/sources/traffic.ts';
 import { TripBox, type Roads } from '../server/trips.ts';
 import { HOUR } from '../shared/time.ts';
 import { arrivalOn, crowdOf, timesText, tripNotice, tripText, type Trip } from '../shared/trips.ts';
@@ -58,6 +58,7 @@ describe('the message', () => {
 function roads(now: [number, number] = [28, 28], later: [number, number] = now) {
   const asked: { now: number; leave?: number }[] = [], fake = { now, later, down: false };
   const all: Roads = {
+    suggest: async (text) => { if (fake.down) throw new Error('stil'); return [`${text} 1, Voorbeeldstad`]; },
     find: async (text) => (text.includes('nergens') ? null : spot(`${text}, Voorbeeldstad`)),
     drive: async (_from, _to, _key, t, leave) => { if (fake.down) throw new Error('stil'); asked.push({ now: t, leave }); const [s, u] = leave ? fake.later : fake.now; return drive(s, t, u); }
   };
@@ -108,6 +109,7 @@ describe('the box', () => {
     const { all, fake } = roads([40, 28]), box = new TripBox(null, all);
     await box.link(KEY, 0); await box.save(WISH, at('02:00'));
     fake.down = true;
+    expect(await box.suggest('kerk')).toEqual([]);
     await box.tick(at('07:30'));
     expect([box.status(at('07:30')).notices[0]?.crowd, box.traffic?.ok]).toEqual(['unknown', false]);
   });
@@ -158,6 +160,14 @@ describe('the address that someone typed', () => {
     expect(await look('Verzonnenlaan 7', docs)).toMatch(/^"Verzonnenlaan 7" bestaat in meer plaatsen/);
     expect(await look('Verzonnenlaan 7 Voorbeelddorp', docs)).toBe('Verzonnenlaan 7, Voorbeelddorp');
   });
+  it('takes what was picked from the list, also when its name is odd', async () => {
+    const town = place('woonplaats', undefined, undefined, 'Voorbeeldstad', 52), odd = place('weg', 'Verzonnenlaan', undefined, 'Voorbeeldstad', 52, { weergavenaam: 'Verzonnenlaan (oud), Voorbeeldstad' });
+    expect([await look(town.weergavenaam, [other, town]), await look(odd.weergavenaam, [other, odd])]).toEqual(['Voorbeeldstad', odd.weergavenaam]);
+    const server = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ response: { docs: req.url!.includes('/suggest?q=verz') ? [street, street, other] : [] } })); });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    expect(await suggestSpots('verz', `http://127.0.0.1:${(server.address() as AddressInfo).port}`)).toEqual(['Verzonnenlaan, Voorbeeldstad', 'Verzonnenplein 7, Voorbeeldstad']);
+    server.close(); server.closeAllConnections();
+  });
   it('can be only a town, and nothing at all', async () => {
     expect([await look('Voorbeeldstad', [street, place('woonplaats', undefined, undefined, 'Voorbeeldstad', 52)]), await look('Nergens', [])]).toEqual(['Voorbeeldstad', null]);
   });
@@ -174,7 +184,11 @@ describe('over the home network', () => {
     try {
       expect((await put({ key: 'kort' })).status).toBe(400);
       expect((await put({ key: KEY }, { origin: 'https://elders.example' })).status).toBe(403);
+      const places = async (body: unknown, headers = {}) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/places`, { method: 'POST', headers, body: JSON.stringify(body) }); return [res.status, res.ok && await res.json()]; };
+      // without a key nobody can add anything, so nothing leaves the house
+      expect([await places({ text: 'kerk' }), await places({ text: 'ke' }), await places({ text: 'kerk' }, { origin: 'https://elders.example' })]).toEqual([[200, { names: [] }], [400, false], [403, false]]);
       const linked = await put({ key: KEY });
+      expect(await places({ text: 'kerk' })).toEqual([200, { names: ['kerk 1, Voorbeeldstad'] }]);
       expect([linked.status, linked.text.includes(KEY)]).toEqual([200, false]);
       for (const times of [{ 1: 60 }, { 8: 510 }, {}]) expect((await put({ save: { ...WISH, times } })).status).toBe(400);
       expect((await put({ save: WISH })).status).toBe(200);
