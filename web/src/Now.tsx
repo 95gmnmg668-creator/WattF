@@ -10,6 +10,7 @@ import type { Dishes, Finish, HeatingShift, HeatingTip, Plan, Settings, State } 
 import type { BoostTap, Wish } from './api.ts';
 import { Ask } from './Ask.tsx';
 import { leftWarm, outcomeOf } from './Boost.tsx';
+import { Battery } from './Battery.tsx';
 import { Bin } from './Bin.tsx';
 import { Dial, type Seen } from './Dial.tsx';
 import type { Heavens } from '../../shared/heavens.ts';
@@ -237,7 +238,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, 
         {binsOver && <p className="dated">De kliko-dagen zijn op. Plak een nieuwe lijst bij Instellingen.</p>}
       </div>}
       {crowned && <div className="cheer"><Fireworks />{grand && <Honour name={grand} />}</div>}
-      <p className="source">{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
+      <p className="source"><Battery />{source(state)}{state.version && <span>{versionText(state.version)}</span>}</p>
     </div>
     {gaze}
   </>);
