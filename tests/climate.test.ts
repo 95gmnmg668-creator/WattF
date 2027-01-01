@@ -57,6 +57,31 @@ describe('operating through Daikin', () => {
       { path: `${AIRCO}/onOffMode`, body: { value: 'off' } }
     ]);
   });
+  it.each(['fanOnly', 'heating', 'cooling', 'dry', 'auto'])('turns an air conditioner off, whatever it does: %s', async (mode) => {
+    Object.assign(daikin.airco, { on: true, mode, streamer: 'on' });
+    expect((await ask('airco', { on: false })).status).toBe('confirmed');
+    expect(daikin.writes).toEqual([{ path: `${AIRCO}/onOffMode`, body: { value: 'off' } }]);
+  });
+  it('turns it off without waiting until Daikin confirms the command before it, and nothing else', async () => {
+    const waiting: (() => void)[] = [], c = new OnectaControl({ device: 'x', part: 'airco', gateway: 'ab-12', link: daikin.options, tokens, log, wait: () => new Promise((r) => { waiting.push(r); }) });
+    await c.set({ on: true, mode: 'fanOnly' }, 'person');
+    const first = c.settled;
+    expect(await c.set({ fan: 'quiet' }, 'person')).toBeNull();
+    expect(await c.set({ on: true, mode: 'heating' }, 'person')).toBeNull();
+    // Daikin does not know yet that it is on
+    daikin.airco.on = false;
+    const both = [c.set({ on: false }, 'person'), c.set({ on: false }, 'person')];
+    expect(await both[0]).toMatchObject({ action: 'off', status: 'sent' });
+    expect(await both[1]).toBeNull();
+    expect(daikin.writes.map((w) => w.body.value)).toEqual(['fanOnly', 'on', 'off']);
+    // the first command no longer has a say
+    waiting[0]!();
+    await first;
+    expect([c.busy, log.last('x')!.status]).toEqual([true, 'sent']);
+    waiting[1]!();
+    await c.settled;
+    expect([c.busy, log.last('x')!.status]).toEqual([false, 'confirmed']);
+  });
   it('chooses heating or cooling before it turns on, and only when that differs', async () => {
     daikin.airco.mode = 'cooling';
     expect((await ask('airco', { on: true, mode: 'heating' })).status).toBe('confirmed');

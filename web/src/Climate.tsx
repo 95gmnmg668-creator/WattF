@@ -18,12 +18,17 @@ const FAILED = 5 * 60_000;
 /** The command that Daikin has not confirmed yet. */
 export const asks = (last: Command | null | undefined, now: number) => (last && (last.status === 'requested' || last.status === 'sent') && now - last.at < PENDING ? last : null);
 
+/** A nervous second tap is not a wish to turn it off again. */
+const CALM = 3_000;
+/** Whether someone may turn it off although Daikin has not confirmed the command before it. That can take minutes, and nobody should be unable to stop it. */
+export const stoppable = (pending: Command | null, now: number) => !!pending && pending.action !== 'off' && now - pending.at >= CALM;
+
 /** Operates an air conditioner, the heating or the boiler. Until Daikin confirms it, what was asked stands here as something that is still going on. */
 export function Climate({ device, now, mode, set }: { device: Device; now: number; /** What an air conditioner does once it is on. */ mode: AircoMode; set: (wish: Wish) => Promise<void> }) {
   const { report } = device, { range, target } = report, last = device.control?.last;
   const [draft, setDraft] = useState<number | null>(null), [sending, setSending] = useState<Wish | null>(null);
   const label = KINDS[device.kind], switches = device.kind === 'airco' && (report.activity === 'on' || report.activity === 'off');
-  const pending = asks(last, now), busy = !!sending || !!pending;
+  const pending = asks(last, now), busy = !!sending || !!pending, stops = !sending && stoppable(pending, now);
   const wish = sending ? ('on' in sending ? sending.on : null) : pending && pending.action !== 'set' ? pending.action === 'on' : null;
   const wrong = !busy && last && (last.status === 'failed' || last.status === 'expired') && now - last.at < FAILED ? last : null;
   if (!label || device.availability !== 'live' || (!switches && !wrong && (!range || target == null))) return null;
@@ -41,7 +46,7 @@ export function Climate({ device, now, mode, set }: { device: Device; now: numbe
       {switches && (
         <div className="line">
           <div><strong>{wish != null && wish !== on ? going(wish) : on ? 'Aan' : 'Uit'}</strong>{(wish ?? !on) && <span>{RESUMES[turnsTo ?? mode]}{wish == null && ' als je hem aanzet'}</span>}</div>
-          <Toggle name={device.name} on={report.activity === 'on'} wish={wish} able={!busy} tap={(on) => void ask(on ? { on, mode } : { on })} />
+          <Toggle name={device.name} on={report.activity === 'on'} wish={wish} able={!busy || (on && stops)} stops={stops} tap={(on) => void ask(on ? { on, mode } : { on })} />
         </div>
       )}
       {switches && (

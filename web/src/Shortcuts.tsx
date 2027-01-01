@@ -4,7 +4,7 @@ import { aircoMode, chosen, gone, spot, type Shortcut } from '../../shared/short
 import { clock, list } from '../../shared/format.ts';
 import type { AircoMode, Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
-import { asks, fanName, MODES as SWAPS, modesOf } from './Climate.tsx';
+import { asks, fanName, MODES as SWAPS, modesOf, stoppable } from './Climate.tsx';
 import { look } from './Downstairs.tsx';
 import { confirmStart, look as lookAt } from './source.ts';
 import { stops } from './Stop.tsx';
@@ -51,16 +51,16 @@ const toneOf = (mode?: string): Status['tone'] => (mode === 'heating' ? 'warm' :
 
 interface Tell { say: (text: string | null) => void; open: (device: string) => void; /** Whether someone pressed this circle for long, to see more. */ more: boolean; show: (more: boolean) => void }
 
-function Circle({ kind, label, on, busy = false, able = true, word, tap, hold, state, ring }: { ring?: Status | null; /** A long press, or the menu key. */ hold?: () => void; kind: Shortcut['kind']; label: string; /** null when it is no switch. */ on: boolean | null; busy?: boolean; able?: boolean; word?: string; tap: () => void; /** What is on shows in the ring only. The circle itself changes when it asks something, or when nobody can reach the device. */ state?: 'asks' | 'gone' }) {
+function Circle({ kind, label, on, busy = false, still = busy, able = true, word, tap, hold, state, ring }: { ring?: Status | null; /** A long press, or the menu key. */ hold?: () => void; kind: Shortcut['kind']; label: string; /** null when it is no switch. */ on: boolean | null; busy?: boolean; /** A tap does nothing now. */ still?: boolean; able?: boolean; word?: string; tap: () => void; /** What is on shows in the ring only. The circle itself changes when it asks something, or when nobody can reach the device. */ state?: 'asks' | 'gone' }) {
   const press = useRef<{ timer?: ReturnType<typeof setTimeout>; long: boolean }>({ long: false }), lift = () => clearTimeout(press.current.timer);
   // Android has its own event for a long press, so whichever comes first counts
   const held = () => { lift(); if (press.current.long) return; press.current.long = true; hold?.(); };
   const down = (e: React.PointerEvent) => { lift(); press.current = { long: false, ...(hold && e.button === 0 && { timer: setTimeout(held, LONG) }) }; };
   const menu = (e: React.MouseEvent) => { if (!hold) return; e.preventDefault(); held(); };
   // letting go after a long press is not a tap
-  const click = () => { lift(); const { long } = press.current; press.current.long = false; if (!long && !busy) tap(); };
+  const click = () => { lift(); const { long } = press.current; press.current.long = false; if (!long && !still) tap(); };
   return (
-    <button type="button" {...(on != null && { role: 'switch', 'aria-checked': on })} aria-label={label} aria-busy={busy} aria-disabled={busy || undefined} disabled={!able && !busy} data-state={state}
+    <button type="button" {...(on != null && { role: 'switch', 'aria-checked': on })} aria-label={label} aria-busy={busy} aria-disabled={still || undefined} disabled={!able && !busy} data-state={state}
       onPointerDown={down} onPointerUp={lift} onPointerLeave={lift} onPointerCancel={lift} onContextMenu={menu} onClick={click}>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d={ICONS[kind]} /></svg>{word && <small aria-hidden="true">{word}</small>}{ring && <Ring {...ring} />}
     </button>
@@ -116,14 +116,16 @@ function AircoCircle({ of: { device, kind, name }, state, several, set, more, sh
   const [detail, setDetail] = useState<Wish | null>(null), blows = detail && 'fan' in detail ? detail.fan : pending?.fan ?? fan?.now, cleans = detail && 'purify' in detail ? detail.purify : pending?.purify ?? purifies, still = busy || !!detail;
   // stays open, so that someone can go on with the next thing
   const adjust = async (to: Wish) => { setDetail(to); await set(device.id, to); setDetail(null); };
+  const off = tapped == null && !detail && stoppable(pending, state.now);
   if (gone(device)) return <Gone kind={kind} name={name} />;
   const word = on && does ? MODES[does] : undefined;
   return (
     <>
-      <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={still} able={able} word={several ? spot(name) : word} ring={on ? { part: 1, tone: toneOf(does) } : null} tap={() => void ask(on ? null : turns)} hold={() => show(!more)} />
+      <Circle kind={kind} label={wish != null ? `${name}, ${going(wish).toLowerCase()}` : word ? `${name}, ${word}` : name} on={on} busy={still} still={still && !off} able={able} word={several ? spot(name) : word} ring={on ? { part: 1, tone: toneOf(does) } : null} tap={() => void ask(on ? null : turns)} hold={() => show(!more)} />
       {more && (
         <div className="more" role="group" aria-label={`Stand van ${name}`}>
           {modesOf(device).map((to) => { const now = on && does === to; return <button key={to} type="button" aria-pressed={now} disabled={still || !able} data-state={now ? (to === 'heating' ? 'warm' : to === 'cooling' ? 'cool' : 'on') : undefined} onClick={() => { if (now) show(false); else void ask(to); }}>{SWAPS[to]}</button>; })}
+          {on && <button type="button" disabled={(still && !off) || !able} onClick={() => void ask(null)}>Uit</button>}
           {on && fan && (
             <div role="group" aria-label="Ventilator">
               <span>Ventilator</span>
