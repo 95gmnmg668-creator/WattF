@@ -42,6 +42,15 @@ function leftovers(typed: string, place: Place): string[] {
   return code ? [...take(named, [code]), ...loose(must([typed], [code]))] : named;
 }
 
+const hints = z.object({ response: z.object({ docs: z.array(z.object({ weergavenaam: z.string() })) }) });
+/** Addresses, streets and towns that start like what someone is typing. */
+export async function suggestSpots(text: string, base = PDOK): Promise<string[]> {
+  const query = new URLSearchParams({ q: text, rows: '5', fl: 'weergavenaam', fq: 'type:(adres OR weg OR woonplaats)' });
+  const res = await fetch(`${base}/bzk/locatieserver/search/v3_1/suggest?${query}`, { signal: AbortSignal.timeout(5_000) });
+  if (!res.ok) throw new Error(`${new URL(base).host} gaf status ${res.status}`);
+  return [...new Set(hints.parse(await res.json()).response.docs.map((d) => d.weergavenaam))];
+}
+
 /** Looks up a place at PDOK, of the Dutch government. null when it knows nothing like it. Never picks another street than the one that was typed. */
 export async function findSpot(text: string, base = PDOK): Promise<Spot | null> {
   const query = new URLSearchParams({ q: text, rows: '30', fl: 'weergavenaam,type,centroide_ll,straatnaam,straatnaam_verkort,huis_nlt,postcode,woonplaatsnaam,gemeentenaam,provincienaam', fq: 'type:(adres OR postcode OR weg OR woonplaats)' });
@@ -52,6 +61,8 @@ export async function findSpot(text: string, base = PDOK): Promise<Spot | null> 
   const left = docs.map((d) => ({ d, rest: leftovers(typed, d) })), of = (type: string, fits: (rest: string, d: Place) => boolean) => left.filter(({ d, rest }) => d.type === type && rest.some((r) => fits(r, d))).map(({ d }) => d);
   const empty = (rest: string) => !rest;
   const ways = [
+    // picked from the list while typing
+    docs.filter((d) => d.weergavenaam === text),
     of('adres', (rest, d) => !!rest && rest === plain(d.huis_nlt ?? '')), of('woonplaats', empty), of('weg', empty), of('postcode', empty),
     // the right street, where PDOK does not know the number
     of('weg', (rest) => NUMBER.test(rest)), of('postcode', (rest) => NUMBER.test(rest))

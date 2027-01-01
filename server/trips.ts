@@ -4,7 +4,7 @@ import { localDate } from '../shared/time.ts';
 import { AFTER, AHEAD, arrivalOn, tripNotice, type Drive, type Spot, type Trip } from '../shared/trips.ts';
 import type { SourceStatus, Trips } from '../shared/types.ts';
 import { complain } from './complain.ts';
-import { fetchDrive, findSpot, Refused } from './sources/traffic.ts';
+import { fetchDrive, findSpot, Refused, suggestSpots } from './sources/traffic.ts';
 import { readJson, writeSafely } from './tokens.ts';
 
 const MINUTE = 60_000, MOST = 6;
@@ -39,7 +39,7 @@ export const tripBody = z.object({
   times: z.record(day, z.number().int().min(180).max(1439)).refine((t) => Object.keys(t).length > 0)
 }).strict();
 
-export interface Roads { find(text: string): Promise<Spot | null>; drive(from: Spot, to: Spot, key: string, now: number, leave?: number): Promise<Drive> }
+export interface Roads { find(text: string): Promise<Spot | null>; suggest(text: string): Promise<string[]>; drive(from: Spot, to: Spot, key: string, now: number, leave?: number): Promise<Drive> }
 
 /** When someone has to leave to be on time. Addresses, names, hours and the key stay in data/. */
 export class TripBox {
@@ -51,7 +51,7 @@ export class TripBox {
   private source: SourceStatus = { id: 'traffic', name: 'Drukte op de weg', ok: true, at: null, detail: 'TomTom, alleen rond het vertrek' };
 
   /** Without a directory nothing is kept, as in the imagined household. */
-  constructor(dir: string | null, roads: Roads = { find: findSpot, drive: fetchDrive }) {
+  constructor(dir: string | null, roads: Roads = { find: findSpot, suggest: suggestSpots, drive: fetchDrive }) {
     this.path = dir && join(dir, 'vertrek.json');
     this.roads = roads;
     const saved = file.safeParse(this.path ? readJson(this.path) : undefined);
@@ -64,6 +64,12 @@ export class TripBox {
       await this.roads.drive(...TRY, key, now);
       this.keep({ ...this.state, key });
     });
+  }
+
+  /** What someone may mean while typing an address. Without an answer they can still type all of it. */
+  async suggest(text: string): Promise<string[]> {
+    if (!this.state.key) return [];
+    try { return await this.roads.suggest(text); } catch (e) { complain('Adressen zoeken lukt niet', e); return []; }
   }
 
   /** Forgets everything, also the addresses. */

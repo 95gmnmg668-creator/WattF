@@ -46,6 +46,8 @@ const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ now
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ in: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
 const tripsBody = z.union([z.object({ key: z.string().trim().regex(/^[\w-]{8,100}$/).nullable() }).strict(), z.object({ save: tripBody }).strict(), z.object({ remove: z.number().int() }).strict(), z.object({ leave: z.number().int() }).strict()]);
+/** The beginning of an address. */
+const placeBody = z.object({ text: z.string().trim().min(3).max(120) }).strict();
 const pointBody = z.union([z.object({ name: z.string().max(14), chore: z.enum(CHORES), day: z.iso.date().optional() }).strict(), z.object({ remove: z.number().int() }).strict()]);
 const taskBody = z.object({ id: z.number().int(), done: z.boolean() }).strict();
 /** What went wrong on a screen. */
@@ -173,6 +175,14 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
         const question = askBody.safeParse(body);
         if (!question.success) return json(400, { error: z.prettifyError(question.error) });
         return json(200, engine.ask(question.data.text, question.data.previous));
+      }
+      if (path === '/api/places' && req.method === 'POST') {
+        if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
+        let body: unknown;
+        try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
+        const typed = placeBody.safeParse(body);
+        if (!typed.success) return json(400, { error: z.prettifyError(typed.error) });
+        return json(200, { names: engine.demo ? [] : await engine.trips.suggest(typed.data.text) });
       }
       if (path === '/api/agenda' && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });

@@ -21,7 +21,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       market: async (from: number, to: number) => ({ slots: market(from, (to - from) / HOUR, () => 0.12), used: ['voorbeeld'], failed: [], checked: 0, differs: 0 }),
       weather: async () => weather(startOfDay(midnight, -1), 240, (i) => ({ temperature: 7, isDay: i % 24 > 8 && i % 24 < 17 }))
     };
-    const roads = { find: async (text: string) => ({ name: `${text}, Voorbeeldstad`, lat: 52, lon: 5 }), drive: async (_a: unknown, _b: unknown, _key: string, at: number) => ({ at, seconds: minutes * 60, usual: 28 * 60 }) };
+    const PLACES = ['Kerkstraat 1, Voorbeeldstad', 'Kerkstraat 1, Voorbeelddorp', 'Dorpsplein 2, Voorbeeldstad'];
+    const roads = { suggest: async (text: string) => PLACES.filter((p) => p.toLowerCase().startsWith(text.toLowerCase())), find: async (text: string) => (PLACES.includes(text) ? { name: text, lat: 52, lon: 5 } : null), drive: async (_a: unknown, _b: unknown, _key: string, at: number) => ({ at, seconds: minutes * 60, usual: 28 * 60 }) };
     const running = await startWattf({ dir: mkdtempSync(join(tmpdir(), 'wattf-')), sources, roads, clock: () => clock, only: { location: { lat: 52, lon: 5 }, solarKwp: 0, devices: [] } });
     const server = createApp(running, join(import.meta.dirname, '..', 'dist'));
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -34,8 +35,19 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     const add = async (who: string, time: string) => {
       await page.getByRole('button', { name: 'Voeg toe' }).click();
       await form.getByLabel('Wie').fill(who);
-      await form.getByLabel('Van', { exact: true }).fill('Kerkstraat 1');
-      await form.getByLabel('Naar').fill('Dorpsplein 2');
+      const list = form.getByRole('group', { name: 'Gevonden adressen' });
+      await form.getByLabel('Waar vertrek je?').fill('kerkstr');
+      await expect(list.getByRole('button')).toHaveCount(2);
+      if (who === 'Robin') { await form.evaluate((el) => el.scrollIntoView()); await shot('adres'); }
+      await list.getByRole('button', { name: 'Voorbeeldstad' }).click();
+      await expect(form.getByLabel('Waar vertrek je?')).toHaveValue('Kerkstraat 1, Voorbeeldstad');
+      await expect(list).toHaveCount(0);
+      // the list leaves when someone goes on, and typing all of it is fine too
+      await form.getByLabel('Waar moet je zijn?').fill('dorps');
+      await expect(list.getByRole('button')).toHaveCount(1);
+      await form.getByLabel('Wie').focus();
+      await expect(list).toHaveCount(0);
+      await form.getByLabel('Waar moet je zijn?').fill('Dorpsplein 2, Voorbeeldstad');
       for (const d of WEEK) await form.getByRole('button', { name: d }).click();
       // the first time counts for every day, until a day gets its own
       await form.locator('input[type=time]').first().fill(time);

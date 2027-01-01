@@ -794,6 +794,16 @@ select { min-width: 13rem; }
 .trip fieldset { flex: 1 0 100%; min-width: 0; margin: 0.375rem 0 0; padding: 0; border: 0; }
 .trip legend { padding: 0; margin-bottom: 0.5rem; font-size: 1.0625rem; font-weight: 600; }
 .trip fieldset p { margin-top: 0.5rem; font-size: 0.9375rem; color: var(--soft); }
+.trip .address { flex: 1 0 100%; }
+.trip .ask { position: relative; font-size: 1.0625rem; font-weight: 600; color: var(--ink); }
+.trip .ask svg { position: absolute; right: 0.875rem; bottom: 0.8125rem; width: 1.375rem; height: 1.375rem; }
+.trip .ask:has(svg) input { padding-right: 2.75rem; }
+.trip .hits { margin-top: 0.375rem; overflow: hidden; border-radius: 0.625rem; background: var(--panel); }
+.trip .hits p { padding: 0.625rem 0.875rem 0.25rem; font-size: 0.9375rem; color: var(--soft); }
+.trip .hits button { width: 100%; min-height: max(44px, 3.25rem); padding: 0.375rem 0.875rem; display: flex; align-items: center; gap: 0.625rem; text-align: left; font-size: 1.0625rem; }
+.trip .hits button + button { border-top: 1px solid var(--line); }
+.trip .hits strong { font-weight: 600; }
+.trip .hits span { color: var(--soft); }
 .trip .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
 .trip .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.625rem 0.5rem; }
 .trip .times input { min-width: 0; }
