@@ -44,6 +44,7 @@ Wat daarvan met echte apparaten is geprobeerd, staat bij [Welke apparaten werken
 - [Niet vergeten](docs/taken.md): korte taken, zoals melk of stofzuigen.
 - [Op tijd vertrekken](docs/vertrek.md): hoe laat iemand weg moet, met de drukte op de weg.
 - [Kliko](docs/kliko.md): welke er buiten moet, vanaf de avond ervoor.
+- [Punten](docs/punten.md): voor wie de kliko buiten zet of de vaatwasser uitruimt.
 - Aftellen met oud en nieuw.
 
 **[De sterrenhemel](docs/sterrenhemel.md)**
