@@ -94,7 +94,10 @@ export async function request(path: string, body?: unknown): Promise<State> {
     const { id, yes } = body as { id: string; yes: boolean };
     e.answerHeating(id, yes);
   }
-  if (path === '/api/bins') e.bins.putOut((body as { out: string }).out);
+  if (path === '/api/bins') {
+    const tap = body as { out: string } | { in: string };
+    if ('in' in tap) e.bins.bringIn(tap.in); else e.bins.putOut(tap.out);
+  }
   if (path === '/api/trips') e.leave((body as { leave: number }).leave);
   if (path === '/api/tasks') {
     const { id, done } = body as { id: number; done: boolean };

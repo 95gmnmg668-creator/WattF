@@ -78,6 +78,8 @@ export function useWattf() {
     dishes: (tap: Dishes) => void run('/api/finish', tap),
     /** Someone put the bin outside for this day. */
     binsOut: (out: string) => void run('/api/bins', { out }),
+    /** Someone brought the bins back in, up to and including this day. */
+    binsIn: (date: string) => void run('/api/bins', { in: date }),
     /** Ticks a family task, or takes that back. */
     task: (id: number, done: boolean) => void run('/api/tasks', { id, done }),
     /** Gives someone a point for a chore, or takes one back. */

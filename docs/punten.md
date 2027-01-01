@@ -1,10 +1,10 @@
 # Punten voor klusjes
 
-De kliko buiten zetten en de vaatwasser uitruimen geven elk een punt.
+De kliko buiten zetten, de kliko weer binnenhalen en de vaatwasser uitruimen geven elk een punt. Wie dezelfde kliko buiten zet en ook weer binnenhaalt, krijgt een bonuspunt.
 
 ## Een punt geven
 
-1. Tik op **Staat buiten** of **Uitgeruimd**. WattF geeft een compliment, elke keer een ander.
+1. Tik op **Staat buiten**, **Staat binnen** of **Uitgeruimd**. WattF geeft een compliment, elke keer een ander.
 2. Tik op **Ik wil de credits** en kies wie het was.
 3. Verkeerde naam? Tik op **Toch niet** en kies opnieuw.
 
