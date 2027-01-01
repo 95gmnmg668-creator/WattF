@@ -113,7 +113,7 @@ export function SettingsScreen({ state, change, example, refresh, guarded, guard
       </Row>
       {state.calendar && <CalendarRow calendar={state.calendar} now={state.now} refresh={refresh} />}
       {!demo && <BinRow bins={state.bins} refresh={refresh} />}
-      <TripRows trips={state.trips} demo={!!demo} refresh={refresh} />
+      <TripRows trips={state.trips} family={named.map((w) => w.name)} demo={!!demo} refresh={refresh} />
 </> },
     { id: 'scherm', name: 'Scherm', now: s.look === 'light' ? 'Licht' : 'Donker', rows: <>
       {demo && <div className="only-small"><Row name="Voorbeelddag" note="Alleen in de voorbeeldwoning."><DemoBar state={state} example={example} /></Row></div>}

@@ -23,7 +23,7 @@ De kleur gaat over de drukte, niet over te laat zijn. WattF vergelijkt met wat d
 
 1. Maak een gratis account op [developer.tomtom.com](https://developer.tomtom.com) en kopieer daar je sleutel (API key). [Uitleg van TomTom](https://docs.tomtom.com/platform/documentation/my-tomtom/how-to-get-a-tomtom-api-key).
 2. Open in WattF **Instellingen**, zoek **Op tijd vertrekken**, plak de sleutel en tik op **Bewaar**. WattF probeert hem meteen, met een route tussen twee steden.
-3. Tik op **Voeg toe** en vul in wie. Begin bij de adressen met de straat en tik op het goede adres in de lijst. Kies de dagen en vul per dag in hoe laat je er moet zijn. De eerste tijd geldt voor alle dagen, tot je er een aanpast.
+3. Tik op **Voeg toe** en kies wie. De namen komen uit **Namen van het huishouden**, erboven. Staan die er nog niet, dan typ je de naam. Begin bij de adressen met de straat en tik op het goede adres in de lijst. Kies de dagen en vul per dag in hoe laat je er moet zijn. De eerste tijd geldt voor alle dagen, tot je er een aanpast.
    Een adres is een straat, huisnummer en plaats. Vindt WattF het niet precies, dan zegt het dat en noemt het wat erop lijkt. Het kiest nooit zelf een andere straat. Kent PDOK alleen het huisnummer niet, dan rekent WattF met het midden van de straat.
 4. Kijk bij de regel die erbij komt of WattF de goede plekken vond en of de reistijd klopt.
 
@@ -50,4 +50,4 @@ TomTom geeft [20.000 vragen per maand gratis](https://docs.tomtom.com/pricing), 
 
 - Alleen met de auto, en alleen vertrekken en aankomen op dezelfde dag, met aankomst vanaf 03:00.
 - WattF kiest zelf geen route en noemt geen files. De tijd hoort bij de route die TomTom het snelst vindt.
-- Alles is getest met nagebootste antwoorden van TomTom. Met een echte sleutel is het nog niet geprobeerd.
+- Met een echte sleutel en een echte route is het in gebruik. De automatische tests gebruiken nagebootste antwoorden van TomTom.

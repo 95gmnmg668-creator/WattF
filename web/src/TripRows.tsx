@@ -10,7 +10,7 @@ const STEPS = 'https://github.com/95gmnmg668-creator/WattF/blob/main/docs/vertre
 type Known = Trips['list'][number];
 
 /** Who has to be where, on which days and how late, and whether this screen makes a sound. */
-export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips; demo: boolean; refresh: () => void }) {
+export function TripRows({ trips: { key, list }, family, demo, refresh }: { trips: Trips; /** Who live here, as filled in above. */ family: string[]; demo: boolean; refresh: () => void }) {
   const [typed, setTyped] = useState(''), [wrong, setWrong] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [open, setOpen] = useState<number | 'new' | null>(null), [loud, setLoud] = useState(sound.on);
   const send = async (wish: Parameters<typeof saveTrip>[0]) => {
     setBusy(true);
@@ -33,8 +33,8 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
           </div>
         </Row>
       )}
-      {open === 'new' && <TripForm trip={null} wrong={wrong} busy={busy} send={send} close={() => start(null)} />}
-      {list.map((t) => (open === t.id ? <TripForm key={t.id} trip={t} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
+      {open === 'new' && <TripForm trip={null} family={family} wrong={wrong} busy={busy} send={send} close={() => start(null)} />}
+      {list.map((t) => (open === t.id ? <TripForm key={t.id} trip={t} family={family} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
         : <Row key={t.id} also="op tijd vertrekken" name={t.name} note={`Er zijn: ${timesText(t.times)}. Van ${t.from} naar ${t.to}, meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
       {(demo || list.length > 0) && (
         <Row name="Geluid bij vertrek" note="Alleen op dit scherm, één keer als iemand weg moet. Tik na het openen van WattF een keer op het scherm, anders houdt de browser het geluid tegen.">
@@ -47,8 +47,11 @@ export function TripRows({ trips: { key, list }, demo, refresh }: { trips: Trips
 
 const LONG = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
 
-function TripForm({ trip, wrong, busy, send, close }: { trip: Known | null; wrong: string | null; busy: boolean; send: (wish: Parameters<typeof saveTrip>[0]) => Promise<void>; close: () => void }) {
-  const [name, setName] = useState(trip?.name ?? ''), [from, setFrom] = useState(trip?.from ?? ''), [to, setTo] = useState(trip?.to ?? ''), [sure, setSure] = useState(false);
+function TripForm({ trip, family, wrong, busy, send, close }: { trip: Known | null; family: string[]; wrong: string | null; busy: boolean; send: (wish: Parameters<typeof saveTrip>[0]) => Promise<void>; close: () => void }) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  // a trip may have a name that is not in the family, and keeps it
+  const known = family.find((n) => trip && same(n, trip.name)), people = trip && !known ? [...family, trip.name] : family;
+  const [name, setName] = useState(known ?? trip?.name ?? (family.length === 1 ? family[0]! : '')), [from, setFrom] = useState(trip?.from ?? ''), [to, setTo] = useState(trip?.to ?? ''), [sure, setSure] = useState(false);
   const [times, setTimes] = useState<Record<string, string>>(Object.fromEntries(Object.entries(trip?.times ?? {}).map(([d, at]) => [d, hhmm(at)])));
   // the first time that someone fills in counts for every day, until another day gets its own
   const [leader, setLeader] = useState<number | null>(null), [apart, setApart] = useState(trip != null);
@@ -59,7 +62,12 @@ function TripForm({ trip, wrong, busy, send, close }: { trip: Known | null; wron
   };
   return (
     <form className="trip" aria-label="Vertrek" onSubmit={(e) => { e.preventDefault(); void send({ save: { id: trip?.id ?? null, name: name.trim(), from: from.trim(), to: to.trim(), times: Object.fromEntries(chosen.map((d) => { const [h, m] = times[d]!.split(':').map(Number); return [d, h! * 60 + m!]; })) } }); }}>
-      <label className="field small ask">Wie?<input type="text" maxLength={14} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      {family.length ? (
+        <fieldset>
+          <legend>Wie?</legend>
+          <div className="who">{people.map((n) => <button key={n} type="button" aria-pressed={n === name} onClick={() => setName(n)}>{n}</button>)}</div>
+        </fieldset>
+      ) : <label className="field small ask">Wie?<input type="text" maxLength={14} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>}
       <Address label="Waar vertrek je?" value={from} set={setFrom} />
       <Address label="Waar moet je zijn?" value={to} set={setTo} />
       <fieldset>
@@ -86,7 +94,7 @@ function TripForm({ trip, wrong, busy, send, close }: { trip: Known | null; wron
 /** An address to pick from a list while typing. What is typed in full without picking is looked up when saving. */
 function Address({ label, value, set }: { label: string; value: string; set: (value: string) => void }) {
   const [picked, setPicked] = useState(value), [hits, setHits] = useState<string[]>([]), [here, setHere] = useState(false);
-  const text = value.trim(), done = !!text && value === picked, names = here && !done && text.length > 2 ? hits : [];
+  const text = value.trim(), done = !!text && (value === picked || hits.includes(text)), names = here && !done && text.length > 2 ? hits : [];
   useEffect(() => {
     if (done || text.length < 3) return;
     const stop = new AbortController(), wait = setTimeout(async () => {
