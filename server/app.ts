@@ -7,6 +7,7 @@ import { createGzip, gzipSync } from 'node:zlib';
 import { z } from 'zod';
 import { cookieFor, keyFrom } from './access.ts';
 import { isFloor, lampsOn } from '../shared/lights.ts';
+import { CHORES } from '../shared/points.ts';
 import { tell } from './complain.ts';
 import { isHome } from './adapters/http.ts';
 import { NotNow } from './control/button.ts';
@@ -47,6 +48,7 @@ const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ li
 const tripsBody = z.union([z.object({ key: z.string().trim().regex(/^[\w-]{8,100}$/).nullable() }).strict(), z.object({ save: tripBody }).strict(), z.object({ remove: z.number().int() }).strict(), z.object({ leave: z.number().int() }).strict()]);
 /** The beginning of an address. */
 const placeBody = z.object({ text: z.string().trim().min(3).max(120) }).strict();
+const pointBody = z.union([z.object({ name: z.string().max(14), chore: z.enum(CHORES), day: z.iso.date().optional() }).strict(), z.object({ remove: z.number().int() }).strict()]);
 const taskBody = z.object({ id: z.number().int(), done: z.boolean() }).strict();
 /** What went wrong on a screen. */
 const oopsBody = z.object({ text: z.string().max(4000) }).strict();
@@ -214,14 +216,16 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           throw e;
         }
       }
-      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/appliance', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks', '/api/trips'].includes(path) && req.method === 'PUT') {
+      if (['/api/settings', '/api/demo', '/api/heating', '/api/learn', '/api/appliance', '/api/lamp', '/api/scene', '/api/climate', '/api/tv', '/api/finish', '/api/boost', '/api/bins', '/api/tasks', '/api/points', '/api/trips'].includes(path) && req.method === 'PUT') {
         if (elsewhere(req.headers)) return json(403, { error: 'Niet toegestaan' });
         let body: unknown;
         try { body = await readBody(req); } catch { return json(400, { error: 'Ongeldige invoer' }); }
         if (path === '/api/settings') {
           const patch = settingsPatch.safeParse(body);
           if (!patch.success) return json(400, { error: z.prettifyError(patch.error) });
+          const before = engine.household();
           engine.settings.update(patch.data);
+          engine.points.renamed(before, engine.household());
           if ('place' in patch.data) await engine.refresh();
         } else if (path === '/api/learn') {
           const wish = learnBody.safeParse(body);
@@ -286,6 +290,12 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           const tap = taskBody.safeParse(body);
           if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });
           engine.tasks.tick(tap.data.id, tap.data.done, engine.now());
+        } else if (path === '/api/points') {
+          const tap = pointBody.safeParse(body);
+          if (!tap.success) return json(400, { error: z.prettifyError(tap.error) });
+          if ('remove' in tap.data) engine.points.take(tap.data.remove);
+          else if (!engine.household().includes(tap.data.name)) return json(404, { error: 'Deze naam staat niet bij Instellingen' });
+          else engine.points.give(tap.data.name, tap.data.chore, engine.now(), tap.data.day);
         } else if (path === '/api/trips') {
           const wish = tripsBody.safeParse(body);
           if (!wish.success) return json(400, { error: 'Vul alles in. Aankomen kan vanaf 03:00.' });
