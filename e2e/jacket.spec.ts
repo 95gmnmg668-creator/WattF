@@ -34,15 +34,15 @@ for (const [name, width, height] of [['wall', 1280, 800], ['tablet', 960, 600], 
       await shot('nu');
 
       await page.getByRole('button', { name: 'Instellingen' }).click();
-      await group(page, 'Weer');
+      await group(page, 'Gezin');
       for (const [i, who] of ['Robin', 'Sam', 'Kim'].entries()) {
-        await page.getByLabel(`Naam ${i + 1} voor jasadvies`).fill(who);
-        await page.getByLabel(`Naam ${i + 1} voor jasadvies`).press('Enter');
-        await expect(page.getByLabel(`Naam ${i + 2} voor jasadvies`)).toBeVisible();
+        await page.getByLabel(`Naam ${i + 1} van het huishouden`).fill(who);
+        await page.getByLabel(`Naam ${i + 1} van het huishouden`).press('Enter');
+        await expect(page.getByLabel(`Naam ${i + 2} van het huishouden`)).toBeVisible();
       }
-      await page.getByText('Wie wil eigen jasadvies?').scrollIntoViewIfNeeded();
-      await expect(page.getByLabel('Naam 1 voor jasadvies')).toBeInViewport();
-      const field = (await page.getByLabel('Naam 2 voor jasadvies').boundingBox())!;
+      await page.getByText('Namen van het huishouden').scrollIntoViewIfNeeded();
+      await expect(page.getByLabel('Naam 1 van het huishouden')).toBeInViewport();
+      const field = (await page.getByLabel('Naam 2 van het huishouden').boundingBox())!;
       expect(field.width).toBeGreaterThan(100);
       await shot('namen');
       await page.getByRole('button', { name: 'Nu', exact: true }).click();
