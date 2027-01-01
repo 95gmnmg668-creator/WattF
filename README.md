@@ -126,7 +126,7 @@ Voor Bosch, Daikin en SolarEdge maak je één keer een gratis ontwikkelaarsaccou
 ## Privacy en veiligheid
 
 - Je metingen, instellingen en inloggegevens blijven op je eigen computer of Raspberry Pi. WattF heeft geen eigen server op internet.
-- WattF haalt prijzen, weer en nieuwe versies van internet. Koppel je Bosch, Daikin of SolarEdge, dan gaat dat via de fabrikant. Reistijden komen van TomTom, als je dat instelt.
+- WattF haalt prijzen, weer en nieuwe versies van internet. Koppel je Bosch, Daikin of SolarEdge, dan gaat dat via de fabrikant. Reistijden komen van TomTom en de kaart daarbij van het Kadaster, als je dat instelt.
 - Zet WattF niet open naar internet. De verbinding op je wifi is niet versleuteld. Elk nieuw toestel vult één keer een code in.
 - Een nieuwe versie komt er alleen op als jij op **Werk bij** tikt.
 - Deel de map `data` met niemand. Daar staan je inloggegevens in, en je kunt eraan zien wanneer er iemand thuis is.
@@ -167,6 +167,7 @@ npm run backtest   # hoe goed was de prijsschatting de afgelopen week?
 | Weer | [Open-Meteo](https://open-meteo.com) (CC BY 4.0). De gratis dienst is [alleen voor niet-commercieel gebruik](https://open-meteo.com/en/terms), en dat mag thuis |
 | Regen per 5 minuten | [Buienradar](https://www.buienradar.nl), [alleen voor niet-commercieel gebruik](https://www.home-assistant.io/integrations/buienradar) |
 | Drukte op de weg | [TomTom](https://developer.tomtom.com), met je eigen gratis sleutel |
+| Kaart bij het vertrek | [BRT Achtergrondkaart](https://api.pdok.nl/kadaster/brt-achtergrondkaart/ogc/v1) van het Kadaster, via PDOK (CC BY 4.0) |
 | Baan van het ISS | [CelesTrak](https://celestrak.org) |
 | Vaatwasser, Daikin en zonnepanelen | Home Connect, Daikin Onecta en SolarEdge, als je ze koppelt |
 

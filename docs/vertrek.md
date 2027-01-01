@@ -25,7 +25,8 @@ De kleur gaat over de drukte, niet over te laat zijn. WattF vergelijkt met wat d
 2. Open in WattF **Instellingen**, zoek **Op tijd vertrekken**, plak de sleutel en tik op **Bewaar**. WattF probeert hem meteen, met een route tussen twee steden.
 3. Tik op **Voeg toe** en kies wie. De namen komen uit **Namen van het huishouden**, erboven. Staan die er nog niet, dan typ je de naam. Begin bij de adressen met de straat en tik op het goede adres in de lijst. Kies de dagen en vul per dag in hoe laat je er moet zijn. De eerste tijd geldt voor alle dagen, tot je er een aanpast.
    Een adres is een straat, huisnummer en plaats. Vindt WattF het niet precies, dan zegt het dat en noemt het wat erop lijkt. Het kiest nooit zelf een andere straat. Kent PDOK alleen het huisnummer niet, dan rekent WattF met het midden van de straat.
-4. Kijk bij de regel die erbij komt of WattF de goede plekken vond en of de reistijd klopt.
+4. Staan beide adressen er, dan zie je op de kaart de weg waar WattF mee rekent. Rijd je anders, tik dan op een weg waar je langs komt. Klopt het nog niet, tik dan nog een punt aan, tot drie. Een tik op een punt haalt het weg, en **Toch de snelste** haalt alles weg. De snelste weg blijft als stippellijn staan.
+5. Kijk of de reistijd klopt en tik op **Bewaar**.
 
 Parkeren en lopen telt WattF niet mee, dus kies daarvoor een iets vroegere tijd.
 
@@ -40,7 +41,8 @@ Parkeren en lopen telt WattF niet mee, dus kies daarvoor een iets vroegere tijd.
 | Dienst | Krijgt | Wanneer |
 |---|---|---|
 | [PDOK](https://www.pdok.nl) van de overheid | Het adres dat je intikt | Tijdens het typen, vanaf drie tekens, en als je een nieuw adres bewaart |
-| [TomTom](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) | Begin en eind, afgerond op ongeveer honderd meter, en de vertrektijd | Bij het bewaren en rond het vertrek, elke 5 minuten |
+| [TomTom](https://docs.tomtom.com/routing-api/documentation/tomtom-maps/v1/calculate-route) | Begin en eind, afgerond op ongeveer honderd meter, de punten die je op de kaart aantikt, en de vertrektijd | Als je de kaart ziet of een punt aantikt, bij het bewaren en rond het vertrek, elke 5 minuten |
+| [PDOK](https://api.pdok.nl/kadaster/brt-achtergrondkaart/ogc/v1), met de kaart van het Kadaster | Welk gebied de kaart laat zien | Als je de kaart ziet |
 
 Namen gaan nergens heen. Adressen, namen, werktijden en de sleutel staan in `data/meter/vertrek.json` op je eigen computer. Ze zitten niet in de reservekopie. **Ontkoppel** wist alles. De adressen zijn wel te zien bij Instellingen, voor iedereen die in WattF mag.
 
@@ -49,5 +51,8 @@ TomTom geeft [20.000 vragen per maand gratis](https://docs.tomtom.com/pricing), 
 ## Grenzen
 
 - Alleen met de auto, en alleen vertrekken en aankomen op dezelfde dag, met aankomst vanaf 03:00.
-- WattF kiest zelf geen route en noemt geen files. De tijd hoort bij de route die TomTom het snelst vindt.
-- Met een echte sleutel en een echte route is het in gebruik. De automatische tests gebruiken nagebootste antwoorden van TomTom.
+- WattF noemt geen files. De tijd hoort bij de route die TomTom het snelst vindt, of bij de snelste route langs jouw punten. Die punten zijn stukjes weg van ongeveer zestig meter rond je tik.
+- Sta je vast op je eigen weg, dan stelt WattF geen andere voor.
+- De kaart is van Nederland. Bij een lange rit laat hij alleen de grotere wegen zien.
+- De kaart komt van het Kadaster (BRT Achtergrondkaart, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl)). WattF tekent hem zelf in zijn eigen kleuren.
+- Met een echte sleutel en de snelste route is het in gebruik. De route langs eigen punten is nog niet met een echte sleutel geprobeerd. De automatische tests gebruiken nagebootste antwoorden van TomTom.

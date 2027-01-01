@@ -1,5 +1,6 @@
 import { Locked } from './access.ts';
 import { renew } from './renew.ts';
+import type { Point, RoadMap } from '../../shared/map.ts';
 import type { Station } from '../../shared/station.ts';
 import type { LogbookWeek, StartLook, State } from '../../shared/types.ts';
 import type { Previous, Reply } from '../../shared/voice/answer.ts';
@@ -70,12 +71,17 @@ export async function saveBins(list: string | null): Promise<string | null> {
 }
 
 /** Keeps or removes a time to leave, or the key for the traffic. null when it worked, otherwise what went wrong. */
-export async function saveTrip(wish: { key: string | null } | { remove: number } | { save: { id: number | null; name: string; from: string; to: string; times: Record<string, number> } }): Promise<string | null> {
+export async function saveTrip(wish: { key: string | null } | { remove: number } | { save: { id: number | null; name: string; from: string; to: string; via: Point[]; times: Record<string, number> } }): Promise<string | null> {
   const res = await fetch('/api/trips', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(wish), signal: AbortSignal.timeout(30_000) }).catch(() => null);
   return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
 }
 
 /** Addresses that start like `text`. None when WattF does not answer: typing all of it also works. */
+/** The road that WattF counts with. A string says why there is none. */
+export async function findRoad(wish: { from: string; to: string; via: Point[]; width: number; height: number }, signal: AbortSignal): Promise<RoadMap | string> {
+  const res = await fetch('/api/road', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(wish), signal }).catch(() => null);
+  return !res ? 'WattF antwoordt niet.' : res.ok ? (await res.json()) as RoadMap : reason(res);
+}
 export async function suggestPlaces(text: string, signal: AbortSignal): Promise<string[]> {
   const res = await fetch('/api/places', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }), signal }).catch(() => null);
   return res?.ok ? ((await res.json().catch(() => null)) as { names: string[] } | null)?.names ?? [] : [];

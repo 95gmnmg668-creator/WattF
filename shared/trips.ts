@@ -1,11 +1,12 @@
 import { clock } from './format.ts';
+import type { Point } from './map.ts';
 import { HOUR, localDate, localHour, startOfDay } from './time.ts';
 
 const MINUTE = 60_000;
 
-export interface Spot { name: string; lat: number; lon: number }
-/** Someone who has to be somewhere on time. `times`: when to arrive in minutes after midnight, by day from 1 for Monday. `usual`: the seconds the road mostly takes. */
-export interface Trip { id: number; name: string; from: Spot; to: Spot; times: Record<string, number>; usual: number }
+export interface Spot extends Point { name: string }
+/** Someone who has to be somewhere on time. `times`: when to arrive in minutes after midnight, by day from 1 for Monday. `via`: where someone passes who does not take the fastest road. `usual`: the seconds the road mostly takes. */
+export interface Trip { id: number; name: string; from: Spot; to: Spot; via: Point[]; times: Record<string, number>; usual: number }
 /** What the road takes now, and what it mostly takes at this hour, in seconds. */
 export interface Drive { at: number; seconds: number; usual: number }
 

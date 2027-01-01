@@ -810,6 +810,27 @@ select { min-width: 13rem; }
 .trip .hits button + button { border-top: 1px solid var(--line); }
 .trip .hits strong { font-weight: 600; }
 .trip .hits span { color: var(--soft); }
+.trip .way .lead { margin: -0.125rem 0 0.625rem; min-height: 1.4em; }
+.trip .way .link { margin-top: 0.625rem; }
+.trip .way .link p { flex: 1; margin: 0; }
+.map { position: relative; overflow: hidden; border-radius: 0.625rem; background: var(--panel); }
+.map svg { display: block; width: 100%; cursor: pointer; touch-action: manipulation; }
+.map[aria-busy='true'] :is(.route, .time) { opacity: 0.4; }
+.map path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map .town { fill: color-mix(in srgb, var(--ink) 9%, var(--panel)); }
+.map .wood { fill: color-mix(in srgb, #2f9e5b 20%, var(--panel)); }
+.map .water { fill: color-mix(in srgb, #3b8fd0 34%, var(--panel)); }
+.map .road { stroke: color-mix(in srgb, var(--ink) 24%, var(--panel)); stroke-width: 1.25; }
+.map .main { stroke: color-mix(in srgb, var(--ink) 34%, var(--panel)); stroke-width: 2.25; }
+.map .motorway { stroke: color-mix(in srgb, var(--ink) 46%, var(--panel)); stroke-width: 3.5; }
+.map .route { stroke: var(--blue); stroke-width: 5; }
+.map .other { stroke: var(--blue); stroke-width: 4; stroke-dasharray: 1 8; opacity: 0.7; }
+.map .end { fill: var(--ink); stroke: var(--page); stroke-width: 3; }
+.map .via { fill: var(--blue); stroke: var(--ink); stroke-width: 3; }
+.map text { fill: var(--ink); font-size: 13px; font-weight: 500; text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.map .number { fill: var(--soft); font-size: 11px; }
+.map .time { font-size: 17px; font-weight: 700; stroke-width: 6px; }
+.map small { position: absolute; right: 0.5rem; bottom: 0.25rem; padding: 0 0.25rem; border-radius: 0.25rem; background: var(--panel); color: var(--soft); font-size: 0.75rem; }
 .trip .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
 .trip .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.625rem 0.5rem; }
 .trip .times input { min-width: 0; }
@@ -967,6 +988,7 @@ select { min-width: 13rem; }
   .link { justify-content: flex-start; }
   .link .name { flex: 1 0 100%; }
   .trip .week { gap: 0.25rem; }
+  .trip .way .lead { min-height: 2.8em; }
   .choice { flex: 1; flex-wrap: wrap; }
   .only-small .choice { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .choice button { flex: 1 0 auto; min-width: 0; padding: 0 0.75rem; }

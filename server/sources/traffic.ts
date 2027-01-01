@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Point } from '../../shared/map.ts';
 import type { Drive, Spot } from '../../shared/trips.ts';
 
 /** A reason that someone can do something about, in words for the screen. */
@@ -11,7 +12,9 @@ const found = z.object({ response: z.object({ docs: z.array(z.object({
   postcode: z.string().optional(), woonplaatsnaam: z.string().optional(), gemeentenaam: z.string().optional(), provincienaam: z.string().optional()
 })) }) });
 type Place = z.infer<typeof found>['response']['docs'][number];
-const route = z.object({ routes: z.array(z.object({ summary: z.object({ travelTimeInSeconds: z.number().positive(), historicTrafficTravelTimeInSeconds: z.number().positive() }) })).min(1) });
+const route = z.object({ routes: z.array(z.object({ summary: z.object({ travelTimeInSeconds: z.number().positive(), historicTrafficTravelTimeInSeconds: z.number().positive() }), legs: z.array(z.object({ points: z.array(z.object({ latitude: z.number(), longitude: z.number() })).optional() })).optional() })).min(1) });
+/** The road of someone goes through a circle of so many metres around each point that they chose on the map. */
+const PASS = 60;
 
 /** About a hundred metres: enough for the road, and TomTom never learns the house. */
 const coarse = (n: number) => Math.round(n * 1000) / 1000;
@@ -81,13 +84,25 @@ export async function findSpot(text: string, base = PDOK): Promise<Spot | null> 
  * How long the road takes by car: for who leaves now with the traffic of this moment, or for a later departure as far as
  * TomTom can tell. The key goes in the address, as TomTom wants, so no error may show that address.
  */
-export async function fetchDrive(from: Spot, to: Spot, key: string, now: number, leave?: number, base = TOMTOM): Promise<Drive> {
-  const query = new URLSearchParams({ key, traffic: 'true', computeTravelTimeFor: 'all', routeRepresentation: 'summaryOnly', travelMode: 'car', ...(leave && { departAt: `${new Date(leave).toISOString().slice(0, 19)}Z` }) });
-  const res = await fetch(`${base}/routing/1/calculateRoute/${from.lat},${from.lon}:${to.lat},${to.lon}/json?${query}`, { signal: AbortSignal.timeout(10_000) });
+export async function fetchDrive(from: Spot, to: Spot, via: Point[], key: string, now: number, leave?: number, base = TOMTOM): Promise<Drive> {
+  const { travelTimeInSeconds: seconds, historicTrafficTravelTimeInSeconds: usual } = (await ask(from, to, via, { key, routeRepresentation: 'summaryOnly', ...(leave && { departAt: `${new Date(leave).toISOString().slice(0, 19)}Z` }) }, base)).summary;
+  return { at: now, seconds, usual };
+}
+
+/** The road itself, to draw on a map. */
+export async function fetchRoad(from: Spot, to: Spot, via: Point[], key: string, base = TOMTOM): Promise<Road> {
+  const { summary, legs } = await ask(from, to, via, { key, routeRepresentation: 'polyline' }, base);
+  return { usual: summary.historicTrafficTravelTimeInSeconds, points: (legs ?? []).flatMap((l) => l.points ?? []).map(({ latitude: lat, longitude: lon }) => ({ lat, lon })) };
+}
+export interface Road { usual: number; points: Point[] }
+
+async function ask(from: Spot, to: Spot, via: Point[], more: Record<string, string>, base: string) {
+  const query = new URLSearchParams({ traffic: 'true', computeTravelTimeFor: 'all', travelMode: 'car', ...more });
+  const stops = [`${from.lat},${from.lon}`, ...via.map((p) => `circle(${p.lat},${p.lon},${PASS})`), `${to.lat},${to.lon}`].join(':');
+  const res = await fetch(`${base}/routing/1/calculateRoute/${stops}/json?${query}`, { signal: AbortSignal.timeout(10_000) });
   if (res.status === 401 || res.status === 403) throw new Refused('TomTom kent deze sleutel niet.');
   if (res.status === 429) throw new Refused('TomTom heeft voor nu genoeg vragen gehad.');
-  if (res.status === 400) throw new Refused('TomTom vindt geen route tussen deze plekken.');
+  if (res.status === 400) throw new Refused(via.length ? 'TomTom vindt geen route langs deze punten.' : 'TomTom vindt geen route tussen deze plekken.');
   if (!res.ok) throw new Error(`${new URL(base).host} gaf status ${res.status}`);
-  const { travelTimeInSeconds: seconds, historicTrafficTravelTimeInSeconds: usual } = route.parse(await res.json()).routes[0]!.summary;
-  return { at: now, seconds, usual };
+  return route.parse(await res.json()).routes[0]!;
 }
