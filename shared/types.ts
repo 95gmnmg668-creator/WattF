@@ -90,6 +90,8 @@ export interface Report {
   range?: { min: number; max: number; step: number };
   program?: string;
   minutesLeft?: number;
+  /** How much of a running program is still to come, from 1 to 0. Left out when nobody knows. */
+  partLeft?: number;
   door?: 'open' | 'closed';
   /** Someone pressed the button that allows a start from outside. Left out when the device does not tell. */
   remoteStart?: boolean;

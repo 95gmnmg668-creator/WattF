@@ -42,6 +42,30 @@ describe('the dishwasher is done', () => {
   it('says so when the run itself was never seen', () => {
     expect(see(0, finished)?.at).toBe(T);
   });
+  it('knows how much is left of a run that it saw begin', () => {
+    const left = (minute: number, minutes?: number) => watch.partLeft(minutes, T + minute * MIN);
+    see(0, off);
+    see(4, run(100));
+    expect(left(4, 100)).toBe(1);
+    watch = new FinishWatch(dir);
+    see(54, run(50));
+    expect(left(54, 50)).toBe(0.5);
+    // it takes longer than the machine first said
+    see(64, run(60));
+    expect(left(64, 60)).toBe(0.5);
+    expect(left(64)).toBeNull();
+    see(124, off);
+    // while WattF was away another run began
+    watch = new FinishWatch(dir);
+    see(900, run(30));
+    expect(left(900, 30)).toBeNull();
+  });
+  it('does not take the wait before a delayed start for a part of the run', () => {
+    see(0, { activity: 'ready', door: 'closed', startsAt: T + 60 * MIN, minutesLeft: 60 });
+    see(60, { activity: 'ready', door: 'closed', startsAt: T + 61 * MIN, minutesLeft: 60 });
+    see(64, run(58));
+    expect(watch.partLeft(58, T + 64 * MIN)).toBe(1);
+  });
   it('stays after a restart, and stays away once tapped away', () => {
     see(0, run(3));
     see(4, finished);

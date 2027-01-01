@@ -11,10 +11,12 @@ const EARLY = 15 * MINUTE;
 const SILENT = 10 * MINUTE;
 /** Nobody looked for this long, so the dishes may well be out already. */
 const OLD = 24 * 60 * MINUTE;
+/** A run that was not there at a look this short ago began about now. WattF looks every four minutes. */
+const JUST = 10 * MINUTE;
 
 const file = z.object({
   /** The run that was going on at the last look, and when it should end. */
-  run: z.object({ seen: z.number(), end: z.number().nullable() }).nullable(),
+  run: z.object({ seen: z.number(), end: z.number().nullable(), /** null when WattF did not see it begin. */ start: z.number().nullable().default(null) }).nullable(),
   done: z.object({ name: z.string(), at: z.number(), sure: z.boolean(), seen: z.boolean().default(false), told: z.boolean().default(false) }).nullable(),
   /** The machine said at the last look that it was finished, so that is not news any more. */
   told: z.boolean()
@@ -29,6 +31,8 @@ const file = z.object({
 export class FinishWatch {
   private state: z.infer<typeof file> = { run: null, done: null, told: false };
   private path: string;
+  /** The last look at which it did not run. */
+  private idle = -Infinity;
 
   constructor(dir: string) {
     this.path = join(dir, 'finish.json');
@@ -43,10 +47,15 @@ export class FinishWatch {
     const before = this.state, { activity } = report, left = (report.minutesLeft ?? NaN) * MINUTE;
     // an error or an unknown state tells nothing about the end
     if (!activity || activity === 'unknown') return;
-    if (activity === 'running') return this.keep({ run: { seen: now, end: Number.isNaN(left) ? null : now + left }, done: null, told: false });
+    if (activity === 'running') {
+      const start = now - this.idle < JUST ? now : before.run?.end != null && now - before.run.end < EARLY ? before.run.start : null;
+      this.idle = -Infinity;
+      return this.keep({ run: { seen: now, end: Number.isNaN(left) ? null : now + left, start }, done: null, told: false });
+    }
+    this.idle = now;
     if (activity === 'ready') {
       const end = (report.startsAt ?? NaN) + left;
-      return this.keep({ run: Number.isNaN(end) ? null : { seen: now, end }, done: null, told: false });
+      return this.keep({ run: Number.isNaN(end) ? null : { seen: now, end, start: null }, done: null, told: false });
     }
     const { run } = before, told = activity === 'finished', stopped = !told && run?.end != null && run.end - now > EARLY;
     const news = run ? !stopped : told && !before.told;
@@ -55,6 +64,12 @@ export class FinishWatch {
       return this.keep({ run: null, done: now - at < OLD ? { name, at, sure: true, seen: false, told: false } : null, told });
     }
     this.keep({ ...before, run: null, told });
+  }
+
+  /** How much of the run is still to come, from 1 to 0, for a machine that does not tell. null when WattF did not see it begin. */
+  partLeft(minutesLeft: number | undefined, now: number): number | null {
+    const start = this.state.run?.start, left = (minutesLeft ?? NaN) * MINUTE, whole = now - (start ?? NaN) + left;
+    return whole > 0 ? Math.min(1, left / whole) : null;
   }
 
   /** The machine did not answer. Some switch their connection off after the program. */

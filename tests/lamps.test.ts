@@ -11,7 +11,7 @@ import { CommandLog } from '../server/control/log.ts';
 import { checkBridge, tryLamp } from '../server/lamps.ts';
 import { startWattf } from '../server/setup.ts';
 import { glow, hexAt, pointOf, reach, wheelOf } from '../shared/light.ts';
-import { isOutside, lampsOn, placed } from '../shared/lights.ts';
+import { isOutside, lampsInside, lampsOn, placed } from '../shared/lights.ts';
 import { chosen } from '../shared/shortcuts.ts';
 import type { Device, Lamp, LampGroup } from '../shared/types.ts';
 import { startBridge } from './bridge.ts';
@@ -320,6 +320,9 @@ describe('on the screen', () => {
     const own = placed([...rooms, zone], { floors: { b: 'downstairs', k: 'outside' }, downstairs: null });
     expect([lampsOn(own, 'downstairs'), lampsOn(own, 'outside')]).toEqual([['5'], ['1', '2']]);
     // the lamp at the front door is in the hall, and in a zone outside
+    const lamp = (id: string, on = true, reachable = true) => ({ id, name: id, on, reachable }) as Lamp;
+    // also a room that nobody placed counts, the garden and a lamp without power do not
+    expect(lampsInside({ groups: own, lamps: [lamp('1'), lamp('5'), lamp('99', false), lamp('6', true, false)] }).map((l) => l.id)).toEqual(['5', '99']);
     const door = placed([room('h', 'Hal', ['7', '8']), { id: 'o', name: 'Voordeur buiten', type: 'zone', lamps: ['8'], outside: true }], { floors: { h: 'downstairs' }, downstairs: null });
     expect([lampsOn(door, 'downstairs'), lampsOn(door, 'outside')]).toEqual([['7'], ['8']]);
     expect(isOutside('Achtertuin')).toBe(true);

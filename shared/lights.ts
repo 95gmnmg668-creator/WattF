@@ -1,4 +1,4 @@
-import type { Device, LampGroup, Room, Settings } from './types.ts';
+import type { Device, Lamp, LampGroup, Report, Room, Settings } from './types.ts';
 
 /** Kinds of rooms and zones in the Hue app that are outside the house. */
 const GARDEN = new Set(['terrace', 'garden', 'driveway', 'carport', 'balcony', 'porch', 'barbecue', 'pool']);
@@ -45,6 +45,12 @@ export function placed(groups: LampGroup[], { floors, downstairs: picked }: Pick
 export function lampsOn(groups: LampGroup[], floor: Floor): string[] {
   const outside = new Set(groups.filter((g) => g.outside).flatMap((g) => g.lamps));
   return floor === OUTSIDE ? [...outside] : [...new Set(groups.filter((g) => g.floor === floor).flatMap((g) => g.lamps))].filter((l) => !outside.has(l));
+}
+
+/** The lamps in the house that have power, also in rooms that nobody placed on a floor. */
+export function lampsInside({ groups = [], lamps = [] }: Report): Lamp[] {
+  const outside = lampsOn(groups, OUTSIDE);
+  return lamps.filter((l) => l.reachable && !outside.includes(l.id));
 }
 
 /** A room outside the house. Without groups, when WattF may only look, the name is all there is. */
