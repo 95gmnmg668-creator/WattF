@@ -61,13 +61,14 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       const toggle = page.getByRole('switch', { name: 'Airco Zolder' });
       const before = daikin.writes.length;
       await toggle.click();
+      // a second tap in a hurry does nothing
+      await toggle.click({ force: true });
       // the switch answers the tap itself, long before Daikin confirms anything
       await expect(toggle).toBeChecked({ timeout: 500 });
       await expect(toggle).toHaveAttribute('aria-busy', 'true');
       await expect(page.locator('.climate strong')).toHaveText('Gaat aan');
       await expect(page.locator('.climate [role=status]')).toContainText('Verstuurd');
       await shot('airco-wacht');
-      await toggle.click({ force: true });
       // it never jumps back on the way, also not between two looks at the state
       const back = page.evaluate(() => new Promise<boolean>((done) => {
         const it = document.querySelector('.climate .toggle')!, look = setInterval(() => {
