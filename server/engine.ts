@@ -6,7 +6,7 @@ import { estimatePrices } from '../shared/estimate.ts';
 import { boilerLoad } from '../shared/boiler.ts';
 import { boostOptions, boostQuestion, RAISE } from '../shared/boost.ts';
 import { showerTip } from '../shared/shower.ts';
-import { isOutsideRoom } from '../shared/lights.ts';
+import { isOutsideRoom, placed } from '../shared/lights.ts';
 import { weatherNotes } from '../shared/outside.ts';
 import { rainNow, STEP } from '../shared/rain.ts';
 import { jacketOf } from '../shared/jacket.ts';
@@ -178,6 +178,7 @@ export class Engine {
   attach(config: Config, hub: Hub) {
     this.config = config;
     this.hub = hub;
+    hub.complement = (report) => (report.groups ? { ...report, groups: placed(report.groups, this.settings.current) } : report);
     hub.onRead((d) => { this.usage?.add(d, d.kind === 'dishwasher' ? config.devices.find((c) => c.id === d.id)?.run ?? RUNS.dishwasher : undefined); });
     hub.onRead((d) => { this.months?.add(d); });
     if (this.history) hub.onRead((d) => { if (d.report.quarters) this.history!.shine(d.report.quarters); if (d.kind !== 'grid') return; this.record(); this.recogniser?.add(d.seen!, d.report.phases ?? [d.report.power!.value]); });
