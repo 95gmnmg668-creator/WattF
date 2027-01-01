@@ -119,7 +119,7 @@ describe('the services', () => {
     const server = http.createServer((req, res) => {
       seen.push(req.url!);
       res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(req.url!.startsWith('/bzk')
-        ? { response: { docs: [{ type: 'weg', weergavenaam: 'Kerkstraat, Voorbeeldstad', centroide_ll: 'POINT(5.1 52.1)' }, { type: 'adres', weergavenaam: 'Kerkstraat 1, Voorbeeldstad', centroide_ll: 'POINT(5.123456 52.654321)' }] } }
+        ? { response: { docs: [{ type: 'weg', weergavenaam: 'Kerkstraat, Voorbeeldstad', centroide_ll: 'POINT(5.1 52.1)', straatnaam: 'Kerkstraat', woonplaatsnaam: 'Voorbeeldstad' }, { type: 'adres', weergavenaam: 'Kerkstraat 1, Voorbeeldstad', centroide_ll: 'POINT(5.123456 52.654321)', straatnaam: 'Kerkstraat', huis_nlt: '1', woonplaatsnaam: 'Voorbeeldstad' }] } }
         : { routes: [{ summary: { travelTimeInSeconds: 2400, historicTrafficTravelTimeInSeconds: 1680 } }] }));
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -129,6 +129,37 @@ describe('the services', () => {
     expect(seen.at(-1)).toMatch(/^\/routing\/1\/calculateRoute\/52\.654,5\.123:52,5\/json\?key=verzonnen-sleutel&.*departAt=2030-01-16T06%3A50%3A00Z/);
     for (status of [403, 429, 400, 500]) await expect(fetchDrive(home, home, KEY, 0, undefined, base)).rejects.toThrow(/^(?!.*sleutel-|.*verzonnen).+$/);
     server.close(); server.closeAllConnections();
+  });
+});
+
+describe('the address that someone typed', () => {
+  // invented streets, in the order and with the fields of PDOK
+  const place = (type: string, street: string | undefined, number: string | undefined, town: string, lat: number, more = {}) =>
+    ({ type, weergavenaam: type === 'woonplaats' ? `${town}, Voorbeeldgemeente, Voorbeeldprovincie` : `${street}${number ? ` ${number}` : ''}, ${town}`, centroide_ll: `POINT(5 ${lat})`, straatnaam: street, huis_nlt: number, woonplaatsnaam: town, gemeentenaam: 'Voorbeeldgemeente', provincienaam: 'Voorbeeldprovincie', ...more });
+  const look = async (text: string, docs: object[]) => {
+    const server = http.createServer((_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ response: { docs } })); });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try { return await findSpot(text, `http://127.0.0.1:${(server.address() as AddressInfo).port}`).then((s) => s && s.name, (e: Error) => e.message); } finally { server.close(); server.closeAllConnections(); }
+  };
+  const street = place('weg', 'Verzonnenlaan', undefined, 'Voorbeeldstad', 52), other = place('adres', 'Verzonnenplein', '7', 'Voorbeeldstad', 53);
+
+  it('never becomes a different street, also when PDOK does not know the number', async () => {
+    expect(await look('Verzonnenlaan 7, Voorbeeldstad', [street, other])).toBe('Verzonnenlaan, Voorbeeldstad');
+    expect(await look('Verzonnenlaan 7, Voorbeeldstad', [other])).toBe('WattF vindt "Verzonnenlaan 7, Voorbeeldstad" niet precies. Bedoel je Verzonnenplein 7, Voorbeeldstad?');
+    expect(await look('Nieuwe Verzonnenlaan 7 Voorbeeldstad', [street])).toContain('niet precies');
+  });
+  it('is the same with other capitals, dots, spaces and order', async () => {
+    const home = place('adres', 'Mr. A.B. Verzonnenstraat', '12A', "'s-Gravenhage", 52, { postcode: '0000XX' });
+    for (const text of ["mr ab verzonnenstr. 12 a, den haag", "Mr. A.B. Verzonnenstraat 12A, 0000 XX 's-Gravenhage", 'Den Haag, Mr. A.B. Verzonnenstraat 12a', '0000XX 12a']) expect(await look(text, [other, home])).toBe(home.weergavenaam);
+    expect(await look('Mr. A.B. Verzonnenstraat 12 Den Haag', [home])).toContain('niet precies');
+  });
+  it('asks for the town when the street is in more than one', async () => {
+    const docs = [other, place('adres', 'Verzonnenlaan', '7', 'Voorbeeldstad', 52), place('adres', 'Verzonnenlaan', '7', 'Voorbeelddorp', 53)];
+    expect(await look('Verzonnenlaan 7', docs)).toMatch(/^"Verzonnenlaan 7" bestaat in meer plaatsen/);
+    expect(await look('Verzonnenlaan 7 Voorbeelddorp', docs)).toBe('Verzonnenlaan 7, Voorbeelddorp');
+  });
+  it('can be only a town, and nothing at all', async () => {
+    expect([await look('Voorbeeldstad', [street, place('woonplaats', undefined, undefined, 'Voorbeeldstad', 52)]), await look('Nergens', [])]).toEqual(['Voorbeeldstad', null]);
   });
 });
 
