@@ -1,6 +1,7 @@
 import { burning } from '../../shared/lights.ts';
 import { moonPhase } from '../../shared/moon.ts';
 import { heavyGusts, rainOf, windOf } from '../../shared/outside.ts';
+import { umbrella } from '../../shared/rain.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
 import { Moon } from './Moon.tsx';
@@ -57,6 +58,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const now = burning(state.devices), lit = seen == null ? now.rooms : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
   const garden = now.outside && (seen == null || !moment.weather?.isDay);
+  const walks = seen == null && umbrella(state.outlook, state.rain, state.now);
   return (
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
@@ -110,6 +112,14 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
           <g className="bends" style={{ transform: `rotate(${bent}deg)`, transformOrigin: '452px 655px' }}><circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" /></g>
           <circle cx="398" cy="638" r="20" /><circle cx="372" cy="645" r="15" />
           <path d="M-900 640Q-420 668 -60 645T420 640T900 646T1700 630V1100H-900Z" />
+          {walks && (
+            <g className="walker" transform="translate(290 639)">
+              <path className="limbs" d="M-3 -22L-5 -11L-11 0M3 -22L7 -11L8 1M4 -43L10 -34L15 -40" />
+              <path d="M-7 -46Q0 -52 7 -46L10 -19H-11Z" /><circle cx="1" cy="-56" r="6.5" />
+              <path className="pole" d="M15 -37V-94" />
+              <path className="umbrella" d="M-19 -66A34 25 0 0 1 49 -66Q40 -72 32 -66Q23 -72 15 -66Q7 -72 -2 -66Q-10 -72 -19 -66Z" />
+            </g>
+          )}
         </g>
       </svg>
     </>

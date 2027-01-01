@@ -56,6 +56,10 @@ h1, .amount, .versus strong, .money strong { font-family: 'Space Grotesk', 'Inte
 .lantern .bulb { fill: var(--panel); }
 .lantern.lit .bulb { fill: #ffe2a0; }
 .near { fill: var(--ground); }
+.walker path { stroke-linecap: round; stroke-linejoin: round; }
+.walker .limbs { fill: none; stroke: var(--ground); stroke-width: 5; }
+.walker .pole { fill: none; stroke: var(--ground); stroke-width: 2; }
+.walker .umbrella { fill: #ffdf7a; }
 @media (prefers-reduced-motion: no-preference) {
   .sky { transition: background-color 0.9s ease; }
   /* only what has a colour of its own: when a group and the shapes in it both fade, every step is calculated many times over */
