@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { DOWNSTAIRS, isFloor, isUpstairs, UPSTAIRS } from '../../shared/lights.ts';
+import { DOWNSTAIRS, FLOORS, isDownstairs, isFloor, isUpstairs, OUTSIDE, UPSTAIRS } from '../../shared/lights.ts';
 import { aircoMode, chosen, gone, spot, type Shortcut } from '../../shared/shortcuts.ts';
 import { clock, list } from '../../shared/format.ts';
 import type { AircoMode, Command, LampGroup, Report, StartProgram, State } from '../../shared/types.ts';
 import type { Wish } from './api.ts';
 import { asks, fanName, MODES as SWAPS, modesOf } from './Climate.tsx';
-import { look } from './Downstairs.tsx';
+import { look } from './Floors.tsx';
 import { confirmStart, look as lookAt } from './source.ts';
 import { stops } from './Stop.tsx';
 import { going, waits } from './Toggle.tsx';
@@ -79,12 +79,12 @@ function Rooms({ device, state, set }: { device: Shortcut['device']; state: Stat
     const own = lamps.filter((l) => g.lamps.includes(l.id)), able = own.filter((l) => l.reachable);
     return button(own.length === 1 ? own[0]!.id : g.id, g.name, able.length > 0, able.some((l) => l.on));
   };
-  const rooms = groups.filter((g) => g.type === 'room'), floors = ([[DOWNSTAIRS, 'Beneden'], [UPSTAIRS, 'Boven']] as const).map(([id, name]) => ({ id, name, ...look(device, state.settings.downstairs, id) })).filter((f) => f.rooms);
+  const rooms = groups.filter((g) => g.type === 'room'), floors = FLOORS.map((f) => ({ ...f, ...look(device, f.id) })).filter((f) => f.known);
   // the floors stand there already, also when the Hue app has a zone for them
-  const zones = groups.filter((g) => g.type === 'zone' && !g.downstairs && !(floors.length > 1 && isUpstairs(g.name))), rest = [...rooms.filter((r) => !floors.some((f) => f.rooms!.includes(r.id))), ...zones];
+  const zones = groups.filter((g) => g.type === 'zone' && !floors.some((f) => f.name.toLowerCase() === g.name.trim().toLowerCase() || (f.id === DOWNSTAIRS ? isDownstairs(g.name) || g.downstairs : f.id === UPSTAIRS && isUpstairs(g.name)))), rest = [...rooms.filter((r) => !r.floor), ...zones];
   return (
     <div className="more floors" role="group" aria-label="Lampen per verdieping">
-      {floors.map((f) => <div key={f.id}>{button(f.id, f.name, f.able, f.lit > 0, true)}<div>{rooms.filter((r) => f.rooms!.includes(r.id)).map(group)}</div></div>)}
+      {floors.map((f) => <div key={f.id}>{button(f.id, f.name, f.count > 0, f.lit > 0, true)}<div>{rooms.filter((r) => r.floor === f.id).map(group)}</div></div>)}
       {rest.length > 0 && <div>{floors.length > 0 && <span className="lead">Overig</span>}<div>{rest.map(group)}</div></div>}
     </div>
   );
@@ -94,14 +94,16 @@ function Rooms({ device, state, set }: { device: Shortcut['device']; state: Stat
 const Gone = ({ kind, name }: { kind: Shortcut['kind']; name: string }) => <Circle kind={kind} label={`${name}, niet bereikbaar`} on={null} able={false} word="offline" state="gone" ring={{ part: null, tone: 'plain' }} tap={() => {}} />;
 
 function LampsCircle({ of: { device, kind, name }, state, set, open, more, show }: { of: Shortcut; state: State; set: (device: string, lamp: string, on: boolean) => Promise<void> } & Tell) {
-  const [tapped, setTapped] = useState<boolean | null>(null), { rooms, able, lit, count } = look(device, state.settings.downstairs), last = device.control!.last, above = look(device, state.settings.downstairs, UPSTAIRS), house = count + above.count;
+  const [tapped, setTapped] = useState<boolean | null>(null), { known, lit, count } = look(device, DOWNSTAIRS), last = device.control!.last;
+  // the garden does not count
+  const above = FLOORS.filter((f) => f.id !== DOWNSTAIRS && f.id !== OUTSIDE).map((f) => ({ name: f.name.toLowerCase(), ...look(device, f.id) })).filter((f) => f.count), house = above.reduce((n, f) => n + f.count, count), burn = above.reduce((n, f) => n + f.lit, 0);
   const hold = () => show(!more), others = more && <Rooms device={device} state={state} set={set} />;
   if (gone(device)) return <Gone kind={kind} name={name} />;
-  if (!rooms) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} hold={hold} />{others}</>;
+  if (!known) return <><Circle kind={kind} label={`${name}, kies eerst de kamers`} on={null} tap={() => open(device.id)} hold={hold} />{others}</>;
   if (!house) return <Gone kind={kind} name={name} />;
-  const ring = (below: number): Status => ({ part: (below + above.lit) / house, tone: 'light' }), upstairs = above.count ? `, boven ${above.lit} van ${above.count} aan` : '';
+  const ring = (below: number): Status => ({ part: (below + burn) / house, tone: 'light' }), upstairs = above.map((f) => `, ${f.name} ${f.lit} van ${f.count} aan`).join('');
   // no power downstairs, but upstairs can still be reached
-  if (!able) return <><Circle kind={kind} label={`${name}, niet bereikbaar${upstairs}`} on={null} ring={ring(0)} tap={hold} hold={hold} />{others}</>;
+  if (!count) return <><Circle kind={kind} label={`${name}, niet bereikbaar${upstairs}`} on={null} ring={ring(0)} tap={hold} hold={hold} />{others}</>;
   const wish = tapped ?? (last?.part === DOWNSTAIRS && waits(last, state.now) ? last.action === 'on' : null);
   const tap = async () => { const to = !lit; setTapped(to); await set(device.id, DOWNSTAIRS, to); setTapped(null); };
   const burns = wish == null ? lit : wish ? Math.max(lit, 1) : 0;

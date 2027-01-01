@@ -11,7 +11,7 @@ import { CommandLog } from '../server/control/log.ts';
 import { checkBridge, tryLamp } from '../server/lamps.ts';
 import { startWattf } from '../server/setup.ts';
 import { glow, hexAt, pointOf, reach, wheelOf } from '../shared/light.ts';
-import { downstairs, floor, isOutside } from '../shared/lights.ts';
+import { isOutside, lampsOn, placed } from '../shared/lights.ts';
 import { chosen } from '../shared/shortcuts.ts';
 import type { Device, Lamp, LampGroup } from '../shared/types.ts';
 import { startBridge } from './bridge.ts';
@@ -291,16 +291,37 @@ describe('on the screen', () => {
     expect(burning()).toEqual(['k1', 'h1', 't1', 's1']);
     // four switches in a row, and WattF may wait up to five seconds for the bridge at each of them
   }, 20_000);
-  it('knows what is downstairs from a zone in the Hue app, until someone picks it', () => {
-    const groups: LampGroup[] = [{ id: 'k', name: 'Keuken', type: 'room', lamps: ['1', '2'] }, { id: 't', name: 'Trap', type: 'room', lamps: ['3', '4'] }, { id: 'b', name: 'Tuin', type: 'room', lamps: ['5'], outside: true }, { id: 'z', name: 'Beneden', type: 'zone', lamps: ['1', '2', '3', '5'], downstairs: true }];
-    expect(downstairs(groups, null)).toEqual(['k']);
-    expect(downstairs(groups, ['t', 'b'])).toEqual(['t']);
-    expect(floor(groups, null, 'upstairs')).toEqual(['t']);
-    expect(floor(groups, ['k', 't'], 'upstairs')).toBeNull();
-    expect(floor(groups.slice(0, 3), null, 'upstairs')).toBeNull();
+  it('switches the attic and what is outside, once someone placed the rooms', async () => {
+    const { b, tap, engine } = await app(true, (h) => {
+      const lamp = (id: string, room: string) => ({ id, name: id, on: true, status: 'connected', room, archetype: 'sultan_bulb' });
+      h.lamps = [lamp('k1', 'Keuken'), lamp('w1', 'Werkplek'), lamp('t1', 'Terras'), lamp('s1', 'Slaapkamer')];
+      h.kinds = { Terras: 'terrace' };
+    });
+    const burning = () => b.lamps.filter((l) => l.on).map((l) => l.id), off = (lamp: string) => tap({ device: 'lights', lamp, on: false });
+    expect(await off('attic')).toBe(409);
+    engine.settings.update({ floors: { 'k-Keuken': 'downstairs', 'k-Werkplek': 'attic', 'k-Slaapkamer': 'upstairs' } });
+    expect(await off('attic')).toBe(200);
+    expect(burning()).toEqual(['k1', 't1', 's1']);
+    expect(await off('outside')).toBe(200);
+    expect(burning()).toEqual(['k1', 's1']);
+  }, 20_000);
+  it('knows the floors from the Hue app and an earlier choice, until someone places the rooms', () => {
+    const room = (id: string, name: string, lamps: string[], more: Partial<LampGroup> = {}): LampGroup => ({ id, name, type: 'room', lamps, ...more });
+    const rooms = [room('k', 'Keuken', ['1', '2']), room('t', 'Trap', ['3', '4']), room('b', 'Tuin', ['5'], { outside: true }), room('v', 'Zolderkamer', ['6'])], zone: LampGroup = { id: 'z', name: 'Beneden', type: 'zone', lamps: ['1', '2', '3', '5'], downstairs: true };
+    const where = (groups: LampGroup[], floors = {}, picked: string[] | null = null) => Object.fromEntries(placed(groups, { floors, downstairs: picked }).filter((g) => g.type === 'room').map((g) => [g.id, g.floor]));
+    expect(where([...rooms, zone])).toEqual({ k: 'downstairs', t: 'upstairs', b: 'outside', v: 'attic' });
+    expect(where([...rooms, zone], {}, ['t', 'b'])).toEqual({ k: 'upstairs', t: 'downstairs', b: 'outside', v: 'attic' });
+    // without a zone or a choice nobody knows, so nothing is made up
+    expect(where(rooms)).toEqual({ k: undefined, t: undefined, b: 'outside', v: 'attic' });
     // another zone with that name, for a few lamps only, changes nothing
-    expect(downstairs([{ id: 'y', name: 'Beneden sfeer', type: 'zone', lamps: ['3', '4'], downstairs: true }, ...groups], null)).toEqual(['k']);
-    expect(downstairs(groups.slice(0, 3), null)).toBeNull();
+    expect(where([{ id: 'y', name: 'Beneden sfeer', type: 'zone', lamps: ['3', '4'], downstairs: true }, ...rooms, zone]).k).toBe('downstairs');
+    // what someone placed wins, also from outside in the Hue app. A new room waits until someone places it
+    expect(where([...rooms, zone], { k: 'attic', b: 'downstairs' }, ['k'])).toEqual({ k: 'attic', t: undefined, b: 'downstairs', v: 'attic' });
+    const own = placed([...rooms, zone], { floors: { b: 'downstairs', k: 'outside' }, downstairs: null });
+    expect([lampsOn(own, 'downstairs'), lampsOn(own, 'outside')]).toEqual([['5'], ['1', '2']]);
+    // the lamp at the front door is in the hall, and in a zone outside
+    const door = placed([room('h', 'Hal', ['7', '8']), { id: 'o', name: 'Voordeur buiten', type: 'zone', lamps: ['8'], outside: true }], { floors: { h: 'downstairs' }, downstairs: null });
+    expect([lampsOn(door, 'downstairs'), lampsOn(door, 'outside')]).toEqual([['7'], ['8']]);
     expect(isOutside('Achtertuin')).toBe(true);
     expect(isOutside('Keuken', 'kitchen')).toBe(false);
   });

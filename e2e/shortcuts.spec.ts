@@ -183,6 +183,8 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(row.getByRole('switch', { name: 'Lampen beneden, 2 van 3 aan, boven 1 van 4 aan' })).toBeVisible();
       expect(await part()).toBe(43);
       await shot('meer-lampen');
+      // the floors stand right below each other, without gaps to scroll through
+      expect(await more.evaluate((e) => [...e.children].every((row, i, all) => !i || row.getBoundingClientRect().top - all[i - 1]!.lastElementChild!.getBoundingClientRect().bottom < 24))).toBe(true);
       expect(await more.locator('button').evaluateAll((all) => all.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.left >= 0 && r.right <= innerWidth; }))).toBe(true);
       await above.click();
       await expect(above).not.toBeChecked({ timeout: 500 });
