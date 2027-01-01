@@ -57,6 +57,6 @@ export function binText({ date, kinds }: BinDay, now: number): { title: string; 
   const several = kinds.length > 1;
   return {
     title: `Zet de ${several ? 'kliko’s' : 'kliko'} met ${list(kinds.map((k) => BINS[k]))} buiten.`,
-    text: `${date === localDate(now) ? 'Vandaag' : 'Morgen'} ${several ? 'worden ze' : 'wordt hij'} geleegd`
+    text: date === localDate(now) ? `Vandaag ${several ? 'worden ze' : 'wordt hij'} geleegd` : 'Morgen geleegd'
   };
 }

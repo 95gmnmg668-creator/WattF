@@ -229,7 +229,7 @@ export function Now({ state, seen, see, answer, boost, dishes, binsOut, binsIn, 
         {state.trips.notices.map((n) => <Leave key={n.id} notice={n} tap={() => leave(n.id)} />)}
         {finish && <CleanDishes finish={finish} who={state.settings.unloader} now={now} tap={(t) => { if (t.action === 'emptied') thank('dishes'); dishes(t); }} />}
         {back && !praised && <BinsIn {...backText(back, now)} kinds={back.kinds} done={() => { thank('back', back.date); binsIn(back.date); }} />}
-        {bin && <BinOut {...binText(bin, now)} kinds={bin.kinds} done={() => { thank('bin', bin.date); binsOut(bin.date); }} />}
+        {bin && <BinOut {...binText(bin, now)} last={bin.date === today} kinds={bin.kinds} done={() => { thank('bin', bin.date); binsOut(bin.date); }} />}
         {praised && <Credits key={praised.chore} praise={praised} points={state.points} now={now} tap={point} stay={stayThanked} end={thanked} />}
         {state.agenda.length > 0 && <ul aria-label="Agenda">{state.agenda.map((r) => <li key={r.start + r.text}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>{r.text}</li>)}</ul>}
         {taskRow && <TaskRow tasks={state.tasks} tick={task} more={() => { setAsking(false); setPanel('tasks'); }} />}
@@ -253,9 +253,10 @@ function DayCost({ state: { money, recap, demo }, open }: { state: State; open: 
   return recap ? <button type="button" className="day-cost" onClick={open}>{parts}<svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6" /></svg></button> : <div className="day-cost">{parts}</div>;
 }
 
-function BinOut({ kinds, title, text, done }: { kinds: BinKind[]; title: string; text: string; done: () => void }) {
+/** `last`: it is the morning of the collection already. */
+function BinOut({ kinds, title, text, last, done }: { kinds: BinKind[]; title: string; text: string; last: boolean; done: () => void }) {
   return (
-    <div className="finish bin" role="status">
+    <div className={last ? 'finish bin last' : 'finish bin'} role="status">
       <div className="klikos">{kinds.map((k) => <Bin key={k} kind={k} />)}</div>
       <p>{title}<span>{text}</span></p>
       <button type="button" onClick={done}>Staat buiten</button>
