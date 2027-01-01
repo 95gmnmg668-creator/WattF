@@ -5,9 +5,20 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createApp } from '../server/app.ts';
 import { startWattf } from '../server/setup.ts';
+import type { Picture, Point, View } from '../shared/map.ts';
 import { HOUR, localDate, startOfDay } from '../shared/time.ts';
 import { market, weather } from '../tests/helpers.ts';
 import { group } from './group.ts';
+
+/** An invented country: a lake, a wood, two towns, a motorway and a road of its own. */
+function picture({ width: w, height: h }: View): Picture {
+  const at = (...points: number[]) => points.map((p, i) => Math.round(p * (i % 2 ? h : w)));
+  return {
+    ground: { water: [[at(0.4, 1, 0.45, 0.88, 0.6, 0.86, 0.7, 1)]], wood: [[at(0.35, 0.4, 0.5, 0.35, 0.55, 0.5, 0.38, 0.55)]], town: [[at(0, 0.62, 0.14, 0.6, 0.15, 0.85, 0, 0.86)], [at(0.86, 0.35, 1, 0.33, 1, 0.55, 0.88, 0.57)]] },
+    ways: { motorway: [at(0, 0.3, 0.2, 0.28, 0.4, 0.15, 0.75, 0.15, 1, 0.3)], main: [at(0.05, 0.75, 0.3, 0.78, 0.5, 0.68, 0.75, 0.66, 0.95, 0.45)], road: [at(0.3, 0.78, 0.25, 0.24), at(0.5, 0.68, 0.55, 0.15), at(0.5, 0.68, 0.48, 1)] },
+    names: [{ text: 'Voorbeeldstad', x: Math.round(0.17 * w), y: Math.round(0.9 * h), road: false }, { text: 'Bosdorp', x: Math.round(0.55 * w), y: Math.round(0.8 * h), road: false }]
+  };
+}
 
 test.use({ deviceScaleFactor: 2, locale: 'nl-NL' });
 const WEEK = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
@@ -21,8 +32,10 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       market: async (from: number, to: number) => ({ slots: market(from, (to - from) / HOUR, () => 0.12), used: ['voorbeeld'], failed: [], checked: 0, differs: 0 }),
       weather: async () => weather(startOfDay(midnight, -1), 240, (i) => ({ temperature: 7, isDay: i % 24 > 8 && i % 24 < 17 }))
     };
+    const START = { lat: 52.02, lon: 5 }, END = { lat: 52.05, lon: 5.3 };
     const PLACES = ['Kerkstraat 1, Voorbeeldstad', 'Kerkstraat 1, Voorbeelddorp', 'Dorpsplein 2, Voorbeeldstad'];
-    const roads = { suggest: async (text: string) => PLACES.filter((p) => p.toLowerCase().startsWith(text.toLowerCase())), find: async (text: string) => (PLACES.includes(text) ? { name: text, lat: 52, lon: 5 } : null), drive: async (_a: unknown, _b: unknown, _key: string, at: number) => ({ at, seconds: minutes * 60, usual: 28 * 60 }) };
+    const roads = { suggest: async (text: string) => PLACES.filter((p) => p.toLowerCase().startsWith(text.toLowerCase())), find: async (text: string) => (PLACES.includes(text) ? { name: text, ...(text.startsWith('Kerk') ? START : END) } : null), drive: async (_a: unknown, _b: unknown, via: Point[], _key: string, at: number) => ({ at, seconds: minutes * 60, usual: (via.length ? 31 : 28) * 60 }),
+      road: async (_a: unknown, _b: unknown, via: Point[]) => ({ usual: (via.length ? 31 : 28) * 60, points: [START, ...(via.length ? via : [{ lat: 52.06, lon: 5.06 }, { lat: 52.08, lon: 5.12 }, { lat: 52.08, lon: 5.22 }]), END] }), picture: async (view: View) => picture(view) };
     const running = await startWattf({ dir: mkdtempSync(join(tmpdir(), 'wattf-')), sources, roads, clock: () => clock, only: { location: { lat: 52, lon: 5 }, solarKwp: 0, devices: [] } });
     const server = createApp(running, join(import.meta.dirname, '..', 'dist'));
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -52,6 +65,26 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(list).toHaveCount(0);
       expect(await monday.boundingBox()).toEqual(before);
       await form.getByLabel('Waar moet je zijn?').fill('Dorpsplein 2, Voorbeeldstad');
+      const map = form.getByRole('img', { name: 'Kaart met' });
+      await expect(map).toHaveAccessibleName('Kaart met de snelste weg, meestal 28 minuten');
+      if (who === 'Robin') {
+        const size = (await map.boundingBox())!, tap = (x: number, y: number) => map.click({ position: { x: x * size.width, y: y * size.height } });
+        await map.scrollIntoViewIfNeeded(); await shot('kaart-snelst');
+        const place = await map.boundingBox();
+        // beside a road takes the road, and a tap in the middle of nothing says so
+        await tap(0.5, 0.71);
+        await expect(map).toHaveAccessibleName('Kaart met jouw weg, meestal 31 minuten');
+        await expect(form.locator('.via')).toHaveCount(1);
+        // the next tap has to land where the finger was
+        expect((await map.boundingBox())!.y).toBe(place!.y);
+        await shot('kaart-eigen');
+        await tap(0.02, 0.02);
+        await expect(form.getByText('Hier loopt geen weg')).toBeVisible();
+        await tap(0.5, 0.68);
+        await expect(map).toHaveAccessibleName('Kaart met de snelste weg, meestal 28 minuten');
+        await tap(0.5, 0.71);
+        await expect(map).toHaveAccessibleName('Kaart met jouw weg, meestal 31 minuten');
+      }
       for (const d of WEEK) await form.getByRole('button', { name: d }).click();
       for (const d of WEEK) await expect(form.getByRole('button', { name: d })).toHaveAttribute('aria-pressed', 'true');
       // the first time counts for every day, until a day gets its own
@@ -88,7 +121,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await shot('wie');
       await form.getByRole('button', { name: 'Annuleer' }).click();
       const row = page.locator('.row', { hasText: 'Robin' });
-      await expect(row).toContainText(/Er zijn: .*08:30.*om 09:15.*\. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, meestal 28 min./);
+      await expect(row).toContainText(/Er zijn: .*08:30.*om 09:15.*\. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, langs je eigen weg, meestal 31 min./);
       await row.scrollIntoViewIfNeeded();
       await shot('ingevuld');
 

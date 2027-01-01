@@ -84,6 +84,8 @@ export const lookForUpdate = async () => null;
 export const approve = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const linkCalendar = async (): Promise<string | null> => null;
 export const saveBins = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
+export const suggestPlaces = async (): Promise<string[]> => [];
+export const findRoad = async (): Promise<string> => 'Kan niet in het voorbeeld.';
 export const saveTrip = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 export const confirmStop = async (): Promise<string | null> => 'Kan niet in het voorbeeld.';
 

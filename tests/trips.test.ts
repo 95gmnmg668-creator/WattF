@@ -3,21 +3,24 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PbfWriter } from 'pbf';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../server/app.ts';
 import { startWattf } from '../server/setup.ts';
-import { fetchDrive, findSpot, suggestSpots } from '../server/sources/traffic.ts';
+import { fetchPicture, tilesFor } from '../server/sources/map.ts';
+import { fetchDrive, fetchRoad, findSpot, suggestSpots } from '../server/sources/traffic.ts';
 import { TripBox, type Roads } from '../server/trips.ts';
+import { draw, fit, inOrder, nearest, shows, thin, toPixel, toPoint, type Point } from '../shared/map.ts';
 import { HOUR } from '../shared/time.ts';
 import { arrivalOn, crowdOf, timesText, tripNotice, tripText, type Trip } from '../shared/trips.ts';
 import { market, weather } from './helpers.ts';
 
 const MIN = 60_000, folder = () => mkdtempSync(join(tmpdir(), 'wattf-trips-')), at = (time: string, day = '2030-01-16') => Date.parse(`${day}T${time}:00+01:00`);
 // invented people and places. 16 January 2030 is a Wednesday
-const spot = (name: string) => ({ name, lat: 52, lon: 5 }), TRIP: Trip = { id: 1, name: 'Robin', from: spot('A'), to: spot('B'), times: { 1: 510, 3: 510 }, usual: 28 * 60 };
+const spot = (name: string) => ({ name, lat: 52, lon: 5 }), TRIP: Trip = { id: 1, name: 'Robin', from: spot('A'), to: spot('B'), via: [], times: { 1: 510, 3: 510 }, usual: 28 * 60 };
 const drive = (minutes: number, now: number, usual = 28) => ({ at: now, seconds: minutes * 60, usual: usual * 60 });
 const say = (minutes: number | null, time: string) => { const now = at(time), n = tripNotice(TRIP, minutes == null ? null : drive(minutes, now), now); return n && Object.values(tripText(n)).join(' '); };
-const KEY = 'verzonnen-sleutel', WISH = { id: null, name: 'Robin', from: 'Kerkstraat 1', to: 'Dorpsplein 2', times: { 3: 510, 1: 510 } };
+const KEY = 'verzonnen-sleutel', WISH = { id: null, name: 'Robin', from: 'Kerkstraat 1', to: 'Dorpsplein 2', via: [] as Point[], times: { 3: 510, 1: 510 } };
 
 describe('the message', () => {
   it('tells an hour ahead when to leave, and how busy it is', () => {
@@ -56,13 +59,15 @@ describe('the message', () => {
 
 /** Roads that answer from a list: minutes now, and what they mostly take. */
 function roads(now: [number, number] = [28, 28], later: [number, number] = now) {
-  const asked: { now: number; leave?: number }[] = [], fake = { now, later, down: false };
+  const asked: { now: number; leave?: number; via: Point[] }[] = [], drawn: Point[][] = [], fake = { now, later, down: false };
   const all: Roads = {
     suggest: async (text) => { if (fake.down) throw new Error('stil'); return [`${text} 1, Voorbeeldstad`]; },
-    find: async (text) => (text.includes('nergens') ? null : spot(`${text}, Voorbeeldstad`)),
-    drive: async (_from, _to, _key, t, leave) => { if (fake.down) throw new Error('stil'); asked.push({ now: t, leave }); const [s, u] = leave ? fake.later : fake.now; return drive(s, t, u); }
+    find: async (text) => (text.includes('nergens') ? null : { ...spot(`${text}, Voorbeeldstad`), lon: text.startsWith('Dorp') ? 5.3 : 5 }),
+    drive: async (_from, _to, via, _key, t, leave) => { if (fake.down) throw new Error('stil'); asked.push({ now: t, leave, via }); const [s, u] = leave ? fake.later : fake.now; return drive(s, t, u); },
+    road: async (_from, _to, via) => { drawn.push(via); return { usual: via.length ? 1860 : 1680, points: [{ lat: 52, lon: 5 }, ...via, { lat: 52.1, lon: 5.3 }] }; },
+    picture: async () => { if (fake.down) throw new Error('stil'); return { ground: { wood: [], town: [], water: [] }, ways: { motorway: [], main: [], road: [] }, names: [] }; }
   };
-  return { all, asked, fake };
+  return { all, asked, drawn, fake };
 }
 
 describe('the box', () => {
@@ -72,7 +77,7 @@ describe('the box', () => {
     expect([await box.link(KEY, night), await box.save(WISH, night)]).toEqual([null, null]);
     expect(await box.save({ ...WISH, to: 'nergens' }, night)).toContain('"nergens"');
     const { list, key } = new TripBox(dir, all).status(night);
-    expect([key, list]).toEqual([true, [{ id: 1, name: 'Robin', from: 'Kerkstraat 1, Voorbeeldstad', to: 'Dorpsplein 2, Voorbeeldstad', times: { 1: 510, 3: 510 }, usual: 1680 }]]);
+    expect([key, list]).toEqual([true, [{ id: 1, name: 'Robin', from: 'Kerkstraat 1, Voorbeeldstad', to: 'Dorpsplein 2, Voorbeeldstad', via: [], times: { 1: 510, 3: 510 }, usual: 1680 }]]);
     expect(statSync(join(dir, 'vertrek.json')).mode & 0o777).toBe(0o600);
     box.forget();
     expect(readFileSync(join(dir, 'vertrek.json'), 'utf8')).not.toMatch(/Kerkstraat|sleutel/);
@@ -115,6 +120,79 @@ describe('the box', () => {
   });
 });
 
+describe('a road of your own', () => {
+  const A = { lat: 52, lon: 5 }, B = { lat: 52.1, lon: 5.3 }, VIA = [{ lat: 52.08, lon: 5.2 }, { lat: 52.02, lon: 5.1 }], ASK = { from: 'Kerkstraat 1', to: 'Dorpsplein 2', width: 700, height: 380 };
+  it('fits on the map, and a tap gives back the same place', () => {
+    const view = fit([A, B], 700, 380), [x, y] = toPixel(A, view), back = toPoint([x, y], view);
+    expect([shows(view, [A, B]), shows(view, [{ lat: 53, lon: 5 }]), x < toPixel(B, view)[0], y > toPixel(B, view)[1]]).toEqual([true, false, true, true]);
+    expect([back.lat, back.lon]).toEqual([expect.closeTo(52, 9), expect.closeTo(5, 9)]);
+    // one and the same place still is a map
+    expect(Number.isFinite(toPixel(A, fit([A, A], 700, 380))[0])).toBe(true);
+  });
+  it('takes the nearest spot on a road, and nothing far from all roads', () => {
+    const roads = [[0, 0, 100, 0], [0, 50, 100, 50]];
+    expect([nearest(roads, [40, 8], 20), nearest(roads, [140, 42], 50), nearest(roads, [40, 25], 20)]).toEqual([[40, 0], [100, 50], null]);
+    expect([draw([0, 0, 5, 1], true), thin([0, 0, 0.2, 0, 3, 0, 3.1, 0])]).toEqual(['M0 0L5 1Z', [0, 0, 3, 0, 3.1, 0]]);
+  });
+  it('passes the points in the order of the road, however they were tapped', () => {
+    expect(inOrder(A, B, VIA)).toEqual([VIA[1], VIA[0]]);
+    expect([inOrder(B, A, VIA), inOrder(A, B, [])]).toEqual([VIA, []]);
+  });
+  it('counts with that road when saving and every morning', async () => {
+    const dir = folder(), { all, asked } = roads(), box = new TripBox(dir, all), order = [VIA[1], VIA[0]];
+    await box.link(KEY, 0); expect(await box.save({ ...WISH, via: VIA }, at('02:00'))).toBeNull();
+    await box.tick(at('07:30'));
+    expect(asked.map((a) => a.via)).toEqual([[], order, order, order]);
+    expect(new TripBox(dir, all).status(at('02:00')).list[0]!.via).toEqual(order);
+    await box.save({ ...WISH, id: 1 }, at('02:00'));
+    expect(box.status(at('02:00')).list[0]!.via).toEqual([]);
+  });
+  it('shows the fastest and the own road on a map that stays still, and asks for the fastest only once', async () => {
+    const { all, drawn, fake } = roads(), box = new TripBox(null, all);
+    expect(await box.road({ ...ASK, via: [] }, 0)).toContain('sleutel');
+    await box.link(KEY, 0);
+    const first = await box.road({ ...ASK, via: [] }, 0), second = await box.road({ ...ASK, via: VIA }, MIN);
+    if (typeof first === 'string' || typeof second === 'string') throw new Error('geen kaart');
+    expect([first.fast.seconds, first.own, second.own?.seconds, second.own?.line.length]).toEqual([1680, null, 1860, 8]);
+    expect(second.view).toEqual(first.view);
+    expect(drawn).toEqual([[], [VIA[1], VIA[0]]]);
+    // a point outside makes the map bigger
+    const wide = await box.road({ ...ASK, via: [{ lat: 52.5, lon: 5 }] }, MIN);
+    expect(typeof wide !== 'string' && wide.view.scale < first.view.scale).toBe(true);
+    // without the map of the Kadaster the road itself is still there
+    fake.down = true;
+    expect(await box.road({ ...ASK, via: [] }, MIN)).toMatchObject({ picture: null, fast: { seconds: 1680 } });
+  });
+  it('draws the tiles of the Kadaster, and goes on where there are none', async () => {
+    const view = fit([A, B], 700, 380), { z, list } = tilesFor(view), [tx, ty] = list[Math.floor(list.length / 2)]!, seen: string[] = [];
+    // one invented tile: a motorway and a town name in the middle, and a footpath that is left out
+    const zig = (n: number) => (n << 1) ^ (n >> 31), layer = (name: string, type: number, features: [string, number[]][], more: Record<string, string> = {}) => (_: unknown, pbf: PbfWriter) => {
+      const values = [...new Set([...features.map(([what]) => what), ...Object.values(more)])];
+      pbf.writeVarintField(15, 2); pbf.writeStringField(1, name);
+      for (const [what, geometry] of features) pbf.writeMessage(2, (__, f) => { f.writePackedVarint(2, [0, values.indexOf(what), ...Object.values(more).flatMap((v, i) => [i + 1, values.indexOf(v)])]); f.writeVarintField(3, type); f.writePackedVarint(4, geometry); }, null);
+      for (const key of ['vistext', ...Object.keys(more)]) pbf.writeStringField(3, key);
+      for (const value of values) pbf.writeMessage(4, (__, v) => v.writeStringField(1, value), null);
+      pbf.writeVarintField(5, 4096);
+    };
+    const line = [9, zig(0), zig(4000), 10, zig(4096), zig(0)], tile = new PbfWriter();
+    tile.writeMessage(3, layer('wegdeellijn', 2, [['autosnelweg op brug', line], ['voetpad', line]]), null);
+    tile.writeMessage(3, layer('annotaties', 1, [['plaatsnamen', [9, zig(3000), zig(4000)]]], { label: 'Voorbeeldstad' }), null);
+    const data = Buffer.from(tile.finish());
+    const server = http.createServer((req, res) => { seen.push(req.url!); const here = req.url!.includes(`/${z}/${ty}/${tx}?`); res.writeHead(here ? 200 : 204).end(here ? data : undefined); });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, size = view.scale / 2 ** z, left = tx * size - view.x * view.scale, top = ty * size - view.y * view.scale;
+    try {
+      const { ways, names } = await fetchPicture(view, base), down = top + (4000 / 4096) * size;
+      expect(list.length).toBeLessThanOrEqual(20);
+      expect([ways.motorway, ways.road, ways.main]).toEqual([[[left, down, left + size, down].map((n) => expect.closeTo(n, 0))], [], []]);
+      expect(names).toEqual([{ text: 'Voorbeeldstad', x: expect.closeTo(left + (3000 / 4096) * size, 0), y: expect.closeTo(down, 0), road: false }]);
+      // the same map again asks for nothing
+      await fetchPicture(view, base);
+      expect(seen.length).toBe(list.length);
+    } finally { server.close(); server.closeAllConnections(); }
+  });
+});
+
 describe('the services', () => {
   it('sends TomTom a rough place and never shows the key in an error', async () => {
     const seen: string[] = []; let status = 200;
@@ -122,14 +200,17 @@ describe('the services', () => {
       seen.push(req.url!);
       res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(req.url!.startsWith('/bzk')
         ? { response: { docs: [{ type: 'weg', weergavenaam: 'Kerkstraat, Voorbeeldstad', centroide_ll: 'POINT(5.1 52.1)', straatnaam: 'Kerkstraat', woonplaatsnaam: 'Voorbeeldstad' }, { type: 'adres', weergavenaam: 'Kerkstraat 1, Voorbeeldstad', centroide_ll: 'POINT(5.123456 52.654321)', straatnaam: 'Kerkstraat', huis_nlt: '1', woonplaatsnaam: 'Voorbeeldstad' }] } }
-        : { routes: [{ summary: { travelTimeInSeconds: 2400, historicTrafficTravelTimeInSeconds: 1680 } }] }));
+        : { routes: [{ summary: { travelTimeInSeconds: 2400, historicTrafficTravelTimeInSeconds: 1680 }, legs: [{ points: [{ latitude: 52.1, longitude: 5.2 }] }] }] }));
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`, home = (await findSpot('Kerkstraat 1', base))!;
     expect([home, (await findSpot('Kerkstraat', base))!.name]).toEqual([{ name: 'Kerkstraat 1, Voorbeeldstad', lat: 52.654, lon: 5.123 }, 'Kerkstraat, Voorbeeldstad']);
-    expect(await fetchDrive(home, spot('B'), KEY, 5, at('07:50'), base)).toEqual({ at: 5, seconds: 2400, usual: 1680 });
-    expect(seen.at(-1)).toMatch(/^\/routing\/1\/calculateRoute\/52\.654,5\.123:52,5\/json\?key=verzonnen-sleutel&.*departAt=2030-01-16T06%3A50%3A00Z/);
-    for (status of [403, 429, 400, 500]) await expect(fetchDrive(home, home, KEY, 0, undefined, base)).rejects.toThrow(/^(?!.*sleutel-|.*verzonnen).+$/);
+    expect(await fetchDrive(home, spot('B'), [], KEY, 5, at('07:50'), base)).toEqual({ at: 5, seconds: 2400, usual: 1680 });
+    expect(seen.at(-1)).toMatch(/^\/routing\/1\/calculateRoute\/52\.654,5\.123:52,5\/json\?.*&key=verzonnen-sleutel&.*departAt=2030-01-16T06%3A50%3A00Z/);
+    const points = await fetchRoad(home, spot('B'), [{ lat: 52.7, lon: 5.2 }], KEY, base);
+    expect(points).toEqual({ usual: 1680, points: [{ lat: 52.1, lon: 5.2 }] });
+    expect(seen.at(-1)).toMatch(/^\/routing\/1\/calculateRoute\/52\.654,5\.123:circle\(52\.7,5\.2,60\):52,5\/json\?/);
+    for (status of [403, 429, 400, 500]) await expect(fetchDrive(home, home, [], KEY, 0, undefined, base)).rejects.toThrow(/^(?!.*sleutel-|.*verzonnen).+$/);
     server.close(); server.closeAllConnections();
   });
 });
@@ -187,7 +268,10 @@ describe('over the home network', () => {
       const places = async (body: unknown, headers = {}) => { const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/places`, { method: 'POST', headers, body: JSON.stringify(body) }); return [res.status, res.ok && await res.json()]; };
       // without a key nobody can add anything, so nothing leaves the house
       expect([await places({ text: 'kerk' }), await places({ text: 'ke' }), await places({ text: 'kerk' }, { origin: 'https://elders.example' })]).toEqual([[200, { names: [] }], [400, false], [403, false]]);
+      const road = async (body: unknown, headers = {}) => (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/road`, { method: 'POST', headers, body: JSON.stringify(body) })).status, way = { from: 'Kerk', to: 'Dorp', via: [], width: 700, height: 380 };
+      expect([await road(way), await road(way, { origin: 'https://elders.example' }), await road({ ...way, via: Array(4).fill({ lat: 52, lon: 5 }) })]).toEqual([400, 403, 400]);
       const linked = await put({ key: KEY });
+      expect(await road(way)).toBe(200);
       expect(await places({ text: 'kerk' })).toEqual([200, { names: ['kerk 1, Voorbeeldstad'] }]);
       expect([linked.status, linked.text.includes(KEY)]).toEqual([200, false]);
       for (const times of [{ 1: 60 }, { 8: 510 }, {}]) expect((await put({ save: { ...WISH, times } })).status).toBe(400);

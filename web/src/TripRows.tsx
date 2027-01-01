@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DAYS, hhmm, timesText } from '../../shared/trips.ts';
 import type { Trips } from '../../shared/types.ts';
 import { ring, sound } from './bell.ts';
+import { RouteMap } from './RouteMap.tsx';
 import { Check, Row } from './Settings.tsx';
 import { saveTrip, suggestPlaces } from './source.ts';
 import { Toggle } from './Toggle.tsx';
@@ -35,7 +36,7 @@ export function TripRows({ trips: { key, list }, family, demo, refresh }: { trip
       )}
       {open === 'new' && <TripForm trip={null} family={family} wrong={wrong} busy={busy} send={send} close={() => start(null)} />}
       {list.map((t) => (open === t.id ? <TripForm key={t.id} trip={t} family={family} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
-        : <Row key={t.id} also="op tijd vertrekken" name={t.name} note={`Er zijn: ${timesText(t.times)}. Van ${t.from} naar ${t.to}, meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
+        : <Row key={t.id} also="op tijd vertrekken" name={t.name} note={`Er zijn: ${timesText(t.times)}. Van ${t.from} naar ${t.to}, ${t.via.length ? 'langs je eigen weg, ' : ''}meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
       {(demo || list.length > 0) && (
         <Row name="Geluid bij vertrek" note="Alleen op dit scherm, één keer als iemand weg moet. Tik na het openen van WattF een keer op het scherm, anders houdt de browser het geluid tegen.">
           <div className="link"><button type="button" onClick={ring}>Luister</button><Toggle name="Geluid bij vertrek" on={loud} wish={null} tap={(on) => { sound.set(on); setLoud(on); }} /></div>
@@ -52,6 +53,8 @@ function TripForm({ trip, family, wrong, busy, send, close }: { trip: Known | nu
   // a trip may have a name that is not in the family, and keeps it
   const known = family.find((n) => trip && same(n, trip.name)), people = trip && !known ? [...family, trip.name] : family;
   const [name, setName] = useState(known ?? trip?.name ?? (family.length === 1 ? family[0]! : '')), [from, setFrom] = useState(trip?.from ?? ''), [to, setTo] = useState(trip?.to ?? ''), [sure, setSure] = useState(false);
+  // the addresses that WattF knows, and the points on the map that go with them
+  const [start, setStart] = useState<string | null>(null), [end, setEnd] = useState<string | null>(null), [via, setVia] = useState(trip?.via ?? []);
   const [times, setTimes] = useState<Record<string, string>>(Object.fromEntries(Object.entries(trip?.times ?? {}).map(([d, at]) => [d, hhmm(at)])));
   // the first time that someone fills in counts for every day, until another day gets its own
   const [leader, setLeader] = useState<number | null>(null), [apart, setApart] = useState(trip != null);
@@ -61,15 +64,16 @@ function TripForm({ trip, family, wrong, busy, send, close }: { trip: Known | nu
     if (!apart && (leader == null || leader === d)) { setLeader(d); setTimes(Object.fromEntries(chosen.map((x) => [x, at]))); } else { setApart(true); setTimes({ ...times, [d]: at }); }
   };
   return (
-    <form className="trip" aria-label="Vertrek" onSubmit={(e) => { e.preventDefault(); void send({ save: { id: trip?.id ?? null, name: name.trim(), from: from.trim(), to: to.trim(), times: Object.fromEntries(chosen.map((d) => { const [h, m] = times[d]!.split(':').map(Number); return [d, h! * 60 + m!]; })) } }); }}>
+    <form className="trip" aria-label="Vertrek" onSubmit={(e) => { e.preventDefault(); void send({ save: { id: trip?.id ?? null, name: name.trim(), from: from.trim(), to: to.trim(), via, times: Object.fromEntries(chosen.map((d) => { const [h, m] = times[d]!.split(':').map(Number); return [d, h! * 60 + m!]; })) } }); }}>
       {family.length ? (
         <fieldset>
           <legend>Wie?</legend>
           <div className="who">{people.map((n) => <button key={n} type="button" aria-pressed={n === name} onClick={() => setName(n)}>{n}</button>)}</div>
         </fieldset>
       ) : <label className="field small ask">Wie?<input type="text" maxLength={14} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>}
-      <Address label="Waar vertrek je?" value={from} set={setFrom} />
-      <Address label="Waar moet je zijn?" value={to} set={setTo} />
+      <Address label="Waar vertrek je?" value={from} set={(text) => { setFrom(text); setVia([]); }} settle={setStart} />
+      <Address label="Waar moet je zijn?" value={to} set={(text) => { setTo(text); setVia([]); }} settle={setEnd} />
+      {start && end && start !== end && <RouteMap key={`${start} ${end}`} from={start} to={end} via={via} setVia={setVia} />}
       <fieldset>
         <legend>Op welke dagen?</legend>
         <div className="week">{DAYS.map((d, i) => <button key={d} type="button" aria-label={LONG[i]} aria-pressed={i + 1 in times} onClick={() => pick(i + 1)}>{d}</button>)}</div>
@@ -92,7 +96,7 @@ function TripForm({ trip, family, wrong, busy, send, close }: { trip: Known | nu
 }
 
 /** An address to pick from a list while typing. What is typed in full without picking is looked up when saving. */
-function Address({ label, value, set }: { label: string; value: string; set: (value: string) => void }) {
+function Address({ label, value, set, settle }: { label: string; value: string; set: (value: string) => void; /** The address as soon as WattF knows it, null while typing. */ settle: (known: string | null) => void }) {
   const [picked, setPicked] = useState(value), [hits, setHits] = useState<string[]>([]), [here, setHere] = useState(false);
   const text = value.trim(), done = !!text && (value === picked || hits.includes(text)), names = here && !done && text.length > 2 ? hits : [];
   useEffect(() => {
@@ -103,6 +107,7 @@ function Address({ label, value, set }: { label: string; value: string; set: (va
     }, 300);
     return () => { clearTimeout(wait); stop.abort(); };
   }, [text, done]);
+  useEffect(() => settle(done ? text : null), [settle, done, text]);
   return (
     <div className="address" onFocus={() => setHere(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHere(false); }}>
       <label className="field ask">{label}<input type="text" maxLength={120} autoComplete="off" spellCheck={false} placeholder="Begin met de straat" value={value} onChange={(e) => { set(e.target.value); if (e.target.value.trim().length < 3) setHits([]); }} />
