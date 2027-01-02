@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { fit, inOrder, MOST_VIA, shows, thin, toPixel, type Picture, type Point, type RoadMap, type View } from '../shared/map.ts';
 import { localDate } from '../shared/time.ts';
-import { AFTER, AHEAD, arrivalOn, tripNotice, type Drive, type Spot, type Trip } from '../shared/trips.ts';
+import { AFTER, AHEAD, arrivalOn, nextTime, tripNotice, weekday, type Drive, type Spot, type Trip } from '../shared/trips.ts';
 import type { SourceStatus, Trips } from '../shared/types.ts';
 import { complain } from './complain.ts';
 import { fetchPicture } from './sources/map.ts';
@@ -23,6 +23,9 @@ const TRY: [Spot, Spot] = [{ name: 'Utrecht', lat: 52.09, lon: 5.12 }, { name: '
 
 const spot = z.object({ name: z.string(), lat: z.number(), lon: z.number() });
 const via = z.array(z.object({ lat: z.number().min(-85).max(85), lon: z.number().min(-180).max(180) })).max(MOST_VIA);
+const date = z.string().regex(/^\d{4}-\d\d-\d\d$/);
+/** Minutes after midnight. */
+const arrive = z.number().int().min(180).max(1439);
 const day = z.string().regex(/^[1-7]$/);
 /** The first version held one time for all days. */
 const perDay = (t: unknown) => {
@@ -33,7 +36,7 @@ const perDay = (t: unknown) => {
 };
 const file = z.object({
   key: z.string().nullable(), last: z.number().int(),
-  list: z.array(z.preprocess(perDay, z.object({ id: z.number().int(), name: z.string(), from: spot, to: spot, via: via.default([]), times: z.record(day, z.number().int()), usual: z.number().positive() }))),
+  list: z.array(z.preprocess(perDay, z.object({ id: z.number().int(), name: z.string(), from: spot, to: spot, via: via.default([]), times: z.record(day, z.number().int()), usual: z.number().positive(), once: z.object({ day: date, at: z.number().int() }).nullable().default(null) }))),
   /** The day on which someone said that they were going, or not going, by trip. */
   gone: z.record(z.string(), z.string())
 });
@@ -42,8 +45,10 @@ const typed = z.string().trim().min(2).max(120);
 /** What someone fills in. `from` and `to` as they typed it. */
 export const tripBody = z.object({
   id: z.number().int().nullable(), name: z.string().trim().min(1).max(14), from: typed, to: typed, via: via.default([]),
-  times: z.record(day, z.number().int().min(180).max(1439)).refine((t) => Object.keys(t).length > 0)
+  times: z.record(day, arrive).refine((t) => Object.keys(t).length > 0)
 }).strict();
+/** Another time for the next time only. `at` null brings back the usual one. */
+export const onceBody = z.object({ id: z.number().int(), day: date, at: arrive.nullable() }).strict();
 /** What a map has to show, and how big. */
 export const roadBody = z.object({ from: typed, to: typed, via, width: z.number().int().min(240).max(1200), height: z.number().int().min(200).max(600) }).strict();
 
@@ -94,7 +99,7 @@ export class TripBox {
     if (!old && list.length >= MOST) return `Er passen hooguit ${MOST} vertrektijden in.`;
     return this.attempt(async () => {
       const [a, b] = await Promise.all([this.place(from), this.place(to)]), way = inOrder(a, b, via);
-      const drive = await this.roads.drive(a, b, way, key, now), made = { ...rest, from: a, to: b, via: way, usual: drive.usual };
+      const drive = await this.roads.drive(a, b, way, key, now), made = { ...rest, from: a, to: b, via: way, once: null, usual: drive.usual };
       // someone else may have changed the list while the road was looked up
       const { list: current, last, gone } = this.state, next = id ?? last + 1;
       this.drives.set(next, drive);
@@ -126,6 +131,19 @@ export class TripBox {
   /** Someone is going, or stays at home today. */
   leave(id: number, now: number) { if (this.state.list.some((t) => t.id === id)) this.keep({ ...this.state, gone: { ...this.state.gone, [id]: localDate(now) } }); }
 
+  /** Another time for the next time that someone goes. A string says why nothing changed. */
+  once({ id, day, at }: z.infer<typeof onceBody>, now: number): string | null {
+    const trip = this.state.list.find((t) => t.id === id);
+    if (!trip) return 'Dit vertrek bestaat niet meer.';
+    // the screen may still show a day that has passed
+    if (nextTime(trip, now, this.state.gone[id])?.day !== day) return 'Deze dag is voorbij. Kies opnieuw.';
+    const once = at == null || at === trip.times[weekday(day)] ? null : { day, at };
+    if (once && arrivalOn({ ...trip, once }, Date.parse(`${day}T12:00:00Z`))! <= now) return 'Deze tijd is al voorbij.';
+    this.tried.delete(id);
+    this.keep({ ...this.state, list: this.state.list.map((t) => (t.id === id ? { ...t, once } : t)) });
+    return null;
+  }
+
   /** Asks for the traffic, only for who has to leave soon. */
   async tick(now: number): Promise<void> {
     const { key } = this.state;
@@ -149,7 +167,7 @@ export class TripBox {
 
   status(now: number): Trips {
     const notices = this.waiting(now).flatMap((t) => tripNotice(t, this.drives.get(t.id) ?? null, now) ?? []).sort((a, b) => a.leave - b.leave);
-    return { key: !!this.state.key, list: this.state.list.map((t) => ({ ...t, from: t.from.name, to: t.to.name })), notices };
+    return { key: !!this.state.key, list: this.state.list.map(({ once, ...t }) => ({ ...t, from: t.from.name, to: t.to.name, next: nextTime({ ...t, once }, now, this.state.gone[t.id]) })), notices };
   }
 
   /** null as long as nobody uses it. */

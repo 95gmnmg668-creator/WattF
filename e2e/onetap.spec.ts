@@ -8,7 +8,7 @@ import { startMeter } from '../server/meter.ts';
 import { startFakeHome } from '../server/sim/devices.ts';
 import { houseAt } from '../server/sim/house.ts';
 import { fileTokens } from '../server/tokens.ts';
-import { HOUR, startOfDay } from '../shared/time.ts';
+import { HOUR, localHour, startOfDay } from '../shared/time.ts';
 import { startBridge } from '../tests/bridge.ts';
 import { daikinToken, startDaikin } from '../tests/daikin.ts';
 import { market, weather } from '../tests/helpers.ts';
@@ -53,7 +53,7 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
     test.setTimeout(90_000);
     const { machine, engine, url, close } = await atHome({ price: (h) => (h >= 3 && h < 9 ? 0.02 : 0.3) });
     try {
-      const tip = engine.state().plan.tips.find((t) => t.id === 'dishwasher')!, night = /^(23|0\d)$/.test(new Date(tip.at).toLocaleTimeString('nl-NL', { hour: '2-digit', timeZone: 'Europe/Amsterdam' })) && new Date(tip.at).getUTCHours() !== 6;
+      const tip = engine.state().plan.tips.find((t) => t.id === 'dishwasher')!, night = localHour(tip.at) >= 23 || localHour(tip.at) < 7;
       if (night) machine.program = 'Dishcare.Dishwasher.Program.Eco50';
       machine.allowed = false;
       await page.setViewportSize({ width, height });
