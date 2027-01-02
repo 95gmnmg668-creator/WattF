@@ -46,6 +46,7 @@ Wat daarvan met echte apparaten is geprobeerd, staat bij [Welke apparaten werken
 - [Kliko](docs/kliko.md): welke er buiten moet, vanaf de avond ervoor.
 - [Punten](docs/punten.md): voor wie de kliko buiten zet of de vaatwasser uitruimt.
 - Aftellen met oud en nieuw.
+- Versiering in de tekening met Sinterklaas, Kerst en Pasen.
 
 **[De sterrenhemel](docs/sterrenhemel.md)**
 
