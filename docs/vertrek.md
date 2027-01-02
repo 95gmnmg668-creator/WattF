@@ -28,6 +28,8 @@ De kleur gaat over de drukte, niet over te laat zijn. WattF vergelijkt met wat d
 4. Staan beide adressen er, dan zie je op de kaart de weg waar WattF mee rekent. Rijd je anders, tik dan op een weg waar je langs komt. Klopt het nog niet, tik dan nog een punt aan, tot drie. Een tik op een punt haalt het weg, en **Toch de snelste** haalt alles weg. De snelste weg blijft als stippellijn staan.
 5. Kijk of de reistijd klopt en tik op **Bewaar**.
 
+Begin je een keer eerder, tik dan bij je vertrek op **Eén keer anders**. Kies een uur of een half uur eerder, of vul zelf een tijd in. Dat geldt alleen voor de eerstvolgende keer dat je weg moet. Daarna komt de gewone tijd vanzelf terug. Wijzig je het vertrek zelf, dan vervalt de eenmalige tijd.
+
 Parkeren en lopen telt WattF niet mee, dus kies daarvoor een iets vroegere tijd.
 
 ## Geluid

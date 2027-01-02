@@ -71,7 +71,7 @@ export async function saveBins(list: string | null): Promise<string | null> {
 }
 
 /** Keeps or removes a time to leave, or the key for the traffic. null when it worked, otherwise what went wrong. */
-export async function saveTrip(wish: { key: string | null } | { remove: number } | { save: { id: number | null; name: string; from: string; to: string; via: Point[]; times: Record<string, number> } }): Promise<string | null> {
+export async function saveTrip(wish: { key: string | null } | { remove: number } | { once: { id: number; day: string; at: number | null } } | { save: { id: number | null; name: string; from: string; to: string; via: Point[]; times: Record<string, number> } }): Promise<string | null> {
   const res = await fetch('/api/trips', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(wish), signal: AbortSignal.timeout(30_000) }).catch(() => null);
   return !res ? 'WattF antwoordt niet.' : res.ok ? null : reason(res);
 }

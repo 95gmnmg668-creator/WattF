@@ -15,7 +15,7 @@ import { weekOf } from './logbook-report.ts';
 import { settingsPatch } from './settings.ts';
 import { LONGEST } from './own.ts';
 import type { Running } from './setup.ts';
-import { roadBody, tripBody } from './trips.ts';
+import { onceBody, roadBody, tripBody } from './trips.ts';
 import { EXAMPLES } from './sim/house.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webmanifest': 'application/manifest+json' };
@@ -45,7 +45,7 @@ const tvBody = z.object({ device: z.string().max(100) }).strict();
 const boostBody = z.union([z.object({ at: z.number() }).strict(), z.object({ now: z.literal(true) }).strict(), z.object({ stop: z.string().max(100) }).strict(), z.object({ id: z.string().max(100), yes: z.boolean() }).strict()]);
 const calendarBody = z.object({ link: z.boolean() }).strict();
 const binBody = z.union([z.object({ out: z.iso.date() }).strict(), z.object({ in: z.iso.date() }).strict(), z.object({ list: z.string().max(18_000).nullable() }).strict()]);
-const tripsBody = z.union([z.object({ key: z.string().trim().regex(/^[\w-]{8,100}$/).nullable() }).strict(), z.object({ save: tripBody }).strict(), z.object({ remove: z.number().int() }).strict(), z.object({ leave: z.number().int() }).strict()]);
+const tripsBody = z.union([z.object({ key: z.string().trim().regex(/^[\w-]{8,100}$/).nullable() }).strict(), z.object({ save: tripBody }).strict(), z.object({ once: onceBody }).strict(), z.object({ remove: z.number().int() }).strict(), z.object({ leave: z.number().int() }).strict()]);
 /** The beginning of an address. */
 const placeBody = z.object({ text: z.string().trim().min(3).max(120) }).strict();
 const pointBody = z.union([z.object({ name: z.string().max(14), chore: z.enum(CHORES), day: z.iso.date().optional() }).strict(), z.object({ remove: z.number().int() }).strict()]);
@@ -316,7 +316,7 @@ export function createApp({ engine, access, version: watch, station }: Pick<Runn
           else if ('remove' in data) engine.trips.remove(data.remove);
           else if ('key' in data && data.key == null) engine.trips.forget();
           else {
-            const problem = 'save' in data ? await engine.trips.save(data.save, now) : await engine.trips.link(data.key!, now);
+            const problem = 'once' in data ? engine.trips.once(data.once, now) : 'save' in data ? await engine.trips.save(data.save, now) : await engine.trips.link(data.key!, now);
             if (problem) return json(400, { error: problem });
           }
         } else if (path === '/api/heating') {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { DAYS, hhmm, timesText } from '../../shared/trips.ts';
+import { localDate, startOfDay } from '../../shared/time.ts';
+import { DAYS, hhmm, timesText, weekday, type Next } from '../../shared/trips.ts';
 import type { Trips } from '../../shared/types.ts';
 import { ring, sound } from './bell.ts';
 import { RouteMap } from './RouteMap.tsx';
@@ -12,14 +13,14 @@ type Known = Trips['list'][number];
 
 /** Who has to be where, on which days and how late, and whether this screen makes a sound. */
 export function TripRows({ trips: { key, list }, family, demo, refresh }: { trips: Trips; /** Who live here, as filled in above. */ family: string[]; demo: boolean; refresh: () => void }) {
-  const [typed, setTyped] = useState(''), [wrong, setWrong] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [open, setOpen] = useState<number | 'new' | null>(null), [loud, setLoud] = useState(sound.on);
+  const [typed, setTyped] = useState(''), [wrong, setWrong] = useState<string | null>(null), [busy, setBusy] = useState(false), [sure, setSure] = useState(false), [open, setOpen] = useState<number | 'new' | null>(null), [once, setOnce] = useState<number | null>(null), [loud, setLoud] = useState(sound.on);
   const send = async (wish: Parameters<typeof saveTrip>[0]) => {
     setBusy(true);
     const problem = await saveTrip(wish);
     setBusy(false); setWrong(problem); setSure(false);
-    if (!problem) { setTyped(''); setOpen(null); refresh(); }
+    if (!problem) { setTyped(''); setOpen(null); setOnce(null); refresh(); }
   };
-  const start = (which: typeof open) => { setWrong(null); setSure(false); setOpen(which); };
+  const start = (which: typeof open) => { setWrong(null); setSure(false); setOnce(null); setOpen(which); };
   const fresh = key && !list.length;
   return (
     <>
@@ -36,7 +37,8 @@ export function TripRows({ trips: { key, list }, family, demo, refresh }: { trip
       )}
       {open === 'new' && <TripForm trip={null} family={family} wrong={wrong} busy={busy} send={send} close={() => start(null)} />}
       {list.map((t) => (open === t.id ? <TripForm key={t.id} trip={t} family={family} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
-        : <Row key={t.id} also="op tijd vertrekken" name={t.name} note={`Er zijn: ${timesText(t.times)}. Van ${t.from} naar ${t.to}, ${t.via.length ? 'langs je eigen weg, ' : ''}meestal ${Math.round(t.usual / 60)} min.`}><div className="link"><button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
+        : once === t.id && t.next ? <OnceForm key={t.next.day} trip={t} next={t.next} wrong={wrong} busy={busy} send={send} close={() => start(null)} />
+        : <Row key={t.id} also="op tijd vertrekken" name={t.name} note={`${t.next && t.next.at !== t.next.usual ? `${capital(dayName(t.next.day))} één keer om ${hhmm(t.next.at)}. ` : ''}Er zijn: ${timesText(t.times)}. Van ${t.from} naar ${t.to}, ${t.via.length ? 'langs je eigen weg, ' : ''}meestal ${Math.round(t.usual / 60)} min.`}><div className="link">{t.next && <button type="button" aria-label={`Eén keer een andere tijd voor ${t.name}`} onClick={() => { start(null); setOnce(t.id); }}>Eén keer anders</button>}<button type="button" aria-label={`Wijzig ${t.name}`} onClick={() => start(t.id)}>Wijzig</button></div></Row>))}
       {(demo || list.length > 0) && (
         <Row name="Geluid bij vertrek" note="Alleen op dit scherm, één keer als iemand weg moet. Tik na het openen van WattF een keer op het scherm, anders houdt de browser het geluid tegen.">
           <div className="link"><button type="button" onClick={ring}>Luister</button><Toggle name="Geluid bij vertrek" on={loud} wish={null} tap={(on) => { sound.set(on); setLoud(on); }} /></div>
@@ -47,6 +49,35 @@ export function TripRows({ trips: { key, list }, family, demo, refresh }: { trip
 }
 
 const LONG = ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+
+const capital = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+/** "vandaag", "morgen" or the day of the week. Never more than a week ahead. */
+const dayName = (day: string) => (day === localDate(Date.now()) ? 'vandaag' : day === localDate(startOfDay(Date.now(), 1) + 12 * 3_600_000) ? 'morgen' : LONG[weekday(day) - 1]!);
+
+/** Another time for the next time only. The usual time comes back by itself. */
+function OnceForm({ trip, next: { day, at, usual }, wrong, busy, send, close }: { trip: Known; next: Next; wrong: string | null; busy: boolean; send: (wish: Parameters<typeof saveTrip>[0]) => Promise<void>; close: () => void }) {
+  const [time, setTime] = useState(hhmm(at)), [h, m] = time.split(':').map(Number), typed = time ? h! * 60 + m! : null;
+  const save = (to: number | null) => void send({ once: { id: trip.id, day, at: to } });
+  return (
+    <form className="trip once" aria-label="Eén keer een andere tijd" onSubmit={(e) => { e.preventDefault(); save(typed); }}>
+      <fieldset>
+        <legend>{`Hoe laat moet ${trip.name} er ${dayName(day)} zijn?`}</legend>
+        <div className="who">
+          {([[60, '1 uur eerder'], [30, '30 min eerder'], [0, 'Gewone tijd']] as const).filter(([less]) => usual - less >= 180).map(([less, text]) => (
+            <button key={less} type="button" disabled={busy} aria-pressed={at === usual - less} onClick={() => save(less ? usual - less : null)}>{text}<span>{hhmm(usual - less)}</span></button>
+          ))}
+        </div>
+      </fieldset>
+      <label className="field small">Andere tijd<input type="time" min="03:00" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      <p>Daarna geldt vanzelf weer de gewone tijd.</p>
+      {wrong && <p role="alert">{wrong}</p>}
+      <div className="link">
+        <button type="submit" className="main" disabled={busy || typed == null || typed === at}>Bewaar</button>
+        <button type="button" className="plain" onClick={close}>Annuleer</button>
+      </div>
+    </form>
+  );
+}
 
 function TripForm({ trip, family, wrong, busy, send, close }: { trip: Known | null; family: string[]; wrong: string | null; busy: boolean; send: (wish: Parameters<typeof saveTrip>[0]) => Promise<void>; close: () => void }) {
   const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

@@ -7,7 +7,7 @@ import type { SkyKind, SkyTip } from './skytips.ts';
 import type { Reminder } from './agenda.ts';
 import type { BinDay } from './bins.ts';
 import type { Tasks } from './tasks.ts';
-import type { Trip, TripNotice } from './trips.ts';
+import type { Next, Trip, TripNotice } from './trips.ts';
 /** Where a number comes from. The UI always shows the difference. */
 export type Quality = 'measured' | 'reported' | 'estimated';
 export type Availability = 'live' | 'stale' | 'offline' | 'unlinked';
@@ -557,7 +557,7 @@ export interface Calendar { linked: boolean; at: number | null; count: number; a
 export interface Bins { count: number; next: BinDay | null; until: string | null; notice: BinDay | null; back: BinDay | null }
 
 /** `key`: whether there is a key for the traffic. `notices`: who has to leave soon or now, the first to go first. */
-export interface Trips { key: boolean; list: (Omit<Trip, 'from' | 'to'> & { from: string; to: string })[]; notices: TripNotice[] }
+export interface Trips { key: boolean; list: (Omit<Trip, 'from' | 'to' | 'once'> & { from: string; to: string; next: Next | null })[]; notices: TripNotice[] }
 
 /** The heating in the last finished month, next to the same month a year earlier. */
 export interface HeatYear {

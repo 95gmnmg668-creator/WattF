@@ -90,8 +90,9 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       // the first time counts for every day, until a day gets its own
       await form.locator('input[type=time]').first().fill(time);
       for (const field of await form.locator('input[type=time]').all()) await expect(field).toHaveValue(time);
-      const other = WEEK[(new Date(`${localDate(midnight)}T12:00:00Z`).getUTCDay() + 1) % 7]!;
-      if (who === 'Robin') { await form.getByLabel(other).and(form.locator('input')).fill('09:15'); await expect(form.locator('input[type=time]').first()).toHaveValue(other === WEEK[0] ? '09:15' : time); }
+      // not today, and not Monday: the first field sets the time of every day
+      const other = WEEK[(new Date(`${localDate(midnight)}T12:00:00Z`).getUTCDay() + 1) % 7 || 1]!;
+      if (who === 'Robin') { await form.getByLabel(other).and(form.locator('input')).fill('09:15'); await expect(form.locator('input[type=time]').first()).toHaveValue(time); }
       if (who === 'Robin') { await form.scrollIntoViewIfNeeded(); await shot('invullen'); }
       await form.getByRole('button', { name: 'Bewaar' }).click();
       await expect(form).toHaveCount(0);
@@ -124,6 +125,23 @@ for (const [name, width, height] of [['wall', 1280, 800], ['phone', 390, 844]] a
       await expect(row).toContainText(/Er zijn: .*08:30.*om 09:15.*\. Van Kerkstraat 1, Voorbeeldstad naar Dorpsplein 2, Voorbeeldstad, langs je eigen weg, meestal 31 min./);
       await row.scrollIntoViewIfNeeded();
       await shot('ingevuld');
+
+      // once half an hour earlier, and back again
+      const once = page.getByRole('form', { name: 'Eén keer een andere tijd' });
+      await row.getByRole('button', { name: 'Eén keer een andere tijd' }).click();
+      await once.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await shot('eenmalig');
+      await once.getByRole('button', { name: '30 min eerder' }).click();
+      await expect(row).toContainText(/Vandaag één keer om 0[78]:\d\d\. Er zijn:/);
+      await row.scrollIntoViewIfNeeded();
+      await shot('eenmalig-klaar');
+      await row.getByRole('button', { name: 'Eén keer een andere tijd' }).click();
+      await once.getByLabel('Andere tijd').fill('07:10');
+      await once.getByRole('button', { name: 'Bewaar' }).click();
+      await expect(row).toContainText('Vandaag één keer om 07:10.');
+      await row.getByRole('button', { name: 'Eén keer een andere tijd' }).click();
+      await once.getByRole('button', { name: 'Gewone tijd' }).click();
+      await expect(row).not.toContainText('één keer om');
 
       // the switch shows by its look whether this screen makes a sound
       const loud = page.getByRole('switch', { name: 'Geluid bij vertrek' });

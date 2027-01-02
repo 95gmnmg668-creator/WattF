@@ -12,7 +12,7 @@ import { fetchDrive, fetchRoad, findSpot, suggestSpots } from '../server/sources
 import { TripBox, type Roads } from '../server/trips.ts';
 import { draw, fit, inOrder, nearest, shows, thin, toPixel, toPoint, type Point } from '../shared/map.ts';
 import { HOUR } from '../shared/time.ts';
-import { arrivalOn, crowdOf, timesText, tripNotice, tripText, type Trip } from '../shared/trips.ts';
+import { arrivalOn, crowdOf, nextTime, timesText, tripNotice, tripText, type Trip } from '../shared/trips.ts';
 import { market, weather } from './helpers.ts';
 
 const MIN = 60_000, folder = () => mkdtempSync(join(tmpdir(), 'wattf-trips-')), at = (time: string, day = '2030-01-16') => Date.parse(`${day}T${time}:00+01:00`);
@@ -48,6 +48,14 @@ describe('the message', () => {
     expect(['14', '17'].map((d) => new Date(arrivalOn(trip, at('06:00', `2030-01-${d}`))!).toISOString().slice(11, 16))).toEqual(['07:30', '08:15']);
     expect([timesText(trip.times), timesText({ 3: 540 }), timesText(Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [d, 510])))]).toEqual(['ma, di en vr om 08:30, do om 09:15', 'wo om 09:00', 'elke dag om 08:30']);
   });
+  it('can have another time for one day, and then goes back by itself', () => {
+    const trip = { ...TRIP, once: { day: '2030-01-16', at: 480 } }, text = (time: string, day?: string) => { const n = tripNotice(trip, null, at(time, day)); return n && Object.values(tripText(n)).join(' '); };
+    expect(text('06:50')).toBe('Robin, vertrek vandaag om 07:32. Drukte onbekend, gerekend met 28 minuten. Vandaag moet je er om 08:00 zijn');
+    expect(text('07:20', '2030-01-21')).toBe('Robin, vertrek vandaag om 08:02. Drukte onbekend, gerekend met 28 minuten');
+    expect([nextTime(trip, at('05:00')), nextTime(trip, at('08:10')), nextTime(trip, at('05:00'), '2030-01-16')]).toEqual([{ day: '2030-01-16', at: 480, usual: 510 }, ...Array(2).fill({ day: '2030-01-21', at: 510, usual: 510 })]);
+    // the evening before, and a week ahead when there is only one day
+    expect([nextTime(TRIP, at('21:00', '2030-01-15'))?.day, nextTime({ times: { 3: 510 } }, at('09:00'))?.day, nextTime({ times: {} }, at('09:00'))]).toEqual(['2030-01-16', '2030-01-23', null]);
+  });
   it('is right on the days the clock changes', () => {
     expect(arrivalOn({ times: { 7: 510 } }, Date.parse('2030-03-31T00:30:00+01:00'))).toBe(Date.parse('2030-03-31T08:30:00+02:00'));
     expect(arrivalOn({ times: { 7: 510 } }, Date.parse('2030-10-27T00:30:00+02:00'))).toBe(Date.parse('2030-10-27T08:30:00+01:00'));
@@ -77,7 +85,7 @@ describe('the box', () => {
     expect([await box.link(KEY, night), await box.save(WISH, night)]).toEqual([null, null]);
     expect(await box.save({ ...WISH, to: 'nergens' }, night)).toContain('"nergens"');
     const { list, key } = new TripBox(dir, all).status(night);
-    expect([key, list]).toEqual([true, [{ id: 1, name: 'Robin', from: 'Kerkstraat 1, Voorbeeldstad', to: 'Dorpsplein 2, Voorbeeldstad', via: [], times: { 1: 510, 3: 510 }, usual: 1680 }]]);
+    expect([key, list]).toEqual([true, [{ id: 1, name: 'Robin', from: 'Kerkstraat 1, Voorbeeldstad', to: 'Dorpsplein 2, Voorbeeldstad', via: [], times: { 1: 510, 3: 510 }, usual: 1680, next: { day: '2030-01-16', at: 510, usual: 510 } }]]);
     expect(statSync(join(dir, 'vertrek.json')).mode & 0o777).toBe(0o600);
     box.forget();
     expect(readFileSync(join(dir, 'vertrek.json'), 'utf8')).not.toMatch(/Kerkstraat|sleutel/);
@@ -86,6 +94,22 @@ describe('the box', () => {
     const dir = folder();
     writeFileSync(join(dir, 'vertrek.json'), JSON.stringify({ key: KEY, last: 1, gone: {}, list: [{ id: 1, name: 'Robin', from: spot('A'), to: spot('B'), days: [1, 3], arrive: 510, usual: 1680 }] }));
     expect(new TripBox(dir, roads().all).status(at('02:00'))).toMatchObject({ key: true, list: [{ id: 1, name: 'Robin', from: 'A', times: { 1: 510, 3: 510 } }] });
+  });
+  it('takes another time for the next time only, also after a restart', async () => {
+    const dir = folder(), { all, asked } = roads(), box = new TripBox(dir, all), now = at('02:00'), wish = { id: 1, day: '2030-01-16', at: 450 };
+    await box.link(KEY, 0); await box.save(WISH, now);
+    expect([box.once({ ...wish, id: 9 }, now), box.once({ ...wish, day: '2030-01-21' }, now), box.once({ ...wish, at: 190 }, at('04:00'))]).toEqual(['Dit vertrek bestaat niet meer.', 'Deze dag is voorbij. Kies opnieuw.', 'Deze tijd is al voorbij.']);
+    expect(box.once(wish, now)).toBeNull();
+    asked.length = 0;
+    await box.tick(at('06:10'));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(new TripBox(dir, all).status(at('06:10'))).toMatchObject({ list: [{ times: { 3: 510 }, next: { day: '2030-01-16', at: 450, usual: 510 } }], notices: [{ leave: at('07:02'), once: true }] });
+    expect(box.status(at('07:31')).list[0]!.next).toEqual({ day: '2030-01-21', at: 510, usual: 510 });
+    // back to the usual time by hand, or by changing the trip
+    box.once({ ...wish, at: null }, now);
+    expect(box.status(now).list[0]!.next!.at).toBe(510);
+    box.once(wish, now); await box.save({ ...WISH, id: 1 }, now);
+    expect(box.status(now).list[0]!.next!.at).toBe(510);
   });
   it('changes a trip without searching again for what stayed the same', async () => {
     const { all } = roads(), box = new TripBox(null, all);
@@ -276,6 +300,10 @@ describe('over the home network', () => {
       expect([linked.status, linked.text.includes(KEY)]).toEqual([200, false]);
       for (const times of [{ 1: 60 }, { 8: 510 }, {}]) expect((await put({ save: { ...WISH, times } })).status).toBe(400);
       expect((await put({ save: WISH })).status).toBe(200);
+      expect((await put({ once: { id: 1, day: '2030-01-16', at: 60 } })).status).toBe(400);
+      expect([(await put({ once: { id: 1, day: '2030-01-21', at: 480 } })).status, (await put({ once: { id: 1, day: '2030-01-16', at: 480 } })).status]).toEqual([400, 200]);
+      expect(running.engine.state().trips.list[0]!.next!.at).toBe(480);
+      expect((await put({ once: { id: 1, day: '2030-01-16', at: null } })).status).toBe(200);
       now = at('07:51');
       await running.engine.trips.tick(now);
       expect(running.engine.state().trips.notices).toMatchObject([{ phase: 'now', crowd: 'busy' }]);
