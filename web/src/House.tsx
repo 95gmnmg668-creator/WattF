@@ -1,9 +1,11 @@
+import { holidayAt } from '../../shared/holidays.ts';
 import { burning } from '../../shared/lights.ts';
 import { moonPhase } from '../../shared/moon.ts';
 import { heavyGusts, rainOf, windOf } from '../../shared/outside.ts';
 import { umbrella } from '../../shared/rain.ts';
 import { localHour } from '../../shared/time.ts';
 import type { State } from '../../shared/types.ts';
+import { OnGround, OnHouse, Sleigh } from './Festive.tsx';
 import { Moon } from './Moon.tsx';
 import { lookOutside, momentAt, moonlight, starlight, sunlight, type Moment } from './Sky.tsx';
 import { Specks } from './Specks.tsx';
@@ -61,6 +63,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
   // which lamps will be on later is not known, so then it is only a picture of an evening
   const now = burning(state.devices), lit = seen == null ? now.rooms : !moment.weather?.isDay && hour >= 12 && hour < 23 ? 2 : 0;
   const garden = now.outside && (seen == null || !moment.weather?.isDay);
+  const feast = holidayAt(moment.date), dark = moment.weather ? !moment.weather.isDay : night > 0;
   return (
     <>
       <svg className="scene heaven" aria-hidden="true" viewBox="0 0 540 540"><Specks name="stars" opacity={night} /></svg>
@@ -79,6 +82,7 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
         <Specks name="wind" opacity={blows ? 1 : 0} />
         <Specks name="storm" opacity={blows && blows !== 'hard' ? 1 : 0} />
         <Specks name="snow" opacity={look === 'snow' ? 1 : 0} />
+        {feast === 'kerst' && <Sleigh />}
         <ellipse className="horizon" cx="285" cy="640" rx="345" ry="215" />
         {/* from far to near: a ridge, the hill with the house, and dark ground close by */}
         <path className="hill far" d="M-900 660V560Q-600 500 -330 566T150 560T560 548T1000 572T1700 540V660Z" />
@@ -110,12 +114,15 @@ export function House({ state, seen, labels }: { state: State; seen: number | nu
             </g>
           ))}
         </g>
+        {feast && <g className={dark ? 'festive dark' : 'festive'} transform={PLACE}><OnHouse feast={feast} /></g>}
         <g className="near">
           <g className="bends" style={{ transform: `rotate(${bent}deg)`, transformOrigin: '452px 655px' }}><circle cx="452" cy="576" r="40" /><path d="M448 590h8v70h-8z" /></g>
           <circle cx="398" cy="638" r="20" /><circle cx="372" cy="645" r="15" />
           <path d="M-900 640Q-420 668 -60 645T420 640T900 646T1700 630V1100H-900Z" />
+          {feast && <g className={dark ? 'festive dark' : 'festive'}><OnGround feast={feast} /></g>}
           {walks && (
-            <g className="walker" transform="translate(290 639)">
+            // next to what stands there on a feast
+            <g className="walker" transform={feast && feast !== 'sinterklaas' ? 'translate(208 640)' : 'translate(290 639)'}>
               {/* against the wind, so leaning into it while the umbrella goes the other way */}
               <g transform={blown ? 'rotate(9)' : undefined}>
                 <path className="limbs" d="M-3 -22L-5 -11L-11 0M3 -22L7 -11L8 1M4 -43L10 -34L15 -40" />
